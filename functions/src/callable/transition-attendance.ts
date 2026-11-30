@@ -44,16 +44,25 @@ export const transitionAttendance = onCall(
     const auditRef = organizationRef.collection("auditLogs").doc(`attendance-${input.idempotencyKey}`);
 
     return db.runTransaction(async (transaction) => {
-      const existingOperation = await transaction.get(operationRef);
-      if (existingOperation.exists) {
-        return existingOperation.get("result") as { state: AttendanceState; revision: number };
-      }
-
       const membership = await requireActiveMembership(
         transaction,
         membershipRef,
         requiredPermissionByAction[input.action]
       );
+
+      const existingOperation = await transaction.get(operationRef);
+      if (existingOperation.exists) {
+        if (
+          existingOperation.get("childId") !== input.childId ||
+          existingOperation.get("action") !== input.action
+        ) {
+          throw new HttpsError(
+            "already-exists",
+            "This idempotency key was already used for a different attendance operation."
+          );
+        }
+        return existingOperation.get("result") as { state: AttendanceState; revision: number };
+      }
 
       const serviceSnapshot = await transaction.get(serviceRef);
       if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
@@ -79,7 +88,13 @@ export const transitionAttendance = onCall(
           .collection("access")
           .doc(uid);
         const accessSnapshot = await transaction.get(accessRef);
-        if (!accessSnapshot.exists || accessSnapshot.get("checkInAllowed") !== true) {
+        const accessExpiresAt = accessSnapshot.get("expiresAt") as Timestamp | null | undefined;
+        if (
+          !accessSnapshot.exists ||
+          accessSnapshot.get("status") !== "active" ||
+          accessSnapshot.get("checkInAllowed") !== true ||
+          (accessExpiresAt instanceof Timestamp && accessExpiresAt.toMillis() <= Date.now())
+        ) {
           throw new HttpsError("permission-denied", "You are not authorized to check in this child.");
         }
       }
@@ -115,6 +130,39 @@ export const transitionAttendance = onCall(
           throw new HttpsError(
             "failed-precondition",
             "A verified pickup credential or documented administrative exception is required."
+          );
+        }
+
+        if (
+          input.pickupRelease?.verificationMethod === "manual_exception" &&
+          input.pickupVerificationId
+        ) {
+          throw new HttpsError(
+            "invalid-argument",
+            "A verified credential cannot be recorded as a manual exception."
+          );
+        }
+        if (
+          input.pickupRelease?.verificationMethod !== "manual_exception" &&
+          !input.pickupVerificationId
+        ) {
+          throw new HttpsError(
+            "failed-precondition",
+            "The selected verification method requires a verified pickup credential."
+          );
+        }
+
+        const restrictionSnapshot = await transaction.get(
+          organizationRef
+            .collection("children")
+            .doc(input.childId)
+            .collection("private")
+            .doc("pickup")
+        );
+        if (restrictionSnapshot.exists && restrictionSnapshot.get("releaseBlocked") === true) {
+          throw new HttpsError(
+            "failed-precondition",
+            "An active pickup restriction requires safeguarding review before release."
           );
         }
 
@@ -175,8 +223,28 @@ export const transitionAttendance = onCall(
         action: input.action,
         actorId: uid,
         reason: input.reason ?? null,
+        pickupRelease: input.pickupRelease ?? null,
         createdAt: now
       });
+
+      if (input.action === "complete_checkout") {
+        transaction.create(
+          serviceRef.collection("pickupReleases").doc(input.idempotencyKey),
+          {
+            organizationId: input.organizationId,
+            serviceInstanceId: input.serviceInstanceId,
+            childId: input.childId,
+            releasedBy: uid,
+            verificationId: input.pickupVerificationId ?? null,
+            verificationMethod: input.pickupRelease!.verificationMethod,
+            receivingAdultName: input.pickupRelease!.receivingAdultName,
+            receivingAdultRelationship:
+              input.pickupRelease!.receivingAdultRelationship ?? null,
+            exceptionReason: input.reason ?? null,
+            releasedAt: now
+          }
+        );
+      }
 
       const result = { state: nextState, revision };
       transaction.create(operationRef, {
@@ -195,6 +263,8 @@ export const transitionAttendance = onCall(
         fromState: current?.state ?? null,
         toState: nextState,
         reason: input.reason ?? null,
+        pickupReleaseId:
+          input.action === "complete_checkout" ? input.idempotencyKey : null,
         createdAt: now
       });
 

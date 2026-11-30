@@ -10,6 +10,12 @@ setGlobalOptions({
 });
 
 export { submitParentRegistration } from "./callable/parent-registration.js";
-export { issuePickupCredential, verifyPickupCredential } from "./callable/pickup-credentials.js";
+export { reviewParentRegistration } from "./callable/review-registration.js";
+export {
+  issuePickupCredential,
+  replacePickupCredential,
+  verifyPickupCredential
+} from "./callable/pickup-credentials.js";
 export { transitionAttendance } from "./callable/transition-attendance.js";
+export { transferAttendance } from "./callable/transfer-attendance.js";
 export { expirePickupCredentials } from "./scheduled/maintenance.js";

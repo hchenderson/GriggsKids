@@ -1,0 +1,70 @@
+# UI/UX review
+
+Reviewed 2026-11-30 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic preview records. This is an implementation review, not evidence of physical-device approval.
+
+## Verification method
+
+- Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
+- The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in and classroom operations at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
+
+## Evidence
+
+| Surface | Viewport | Synthetic screenshot |
+| --- | ---: | --- |
+| Parent family registration | 375 × 812 | [`onboarding-375.png`](screenshots/onboarding-375.png) |
+| Check-in operations | 390 × 844 | [`check-in-390.png`](screenshots/check-in-390.png) |
+| Classroom roster | 430 × 932 | [`classrooms-430.png`](screenshots/classrooms-430.png) |
+| Registration review | 768 × 1024 | [`registration-review-768.png`](screenshots/registration-review-768.png) |
+| Compact operations desk | 1024 × 768 | [`dashboard-1024.png`](screenshots/dashboard-1024.png) |
+| Desktop operations desk | 1440 × 1000 | [`dashboard-1440.png`](screenshots/dashboard-1440.png) |
+
+The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
+
+## Findings and changes made
+
+### Parent registration
+
+- The 375 px form remains single-column, labels do not truncate, and household matching is described without exposing a search or directory.
+- The disabled synthetic-preview state is prominent and the submission action remains unavailable until Firebase and verified Auth are configured.
+- Child details are grouped in a fieldset-like visual section and the second confirmation explains that staff approval is permission-specific.
+- The current form is intentionally direct rather than an oversized wizard. A future authenticated usability session should determine whether long multi-child households need progressive disclosure without hiding safeguarding context.
+
+### Staff live operations
+
+- Check-in and classroom pages preserve action priority on narrow screens. Handoff confirmation, medical/sensory alerts and current physical-attendance state remain visible without horizontal scrolling.
+- Touch actions use at least 44 px target height. Destructive or consequential actions are text-labeled rather than icon-only.
+- The desktop dashboard uses a persistent operations rail, a single high-priority service summary, concise classroom status and a short attention queue. It avoids a wall of interchangeable cards.
+- At 1024 px the desktop rail and live metrics remain usable in landscape; at narrower widths the rail becomes a modal drawer.
+
+### Navigation and focus
+
+- Fixed mobile navigation now marks the current destination with `aria-current`, a distinct background and a stronger icon stroke.
+- The page reserves bottom safe-area space and the mobile bar is offset from `env(safe-area-inset-bottom)` so controls are not hidden by iOS home indicators.
+- The mobile drawer now uses an accessible dialog primitive with a named dialog, focus trap, Escape dismissal and focus restoration. Browser tests verify the open state with axe-core and confirm focus returns to the menu trigger.
+- The current portal shell represents the staff/administrator experience. Role-aware parent navigation with **Home, Check-In, Community, Events, Family** is not yet implemented and must not be represented as complete.
+- The open-drawer scan exposed and resolved four dashboard contrast failures: the update timestamp now uses a darker neutral, and all classroom-capacity denominators meet text contrast requirements.
+
+## Accessibility status
+
+Twenty browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the four critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+
+Automated scanning cannot establish full conformance. Required manual evidence remains:
+
+- VoiceOver on current macOS Safari, iPhone and iPad.
+- Complete keyboard traversal of registration review, roster overflow menus, dialogs and any future scheduling drag-and-drop alternative.
+- Zoom/reflow at 200% and 400%.
+- Dynamic type/text scaling on iOS.
+- Outdoor/low-light kiosk contrast and touch testing.
+- Screen-reader announcements for live arrival, pickup, parent-assistance and emergency updates after those workflows are connected to live data.
+
+## Remaining design work
+
+1. Build role-derived shells so parents receive the approved five-item navigation while staff retain the Ministry Desk.
+2. Replace synthetic portal adapters with loading, empty, permission-denied, degraded-connectivity and retry states backed by Firebase.
+3. Complete the parent pickup pass, check-in QR, notification inbox and contextual home screen.
+4. Complete volunteer mobile assignments and the keyboard-equivalent desktop scheduling editor.
+5. Complete kiosk idle-reset, privacy curtain and printer feedback states on the selected church hardware.
+6. Add interactive branding preview and verify contrast for every allowed brand combination.
+7. Repeat this review on production builds, Safari-compatible environments and physical devices before any operational pilot.

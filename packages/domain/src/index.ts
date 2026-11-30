@@ -32,6 +32,7 @@ export const permissions = [
   "attendance.arrival.confirm",
   "attendance.pickup.request",
   "attendance.checkout",
+  "attendance.transfer",
   "attendance.override",
   "classrooms.read",
   "classrooms.manage",
@@ -75,6 +76,7 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "attendance.arrival.confirm",
     "attendance.pickup.request",
     "attendance.checkout",
+    "attendance.transfer",
     "classrooms.read",
     "curriculum.read",
     "incidents.create",
@@ -175,6 +177,84 @@ export const MembershipSchema = z.object({
 
 export type Membership = z.infer<typeof MembershipSchema>;
 
+export const childRelationshipKinds = [
+  "parent",
+  "legal_guardian",
+  "grandparent",
+  "foster_caregiver",
+  "temporary_caregiver",
+  "emergency_contact",
+  "other"
+] as const;
+
+export const ChildAccessGrantSchema = z.object({
+  status: z.enum(["active", "revoked"]),
+  relationship: z.enum(childRelationshipKinds),
+  legalGuardian: z.boolean(),
+  recordViewAllowed: z.boolean(),
+  checkInAllowed: z.boolean(),
+  pickupAllowed: z.boolean(),
+  consentAllowed: z.boolean(),
+  emergencyContactAllowed: z.boolean(),
+  effectiveAt: z.unknown().nullable(),
+  expiresAt: z.unknown().nullable(),
+  permissionVersion: z.number().int().positive()
+});
+
+export type ChildAccessGrant = z.infer<typeof ChildAccessGrantSchema>;
+
+const approvedChildResolutionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("create"),
+    proposedChildIndex: z.number().int().nonnegative(),
+    access: ChildAccessGrantSchema.omit({
+      status: true,
+      effectiveAt: true,
+      expiresAt: true,
+      permissionVersion: true
+    })
+  }),
+  z.object({
+    kind: z.literal("link_existing"),
+    proposedChildIndex: z.number().int().nonnegative(),
+    childId: z.string().min(1).max(128),
+    access: ChildAccessGrantSchema.omit({
+      status: true,
+      effectiveAt: true,
+      expiresAt: true,
+      permissionVersion: true
+    })
+  })
+]);
+
+export const ReviewRegistrationInputSchema = z.discriminatedUnion("decision", [
+  z.object({
+    organizationId: z.string().min(1).max(128),
+    applicantUserId: z.string().min(1).max(128),
+    decision: z.literal("reject"),
+    reason: z.string().trim().min(3).max(500)
+  }),
+  z.object({
+    organizationId: z.string().min(1).max(128),
+    applicantUserId: z.string().min(1).max(128),
+    decision: z.literal("approve"),
+    reason: z.string().trim().min(3).max(500),
+    household: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("create"),
+        displayName: z.string().trim().min(2).max(120)
+      }),
+      z.object({
+        kind: z.literal("existing"),
+        householdId: z.string().min(1).max(128)
+      })
+    ]),
+    children: z.array(approvedChildResolutionSchema).min(1).max(12)
+  })
+]);
+
+export type ReviewRegistrationInput = z.infer<typeof ReviewRegistrationInputSchema>;
+
 export const attendanceStates = [
   "pre_checked_in",
   "checked_in",
@@ -243,18 +323,69 @@ export function getNextAttendanceState(
   return transitionByAction[action][currentState] ?? null;
 }
 
-export const TransitionAttendanceInputSchema = z.object({
-  organizationId: z.string().min(1).max(128),
-  serviceInstanceId: z.string().min(1).max(128),
-  childId: z.string().min(1).max(128),
-  action: z.enum(attendanceActions),
-  idempotencyKey: z.string().uuid(),
-  classroomId: z.string().min(1).max(128).optional(),
-  reason: z.string().trim().min(3).max(500).optional(),
-  pickupVerificationId: z.string().min(1).max(128).optional()
-});
+export const TransitionAttendanceInputSchema = z
+  .object({
+    organizationId: z.string().min(1).max(128),
+    serviceInstanceId: z.string().min(1).max(128),
+    childId: z.string().min(1).max(128),
+    action: z.enum(attendanceActions),
+    idempotencyKey: z.string().uuid(),
+    classroomId: z.string().min(1).max(128).optional(),
+    reason: z.string().trim().min(3).max(500).optional(),
+    pickupVerificationId: z.string().min(1).max(128).optional(),
+    pickupRelease: z
+      .object({
+        verificationMethod: z.enum([
+          "digital_credential",
+          "printed_credential",
+          "manual_exception"
+        ]),
+        receivingAdultName: z.string().trim().min(2).max(120),
+        receivingAdultRelationship: z.string().trim().min(2).max(80).optional()
+      })
+      .optional()
+  })
+  .superRefine((input, context) => {
+    if (input.action === "complete_checkout" && !input.pickupRelease) {
+      context.addIssue({
+        code: "custom",
+        path: ["pickupRelease"],
+        message: "Pickup release details are required for checkout."
+      });
+    }
+
+    if (
+      input.action === "complete_checkout" &&
+      input.pickupRelease?.verificationMethod === "manual_exception" &&
+      !input.reason
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "A manual pickup exception requires a reason."
+      });
+    }
+  });
 
 export type TransitionAttendanceInput = z.infer<typeof TransitionAttendanceInputSchema>;
+
+export const TransferAttendanceInputSchema = z
+  .object({
+    organizationId: z.string().min(1).max(128),
+    serviceInstanceId: z.string().min(1).max(128),
+    childId: z.string().min(1).max(128),
+    fromClassroomId: z.string().min(1).max(128),
+    toClassroomId: z.string().min(1).max(128),
+    expectedRevision: z.number().int().positive(),
+    idempotencyKey: z.string().uuid(),
+    reason: z.string().trim().min(3).max(500)
+  })
+  .refine((input) => input.fromClassroomId !== input.toClassroomId, {
+    path: ["toClassroomId"],
+    message: "The destination classroom must be different."
+  });
+
+export type TransferAttendanceInput = z.infer<typeof TransferAttendanceInputSchema>;
 
 export const AttendanceRecordSchema = z.object({
   organizationId: z.string(),

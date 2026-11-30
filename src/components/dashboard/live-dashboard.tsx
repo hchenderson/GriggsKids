@@ -95,7 +95,7 @@ export function LiveDashboard() {
               <h2 className="text-xl font-extrabold tracking-tight" id="classrooms-heading">
                 Classroom pulse
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Updated moments ago</p>
+              <p className="mt-1 text-sm text-slate-600">Updated moments ago</p>
             </div>
             <Button asChild size="sm" variant="ghost">
               <Link href="/classrooms">All classrooms</Link>
@@ -117,7 +117,7 @@ export function LiveDashboard() {
                   <div className="mb-2 flex items-end justify-between">
                     <div>
                       <span className="text-3xl font-extrabold tracking-tight">{room.present}</span>
-                      <span className="ml-1 text-sm font-semibold text-slate-400">/ {room.capacity}</span>
+                      <span className="ml-1 text-sm font-semibold text-slate-600">/ {room.capacity}</span>
                     </div>
                     <span className="text-sm font-bold text-slate-600">{percentage}%</span>
                   </div>

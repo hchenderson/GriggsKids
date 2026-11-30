@@ -1,0 +1,132 @@
+# Threat model
+
+Last reviewed: 2026-11-30  
+Scope: local baseline plus the Phase II safeguarding branch  
+Method: asset/trust-boundary abuse-case review informed by [OWASP ASVS 5.0.0](https://asvs.owasp.org/) and the current [Firebase security checklist](https://firebase.google.com/support/guides/security-checklist). This is not a claim of ASVS certification or an independent penetration test.
+
+## Security objectives
+
+1. A child is released only after current authorization, custody restrictions, credential validity and physical receiving-adult evidence are evaluated atomically.
+2. No user, device, job or platform operator gains organization, household, classroom, medical, incident or media access outside a current explicit grant.
+3. Pre-check-in is never represented as physical supervision; emergency and reporting views reconcile against authoritative attendance.
+4. Consequential actions are attributable, idempotent where retries are expected, and append audit/history evidence.
+5. Development, testing and staging never use actual child/family information and cannot accidentally connect to production.
+
+## Protected assets
+
+| Asset | Sensitivity and impact |
+| --- | --- |
+| Child identity, birth date, photo, household and attendance | High privacy and safeguarding impact; supports identification/location inference |
+| Medical, allergy, disability, sensory and emergency instructions | Restricted health/safety information; disclosure or omission can cause physical harm |
+| Custody, restricted pickup and caregiver authorization | Critical safeguarding control; corruption can enable unauthorized release |
+| Pickup tokens, verification and release records | Authorization material and evidence; replay or disclosure can enable/obscure release |
+| Guardian/member roles and access grants | Security policy data; privilege alteration compromises every downstream control |
+| Live rosters, emergency reconciliation and locations | Time-sensitive child-location data; integrity and availability are safety critical |
+| Incident reports and attachments | Restricted safety/legal records; require integrity and amendment history |
+| Community media and photography consent | Private family content; metadata may reveal device/location information |
+| Auth sessions, App Check tokens, FCM tokens and provider secrets | Credential material; compromise enables impersonation or backend abuse |
+| Audit logs, exports, backups and migration data | Broad historical evidence/data concentration; requires strict access and retention |
+| Printer/kiosk identities and queues | Machine authority near physical release; compromise can leak labels or enumerate families |
+
+## Trust boundaries
+
+```text
+Untrusted browser/PWA
+  ├─ Firebase Auth identity ───────┐
+  ├─ App Check attestation ───────┤
+  ├─ Firestore/Storage reads ─────┼─> Firebase Security Rules ─> organization data
+  └─ consequential commands ─────┘                │
+                                                   v
+                                      Callable Functions (Admin SDK)
+                                      membership + permission + transaction
+                                                   │
+                         Secret Manager / Scheduler / FCM / email provider
+                                                   │
+                                  local kiosk and printing-agent boundary
+                                                   │
+                              physical child handoff / human verification
+```
+
+Additional boundaries exist between Firebase projects, organizations within a project, ordinary and private child documents, pending and active members, assigned and unrelated classrooms, authenticated app content and the service-worker cache, and cloud queues and a local printer process.
+
+## Threat actors
+
+- An unauthenticated internet user or automated abuse client.
+- A pending/rejected applicant attempting household or child enumeration.
+- An ordinary guardian seeking another family’s records or broader pickup authority.
+- A separated caregiver whose prior access has expired or been revoked.
+- A volunteer/teacher attempting unrelated classroom or medical access.
+- A compromised/revoked administrator session.
+- A malicious or misconfigured kiosk/printing device.
+- A user replaying pickup, substitute, capacity or print operations from multiple devices.
+- An operator making an honest cross-environment, migration, retention or export mistake.
+- A dependency/supply-chain, file-upload or media-metadata attacker.
+- A platform administrator using exceptional access without a ministry-approved reason.
+
+## Attack scenarios and controls
+
+| ID | Scenario | Impact | Current mitigation | Verification | Residual risk / required improvement |
+| --- | --- | --- | --- | --- | --- |
+| T-01 | Parent reads another family’s child by guessing a document ID | High | Child reads require current explicit access or assigned staff/admin scope | Firestore negative test | Expand to every child subcollection and callable integration |
+| T-02 | Applicant searches/claims an existing household | Critical | Registration accepts a free-form reference and returns no search results; only an authorized reviewer selects the household | Request-list denial and kiosk enumeration tests; approval code review | Approval UI must avoid suggestive data; add callable end-to-end test and reviewer procedure |
+| T-03 | Volunteer/teacher reads an unrelated classroom | High | Teachers are constrained to assigned classroom IDs; volunteers receive no default child directory access | Assigned teacher and unrelated volunteer tests | Implement eligible-volunteer assigned-room projection without exposing restricted medical details |
+| T-04 | Organization admin accesses another organization | Critical | Every data path and callable reconstructs an organization-local reference and re-reads membership | Cross-organization admin test | Repeat for every new collection/function and export job |
+| T-05 | Revoked member reuses an existing Auth token | Critical | Rules and callables read current membership status rather than trusting custom claims | Firestore and Storage revocation tests | Add callable tests and explicit Firebase session revocation for account compromise |
+| T-06 | User modifies their own role or permission grant | Critical | Direct membership/access writes are denied; Admin SDK command path only | Self-role escalation test | Build member-management command with owner separation and immutable audit |
+| T-07 | Kiosk enumerates families or retains the prior session | Critical | Kiosk role has no household/list access; service worker excludes ministry records | Kiosk household-enumeration test | Device enrollment, memory-only session, idle reset, autofill/cache tests and physical tablet verification remain |
+| T-08 | Caregiver uses a valid credential despite a current restriction | Critical | `releaseBlocked` is re-read during issue, verification, replacement and final checkout; short code is non-authoritative | Function build/code review; rule privacy tests | Model effective/named restrictions and add callable tests for restriction added between scan and checkout |
+| T-09 | Previously used pickup verification is replayed | Critical | Verification is short-lived and `consumedAt` is set inside the checkout transaction | State/schema tests; transactional code review | Add two-device emulator concurrency test and staging smoke test |
+| T-10 | Two devices check out the same child concurrently | Critical | Firestore transaction re-reads attendance and single-use verification; terminal state rejects subsequent transition | State tests | Callable emulator concurrency test is mandatory before operational use |
+| T-11 | Lost credential remains usable after replacement | Critical | Replacement transaction revokes old credential, creates a deterministic retry-safe replacement and rechecks current grants/restrictions | Function build | Add integration test for old-token denial, retry, concurrent replacement and different actor |
+| T-12 | Credential guessing or scan flooding | High | 256-bit secret, HMAC digest, timing-safe comparison, persisted per-staff rate window, App Check callable setting | Transactional code review and Functions build | Add callable test proving failed attempts persist; rate limit must become configurable; monitor abuse; enable App Check after staging metrics |
+| T-13 | Client bypasses UI and writes attendance/community/roles directly | Critical | Direct consequential writes are denied; callable Functions own mutations | Direct attendance write and self-role tests | Add direct API negative tests for every sensitive path and callable permission |
+| T-14 | Pending community photo is read or media remains after revocation | High | Storage checks post state/author/admin and current membership on every read | Four Storage emulator tests | Signed download URL behavior must be reviewed; prefer SDK rules-protected reads and short-lived delivery |
+| T-15 | Photo upload leaks EXIF/location or depicts a child without consent | High | Direct community and child-profile media writes are currently denied | Upload-denial tests | Implement quarantined server processor for EXIF removal/compression and authoritative consent resolution |
+| T-16 | Malicious/oversized incident or curriculum upload | Medium/High | Restricted roles plus size/content-type allowlists | Storage rules compile/test suite | Content type is user-controlled; add malware/content inspection or explicitly accept/document residual risk |
+| T-17 | Printing agent reads another station’s job or repeats uncertain output | High | Distinct restricted role and client writes denied | No field-level agent test yet | Implement device enrollment, assignment-bound reads/leases, revocation, uncertain outcome and simulator tests |
+| T-18 | Background job or Admin SDK ignores organization/RBAC | Critical | Existing callables reconstruct scoped paths and check membership in transactions | Code review and build | Add command test harness, central authorization helpers, job IAM/service identities and organization assertions |
+| T-19 | Platform admin silently reads ministry data | High | Platform role has no implicit organization permissions | Domain permission test and rules design | Build short-lived, reason-bound exceptional grant with dual audit/notification before any access feature |
+| T-20 | Report counts pre-check/no-show/transfer/retry as physical attendance | High integrity/safety | Lifecycle separates physical states; transfers do not change state; one child document per service | Domain state tests | Formalize report metric definitions and reconciliation tests before reports become authoritative |
+| T-21 | Notification lock screen reveals medical/custody/incident detail | High | Registration notice is neutral; policy forbids sensitive push bodies | Code/document review | Centralize template classification and test FCM/email payload redaction |
+| T-22 | Secret or service-account key enters Git/source/logs | Critical | Secret Manager declaration, no key files, secret scan of tracked source, private repo | Local source inspection/audit | Enable available GitHub secret scanning, log redaction tests and IAM/key inventory after staging exists |
+| T-23 | Development accidentally connects to production | Critical | Emulator command uses synthetic project, no `.firebaserc` production alias, missing-config safe path | Config inspection | Add startup environment validation and CI assertion; use separate projects and credentials |
+| T-24 | Service worker caches child/medical/private responses | High | Current worker caches only offline procedure/icon and no authenticated routes/API responses | Source inspection and Playwright baseline | Add automated cache inventory/logout test plus Safari/iOS physical verification |
+| T-25 | Export, backup, migration or retention job leaks/deletes broadly | Critical | Those operations are not enabled; owner permission and proposed dry-run/manifest model | Architectural review | Implement bounded jobs, legal holds, encrypted access, formula injection defense and restore/dry-run tests |
+| T-26 | Dependency or CI compromise injects code | High | Lockfile, private repo, minimal Actions permissions, audit, CodeQL, Dependabot | Local audit is clean; GitHub workflows active | Review Dependabot changes/changelogs; pin Actions by commit where warranted; branch rules blocked by plan |
+| T-27 | Abuse traffic creates unbounded Firebase cost or denial of service | High availability/cost | Function max instances/concurrency, pickup rate limit, emulator development | Config inspection | Configure budgets/alerts/quotas, App Check, monitoring and per-command abuse limits after billing approval |
+| T-28 | Offline staff treats stale data as authoritative | Critical | Offline procedure forbids successful disconnected check-in/pickup; paper two-person log is required | Documentation review | Implement timestamped stale display and administrator-reviewed reconciliation; conduct tabletop exercise |
+
+## Findings addressed in this milestone
+
+- Registration approval now requires an active reviewer with `registration.review`, denies self-review, resolves every proposed child exactly once and creates explicit independent grants. Imported/existing records still grant no access automatically.
+- Registration approval increments existing membership, household and child permission versions instead of resetting them, preserving revocation/change ordering for re-approved accounts.
+- Parent child-access checks now require an active, unexpired grant in Firestore and consequential Functions.
+- Assigned teachers no longer receive blanket child/attendance reads across every classroom.
+- Checkout input now requires receiving-adult identity and verification method; releases create an immutable evidence record.
+- Pickup restrictions are rechecked at the final checkout transaction, closing the scan-to-release time-of-check/time-of-use gap.
+- Invalid pickup-token attempts now commit the rate counter before returning a generic denial; aborted transactions can no longer erase failed guesses. Idempotent verification responses are bound to the same credential, child and verifying staff member.
+- Attendance idempotency is evaluated only after current membership authorization and rejects cross-operation key reuse.
+- Lost-pass replacement revokes the old credential atomically and returns the same derived credential on a safe retry without storing plaintext.
+- Community media reads now honor post state/ownership/current membership; direct uploads are denied until EXIF/consent processing exists.
+- Storage emulator coverage now verifies private-media revocation and both community/profile upload denial.
+
+## Open critical/high risks
+
+1. Callable Functions lack an Auth/Functions/Firestore emulator integration and concurrency harness. Pickup, registration and transfer backend code is not operationally verified end to end.
+2. The frontend remains largely synthetic and therefore does not yet exercise the new authoritative commands.
+3. Kiosk and printer device enrollment/revocation are not implemented.
+4. Emergency, incident, assistance and attendance-correction commands are not implemented.
+5. App Check/MFA/email enumeration protection/quotas/monitoring are not configured in a staging project.
+6. Media processing, photography consent enforcement and signed URL review are incomplete.
+7. Backup/restore, export, migration and retention controls are not implemented or tested.
+8. GitHub plan limitations prevent enforced private branch rules; procedural review is not equivalent to platform enforcement.
+
+## Verification plan
+
+- Treat Firebase rules as schema: every new path receives positive, negative, cross-organization and revoked-member tests before UI integration.
+- Test every callable as authenticated parent, assigned/unassigned staff, admin, revoked member and cross-organization caller.
+- Add parallel tests for pickup, capacity, substitute acceptance, event capacity, notification claims and print leasing.
+- Run dependency audit and CodeQL on every release; inspect rather than blindly merge dependency updates.
+- Monitor App Check metrics before enforcement, then test enforcement by product in staging. Firebase describes App Check as complementary to Auth and Rules, not a substitute for either.
+- Complete keyboard/screen-reader/cache/shared-device manual tests and physical tablet/phone/printer verification.
+- Conduct an independent security review and safeguarding tabletop before real data or production activation.

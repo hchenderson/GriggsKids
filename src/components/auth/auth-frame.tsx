@@ -6,11 +6,13 @@ import { LogoMark } from "@/components/ui/logo-mark";
 export function AuthFrame({
   children,
   title,
-  description
+  description,
+  wide = false
 }: {
   children: ReactNode;
   title: string;
   description: string;
+  wide?: boolean;
 }) {
   return (
     <main className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(30rem,0.9fr)]" id="main-content">
@@ -33,7 +35,7 @@ export function AuthFrame({
         <p className="relative text-sm text-slate-400">Authorized ministry use only</p>
       </section>
       <section className="flex items-center justify-center bg-canvas px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
+        <div className={wide ? "w-full max-w-3xl" : "w-full max-w-md"}>
           <Link className="mb-10 flex items-center gap-3 lg:hidden" href="/dashboard">
             <LogoMark />
             <span className="text-lg font-extrabold">Griggs Kids</span>

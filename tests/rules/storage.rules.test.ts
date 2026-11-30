@@ -1,0 +1,145 @@
+import { readFileSync } from "node:fs";
+
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment
+} from "@firebase/rules-unit-testing";
+import { doc, setDoc } from "firebase/firestore";
+import { getBytes, ref, uploadBytes } from "firebase/storage";
+import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
+
+let environment: RulesTestEnvironment;
+
+const activeParent = {
+  organizationId: "org-a",
+  userId: "parent-1",
+  roles: ["parent"],
+  additionalPermissions: [],
+  assignedClassroomIds: [],
+  permissionVersion: 1,
+  status: "active"
+};
+
+async function seed(): Promise<void> {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "organizations/org-a/members/parent-1"), activeParent);
+    await setDoc(doc(db, "organizations/org-a/members/author-1"), {
+      ...activeParent,
+      userId: "author-1"
+    });
+    await setDoc(doc(db, "organizations/org-a/members/revoked-1"), {
+      ...activeParent,
+      userId: "revoked-1",
+      status: "revoked"
+    });
+    await setDoc(doc(db, "organizations/org-a/members/admin-1"), {
+      ...activeParent,
+      userId: "admin-1",
+      roles: ["ministry_admin"]
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/approved-post"), {
+      status: "approved",
+      authorId: "author-1"
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/pending-post"), {
+      status: "pending_review",
+      authorId: "author-1"
+    });
+
+    const storage = context.storage();
+    const image = new Uint8Array([137, 80, 78, 71]);
+    await uploadBytes(
+      ref(storage, "organizations/org-a/community/approved-post/photo.png"),
+      image,
+      { contentType: "image/png" }
+    );
+    await uploadBytes(
+      ref(storage, "organizations/org-a/community/pending-post/photo.png"),
+      image,
+      { contentType: "image/png" }
+    );
+  });
+}
+
+describe("private media storage rules", () => {
+  beforeAll(async () => {
+    environment = await initializeTestEnvironment({
+      projectId: "griggs-kids-rules-test",
+      firestore: { rules: readFileSync("firestore.rules", "utf8") },
+      storage: { rules: readFileSync("storage.rules", "utf8") }
+    });
+  });
+
+  afterEach(async () => {
+    await environment.clearFirestore();
+    await environment.clearStorage();
+  });
+
+  afterAll(async () => {
+    await environment.cleanup();
+  });
+
+  it("allows active members to read approved community media", async () => {
+    await seed();
+    const storage = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .storage();
+    await assertSucceeds(
+      getBytes(ref(storage, "organizations/org-a/community/approved-post/photo.png"))
+    );
+  });
+
+  it("allows an author, but not another parent, to read pending media", async () => {
+    await seed();
+    const authorStorage = environment
+      .authenticatedContext("author-1", { email_verified: true })
+      .storage();
+    const parentStorage = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .storage();
+    const path = "organizations/org-a/community/pending-post/photo.png";
+    await assertSucceeds(getBytes(ref(authorStorage, path)));
+    await assertFails(getBytes(ref(parentStorage, path)));
+  });
+
+  it("immediately denies private media after membership revocation", async () => {
+    await seed();
+    const storage = environment
+      .authenticatedContext("revoked-1", { email_verified: true })
+      .storage();
+    await assertFails(
+      getBytes(ref(storage, "organizations/org-a/community/approved-post/photo.png"))
+    );
+  });
+
+  it("requires community uploads to use the protected processing pipeline", async () => {
+    await seed();
+    const storage = environment
+      .authenticatedContext("author-1", { email_verified: true })
+      .storage();
+    await assertFails(
+      uploadBytes(
+        ref(storage, "organizations/org-a/community/pending-post/new-photo.png"),
+        new Uint8Array([137, 80, 78, 71]),
+        { contentType: "image/png" }
+      )
+    );
+  });
+
+  it("prevents direct child profile uploads from bypassing metadata removal", async () => {
+    await seed();
+    const storage = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .storage();
+    await assertFails(
+      uploadBytes(
+        ref(storage, "organizations/org-a/children/child-1/profile/photo.jpg"),
+        new Uint8Array([255, 216, 255]),
+        { contentType: "image/jpeg" }
+      )
+    );
+  });
+});

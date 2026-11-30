@@ -1,0 +1,115 @@
+# Phase II development checklist
+
+Update this file at every verified milestone. A checked item means the stated evidence exists; it does not broaden the production-readiness claim in `requirements-traceability.md`.
+
+## Repository and baseline
+
+- [x] Verify clean baseline at `7dd9801`.
+- [x] Run baseline lint, strict typecheck, unit tests, Functions build, production build, Firestore rules, Playwright and dependency audit.
+- [x] Confirm tracked source has no detected credential or child-data fixture.
+- [x] Create private `hchenderson/GriggsKids`, configure `origin`, push `main`.
+- [x] Create and push `v0.1.0-foundation`.
+- [x] Enable CI, CodeQL and Dependabot workflows.
+- [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
+- [ ] Verify final baseline/milestone GitHub Actions conclusions and triage Dependabot pull requests.
+
+## Infrastructure
+
+- [x] Inventory Firebase CLI, gcloud CLI, authenticated account and accessible projects without modifying unrelated projects.
+- [x] Identify `griggskids-abe36` as the existing Griggs Kids candidate and confirm owner access.
+- [x] Confirm App Hosting is blocked until explicit Blaze/billing authorization.
+- [ ] Receive explicit billing authorization.
+- [ ] Confirm environment project naming and provision isolated staging/production.
+- [ ] Enable/configure Auth, Firestore, Storage, Functions v2, App Check, FCM, Scheduler, Secret Manager, Monitoring and budgets in staging.
+- [ ] Deploy rules/indexes/functions/App Hosting to staging.
+- [ ] Seed synthetic demonstration organization and complete deployed smoke test.
+- [ ] Keep production disabled until all launch gates pass.
+
+## Priority 1 — safeguarding and live operations
+
+- [x] Model independent guardianship/view/check-in/pickup/consent/emergency grants with expiry.
+- [x] Implement transactional registration approval/rejection without household enumeration or self-review.
+- [x] Require receiving-adult and verification method on every checkout.
+- [x] Recheck pickup restrictions during issue, verification, replacement and final checkout.
+- [x] Implement idempotent lost-credential replacement that revokes the old credential.
+- [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
+- [x] Tighten assigned-classroom child/attendance rules.
+- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (18 passing).
+- [ ] Add callable emulator integration harness for Auth + Functions + Firestore.
+- [x] Build registration review UI and live Firebase adapter with an explicit synthetic disabled state.
+- [ ] Wire parent pre-check-in, on-site check-in, handoff and release UI to callable commands.
+- [ ] Implement signed on-site QR challenge and replay/rate-limit tests.
+- [ ] Implement kiosk enrollment, privacy-preserving lookup, idle reset and print status.
+- [ ] Implement staff guest registration and audited eligibility exceptions.
+- [ ] Implement attendance correction amendments.
+- [ ] Implement parent assistance acknowledgment/escalation/resolution.
+- [ ] Implement incident create/amend/review/parent-notice workflow.
+- [ ] Implement emergency activation, evacuation rosters, headcounts and reconciliation.
+- [ ] Add concurrency tests for check-in, room capacity, pickup, replacement and reconciliation.
+
+## Priority 2 — volunteers and schedules
+
+- [ ] Implement eligibility evaluator (clearance, training, status, room approval, expiry).
+- [ ] Implement volunteer profile administration, availability and blackout dates.
+- [ ] Implement recurrence/rotation engine with time-zone tests.
+- [ ] Implement draft/version/publish schedule backend.
+- [ ] Build desktop scheduling editor plus keyboard alternative.
+- [ ] Build mobile assignment accept/decline experience.
+- [ ] Implement conflicts, staffing requirements, attendance and reminders.
+- [ ] Implement transactional substitute workflow and simultaneous acceptance test.
+
+## Priority 3 — community and communications
+
+- [x] Deny direct community media uploads until protected processing exists.
+- [x] Enforce approved/author/admin private-media reads and revocation.
+- [ ] Implement post drafts/submission/moderation/scheduling/archive/history.
+- [ ] Implement comments, reactions, polls, reports and configurable comment approval.
+- [ ] Implement consent-aware image quarantine, EXIF removal and compression.
+- [ ] Build moderation queue/history and classroom/org feeds.
+- [ ] Build notification recipient resolver and preview.
+- [ ] Build inbox UI, preferences, quiet hours and acknowledgments.
+- [ ] Implement FCM token lifecycle and neutral push delivery.
+- [ ] Implement fake/test email provider plus external provider interface.
+- [ ] Implement scheduled notifications/digests and delivery reporting.
+- [ ] Implement ministry-only support inbox.
+
+## Priorities 4–5 — program content and administration
+
+- [ ] Implement service recurrence and immutable instance snapshots.
+- [ ] Implement unified live ministry calendar.
+- [ ] Implement event eligibility/capacity/waitlist/consent/check-in.
+- [ ] Implement curriculum series/lessons/resources/publication/recaps.
+- [ ] Implement versioned conditional form builder and typed acknowledgments.
+- [ ] Implement annual family verification and reminders.
+- [ ] Implement reconciled attendance/visitor/absence/outreach reports.
+- [ ] Implement volunteer/community/form/notification reports.
+- [ ] Implement safe CSV and access-controlled PDF exports.
+- [ ] Implement audit viewer, system health dashboard and retention dry runs.
+- [ ] Implement complete branding schema/editor/preview and contrast checks.
+- [ ] Implement Planning Center migration center and synthetic fixtures.
+- [ ] Implement label renderer, print queue/leasing, simulator and restricted local agent.
+
+## Quality, UX and launch gates
+
+- [x] Complete the structured threat model and record residual risks; unresolved launch risks remain backlog items.
+- [x] Complete Chromium UI/UX review at 375, 390, 430, 768, 1024 and 1440 px plus compact landscape.
+- [x] Add axe-core automation and mobile-drawer focus tests; manual screen-reader and physical-device review remains open.
+- [x] Capture synthetic-data screenshots.
+- [ ] Complete PWA cache/update/push/shared-device tests.
+- [ ] Complete Chromium/Safari-compatible emulation and label it accurately.
+- [ ] Complete physical iPhone/iPad and church kiosk/printer testing.
+- [ ] Create cost estimates, operating guides, Sunday checklists and Planning Center dual-run guide.
+- [ ] Test backup export and restore.
+- [ ] Complete safeguarding tabletop exercise and leadership/legal policy approvals.
+- [ ] Run full final verification suite and dependency audit.
+- [ ] Merge only a green reviewed PR, tag the milestone, deploy staging if authorized, update handoff.
+
+## Current external blockers
+
+- Firebase: explicit Blaze/billing authorization and environment project decisions.
+- GitHub: private repository rules/branch protection require plan upgrade; never make the repository public as a workaround.
+- Hardware: exact printer models, drivers, label stock, kiosk/tablet and local agent host.
+- Brand: approved horizontal/vertical/standalone/light/dark logo assets and icons.
+- Planning Center: official exports/API credentials and separate authorization for a real import.
+- Policy: custody/manual exception, photography, consent, incident, retention, backup, notification and outreach decisions.
+- Physical devices: iPhone, iPad, kiosk and printer verification.

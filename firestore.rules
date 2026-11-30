@@ -54,7 +54,28 @@ service cloud.firestore {
       return activeMember(orgId)
         && exists(path)
         && get(path).data.status == 'active'
+        && (!('effectiveAt' in get(path).data)
+          || get(path).data.effectiveAt == null
+          || get(path).data.effectiveAt <= request.time)
+        && (!('expiresAt' in get(path).data)
+          || get(path).data.expiresAt == null
+          || get(path).data.expiresAt > request.time)
         && get(path).data[permission] == true;
+    }
+
+    function assignedToClassroom(orgId, classroomId) {
+      return isOrgAdmin(orgId)
+        || (hasRole(orgId, ['teacher'])
+          && membership(orgId).assignedClassroomIds is list
+          && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
+    }
+
+    function assignedToChild(orgId, childId) {
+      let childPath = /databases/$(database)/documents/organizations/$(orgId)/children/$(childId);
+      return isOrgAdmin(orgId)
+        || (exists(childPath)
+          && 'activeClassroomId' in get(childPath).data
+          && assignedToClassroom(orgId, get(childPath).data.activeClassroomId));
     }
 
     match /platformUsers/{uid} {
@@ -82,10 +103,10 @@ service cloud.firestore {
       }
 
       match /children/{childId} {
-        allow get: if isClassroomStaff(orgId)
+        allow get: if assignedToChild(orgId, childId)
           || hasGrant(orgId, 'children.read')
           || hasChildAccess(orgId, childId, 'recordViewAllowed');
-        allow list: if isClassroomStaff(orgId) || hasGrant(orgId, 'children.read');
+        allow list: if assignedToChild(orgId, childId) || hasGrant(orgId, 'children.read');
         allow create, update, delete: if false;
 
         match /access/{uid} {
@@ -96,7 +117,7 @@ service cloud.firestore {
 
         match /private/{recordType} {
           allow read: if isOrgAdmin(orgId)
-            || (recordType == 'medical' && isClassroomStaff(orgId))
+            || (recordType == 'medical' && assignedToChild(orgId, childId))
             || hasGrant(orgId, 'children.sensitive.read');
           allow write: if false;
         }
@@ -131,14 +152,15 @@ service cloud.firestore {
         allow write: if false;
 
         match /attendance/{childId} {
-          allow get: if isClassroomStaff(orgId)
+          allow get: if assignedToClassroom(orgId, resource.data.classroomId)
             || hasGrant(orgId, 'attendance.read')
             || hasChildAccess(orgId, childId, 'recordViewAllowed');
-          allow list: if isClassroomStaff(orgId) || hasGrant(orgId, 'attendance.read');
+          allow list: if assignedToClassroom(orgId, resource.data.classroomId)
+            || hasGrant(orgId, 'attendance.read');
           allow write: if false;
 
           match /history/{historyId} {
-            allow read: if isClassroomStaff(orgId) || hasGrant(orgId, 'attendance.read');
+            allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.read');
             allow write: if false;
           }
         }
@@ -154,6 +176,16 @@ service cloud.firestore {
         match /attendanceOperations/{operationId} {
           allow read, write: if false;
         }
+
+        match /pickupReleases/{releaseId} {
+          allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.read');
+          allow write: if false;
+        }
+      }
+
+      match /inbox/{uid}/items/{itemId} {
+        allow get, list: if verified() && request.auth.uid == uid;
+        allow create, update, delete: if false;
       }
 
       match /volunteers/{volunteerId} {
@@ -170,8 +202,11 @@ service cloud.firestore {
 
       match /communityPosts/{postId} {
         allow read: if activeMember(orgId)
-          && resource.data.status == 'approved'
-          && !hasRole(orgId, ['kiosk', 'printing_agent']);
+          && !hasRole(orgId, ['kiosk', 'printing_agent'])
+          && (resource.data.status == 'approved'
+            || resource.data.authorId == request.auth.uid
+            || isOrgAdmin(orgId)
+            || hasGrant(orgId, 'community.moderate'));
         allow create, update, delete: if false;
       }
 
