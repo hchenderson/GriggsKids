@@ -12,7 +12,8 @@ Last updated: 2026-11-30. This handoff describes the safeguarding/requirements m
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
 | Active milestone branch | `phase-ii/requirements-and-safeguarding` |
-| Milestone commit / pull request | Pending final commit, push and green checks |
+| Milestone implementation commit | `ac15a9ffcd6a3c6c2b0097716e1b0a919d6aa937` |
+| Pull request | [#10 — Phase II: safeguard registration, pickup, rules, and UX](https://github.com/hchenderson/GriggsKids/pull/10); checks pending at this update |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 

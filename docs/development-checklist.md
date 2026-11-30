@@ -11,7 +11,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Create and push `v0.1.0-foundation`.
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
-- [ ] Verify final baseline/milestone GitHub Actions conclusions and triage Dependabot pull requests.
+- [ ] Verify pull request #10 CI and artifact-only CodeQL conclusions; Dependabot pull requests remain independent and unmerged.
 
 ## Infrastructure
 
