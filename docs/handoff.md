@@ -13,7 +13,7 @@ Last updated: 2026-11-30. This handoff describes the safeguarding/requirements m
 | Baseline release | `v0.1.0-foundation` |
 | Active milestone branch | `phase-ii/requirements-and-safeguarding` |
 | Milestone implementation commit | `ac15a9ffcd6a3c6c2b0097716e1b0a919d6aa937` |
-| Pull request | [#10 — Phase II: safeguard registration, pickup, rules, and UX](https://github.com/hchenderson/GriggsKids/pull/10); checks pending at this update |
+| Pull request | [#10 — Phase II: safeguard registration, pickup, rules, and UX](https://github.com/hchenderson/GriggsKids/pull/10); quality, rules, browser and artifact-only CodeQL passed before this documentation update |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -52,6 +52,7 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Storage rules | 5 passed |
 | Browser/accessibility | 20 passed across Chromium desktop and iPhone-sized Chromium emulation |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
+| CodeQL | Artifact-only security-extended analysis passed; downloaded SARIF contained 0 results |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or committed pickup pepper found |
 | Safari / physical devices | Not performed |
 

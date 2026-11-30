@@ -30,7 +30,7 @@ Last audited: 2026-11-30 against the original master prompt and Phase II require
 | System health and maintenance | Foundation | Scheduled pickup expiry, CI, conservative App Hosting config | Health aggregation/dashboard, job/printer/backups/deployment state, monitoring and cost alerts |
 | PWA and offline safety | Partially implemented | Manifest, static offline shell, minimal service worker that excludes ministry records | Updates/install guidance, push, connectivity, shared-device logout and physical iOS/iPad checks |
 | Security verification | Partially implemented | Structured threat model plus 13 Firestore and 5 Storage rules tests cover cross-org, family, room, kiosk, revocation, escalation and private media boundaries | Callable emulator/concurrency suite, resolve residual launch risks, App Check/MFA staging, independent review |
-| GitHub delivery | Verified with plan limitation | Private repository, origin/main, baseline tag, CI, CodeQL and Dependabot | GitHub Pro is required for private-repository branch rules; verify milestone PR checks |
+| GitHub delivery | Verified with plan limitation | Private repository, origin/main, baseline tag, green PR #10 CI, zero-result artifact-only CodeQL and Dependabot | GitHub Pro is required for private-repository branch rules; native CodeQL ingestion also remains unavailable |
 | Firebase staging | Blocked by billing authorization | Existing candidate `griggskids-abe36` inspected; owner access confirmed; no unrelated project modified | Explicit Blaze/billing authorization, API/product enablement, isolated staging configuration and smoke test |
 
 ## Current verified milestone
