@@ -1,11 +1,13 @@
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
 
 type FirebaseServices = {
   app: FirebaseApp;
   auth: Auth;
+  db: Firestore;
   functions: Functions;
 };
 
@@ -36,10 +38,12 @@ export function getFirebaseServices(): FirebaseServices {
 
   const app = getApps()[0] ?? initializeApp(config);
   const auth = getAuth(app);
+  const db = getFirestore(app);
   const functions = getFunctions(app, "us-central1");
 
   if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" && !emulatorsConnected) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 8080);
     connectFunctionsEmulator(functions, "127.0.0.1", 5001);
     emulatorsConnected = true;
   }
@@ -58,6 +62,10 @@ export function getFirebaseServices(): FirebaseServices {
     appCheckInitialized = true;
   }
 
-  services = { app, auth, functions };
+  services = { app, auth, db, functions };
   return services;
+}
+
+export function getConfiguredOrganizationId(): string | null {
+  return process.env.NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID?.trim() || null;
 }

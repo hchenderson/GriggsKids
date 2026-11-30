@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, FileCheck2, Search, UserRoundPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +21,14 @@ export default function FamiliesPage() {
     <>
       <PageHeader
         actions={
-          <Button variant="ocean">
-            <UserRoundPlus aria-hidden="true" className="size-4" /> Register guest
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary">
+              <Link href="/families/registrations"><FileCheck2 aria-hidden="true" className="size-4" /> Review registrations</Link>
+            </Button>
+            <Button variant="ocean">
+              <UserRoundPlus aria-hidden="true" className="size-4" /> Register guest
+            </Button>
+          </div>
         }
         description="Manage households, guardianship, record access, and pickup authorization as separate permissions."
         eyebrow="People"

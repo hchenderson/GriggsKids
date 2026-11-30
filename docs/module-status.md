@@ -1,28 +1,45 @@
 # Module status
 
-This repository is a working production foundation, not a claim that every requested ministry workflow is ready for live children. “Core” means implemented and testable now; “foundation” means schemas/security/UI boundaries exist but the complete administrative workflow still needs implementation and staging validation.
+Last audited: 2026-11-30 against the original master prompt and Phase II requirements. The requirement-level source of truth is [`requirements-traceability.md`](requirements-traceability.md). “Core” does not mean production-ready: live Firebase integration, callable integration/concurrency tests, staging verification, policy approvals, and physical operations remain launch gates.
 
-| Module | Status | Current boundary |
-| --- | --- | --- |
-| Authentication and onboarding | Foundation | Account creation, verification, providers, and registration submission exist; approval/MFA administration remains. |
-| Organization management | Foundation | Isolation, switching UI, roles, branding, and feature schema exist; provisioning console remains. |
-| Families and households | Foundation | Secure relationship model and UI exist; transactional change approval remains. |
-| Child profiles | Foundation | Public/private data separation and access rules exist; full editor and promotion workflow remain. |
-| Check-in and check-out | Core | State machine, transactional commands, idempotency, audit, UI, and pickup verification exist. |
-| Classroom management | Core foundation | Live roster actions and assigned-room authorization exist; real-time Firestore adapter and transfer command remain. |
-| Volunteer management | Foundation | Eligibility model/UI exists; clearance administration remains. |
-| Volunteer scheduling | Foundation | Schedule UI and data boundaries exist; recurrence, drag/keyboard editor, and substitute transaction remain. |
-| Community board | Foundation | Private chronological/moderation UI exists; persistence, comments, reactions, and reports remain. |
-| Notifications and communications | Foundation | Data boundaries and redaction policy documented; delivery providers and inbox workflow remain. |
-| Ministry calendar | Foundation | Time-zone model and UI exist; recurrence expansion Function remains. |
-| Event registration | Extension point | Organization-scoped data model only. |
-| Curriculum | Extension point | Access and Storage rules exist; authoring/version UI remains. |
-| Digital forms and consent | Extension point | Versioned model documented; form builder/signature workflow remains. |
-| Attendance and reporting | Core foundation | Attendance history and aggregate UI exist; production aggregation/export jobs remain. |
-| Administrative management | Foundation | Permission model exists; complete admin console remains. |
-| Customizable branding | Foundation | Organization branding schema/UI consumption exists; editor and asset validation remain. |
-| Planning Center migration | Extension point | External identifiers and migration collection reserved; importer/dry-run/reconciliation remain. |
-| Kiosk and printing | Foundation | Restricted roles and check-in UI exist; device enrollment and printer agent remain. |
-| Emergency operations | Foundation | Offline procedure and emergency data boundary exist; live reconciliation console remains. |
-| Audit logging | Core | Attendance/pickup audit writes and owner-only read rules exist; audit viewer/export remains. |
-| System health and maintenance | Foundation | Scheduled credential cleanup and CI exist; health dashboard/alerts/retention jobs remain. |
+| Module | Verified status | Implemented boundary | Next completion gate |
+| --- | --- | --- | --- |
+| Authentication and onboarding | Partially implemented | Firebase sign-in/register UI, verified-email registration submission, non-enumerating household reference, transactional admin approval backend and explicit-grant review console | MFA/recovery/provider staging tests and complete callable registration integration test |
+| Organization management | Partially implemented | Organization-nested model, active membership checks, typed feature flags, multi-role permissions | Provisioning/settings commands, secure live switch context, feature enforcement and admin UI |
+| Families and households | Partially implemented | Multiple-household relationship records and explicit independent guardian grants created by reviewed registration | Consequential change proposals, custody/temporary caregiver UI, full history and policy approval |
+| Child profiles | Partially implemented | Minimum/public and private record boundaries; parent and assigned-teacher rules | Validated CRUD/editor, medical/accommodation/consent workflows and projections |
+| Check-in and check-out | Core backend / incomplete integration | Authoritative state machine, transactions, idempotency, handoff distinction, release evidence and audit | Live client adapter, service-window checks, correction, QR/kiosk/guest flows, concurrency tests |
+| Pickup security | Core backend / incomplete integration | HMAC token, subset credentials, rate-limited verification, single-use checkout, restrictions, deterministic lost-pass replacement | Digital pass/scanner/print UI and emulator tests for replay, replacement and simultaneous release |
+| Classroom management | Partially implemented | Assigned-room rule scope, roster UI, transactional capacity-aware transfers | Live roster, eligibility/recommendations, headcount, assistance, promotions and transfer UI/tests |
+| Volunteer management | UI without complete backend | Profile collection boundary and synthetic administration view | Eligibility/clearance/training commands, expiry enforcement, attendance and tests |
+| Volunteer scheduling | UI without complete backend | Calendar/assignment presentation and schedule paths | Recurrence, drafts/publication, accessible editor, conflicts, responses, substitutes and reminders |
+| Community board | UI without complete backend | Private chronological presentation; approved/author/admin reads; direct media writes safely denied | Post/moderation/comment/reaction/poll commands and protected consent-aware image processor |
+| Notifications and communications | Early partial implementation | Registration decision creates a genuine private inbox item | Inbox UI, recipient resolver/preview, preferences/quiet hours, FCM, provider abstraction and delivery status |
+| Ministry calendar | UI without complete backend | Synthetic unified calendar | Time-zone recurrence generator and live service/event/curriculum/schedule sources |
+| Event registration | Not implemented | Organization-scoped read boundary only | Capacity/waitlist/eligibility/consent/volunteer/check-in transactions and UI |
+| Curriculum | UI without complete backend | Staff read and restricted Storage boundary; synthetic recaps | Series/lesson authoring, resources, calendar/scheduled publication, parent guides |
+| Digital forms and consent | Not implemented | Versioned collection shape documented; consent permission modeled | Schema DSL, immutable versions, renderer, acknowledgments, history, completion tracking |
+| Attendance and reporting | Core records / simulated reporting | Authoritative records and synthetic report experience | Reconciled metrics/aggregation, event/visitor/absence/outreach, CSV/PDF exports |
+| Administrative management | Partially implemented | Composable RBAC and default-deny mutation boundaries | Member/permission/settings/export/retention consoles and complete command coverage |
+| Customizable branding | Foundation | Basic name, primary/accent, logo path schema and shared shell | Full asset/color schema, admin editor, interactive contrast preview and all-surface propagation |
+| Planning Center migration | Not implemented | External-ID and migration paths reserved; access-grant invariant documented | Official API/CSV research, staged importer, fixtures, dry run, approval, resume and rollback |
+| Kiosk and printing | Foundation | Restricted roles, kiosk denial tests, check-in/print affordances | Device enrollment/reset, print queue/leasing, label renderer, simulator and outbound local agent |
+| Emergency operations | Foundation | Physical presence semantics, conservative offline procedure and emergency path | Activation/snapshot/headcount/reconciliation backend, role-scoped live UI and tabletop exercise |
+| Incident reporting and parent assistance | Foundation | Restricted incident storage rules and neutral-notification policy | Commands, amendments, attachments pipeline, acknowledgment/escalation and operational UI |
+| Audit logging | Partially implemented | Registration, attendance, transfer, pickup verification/replacement/release audit writes; owner-only reads | Standard event schema, remaining commands, viewer/search/export and retention |
+| System health and maintenance | Foundation | Scheduled pickup expiry, CI, conservative App Hosting config | Health aggregation/dashboard, job/printer/backups/deployment state, monitoring and cost alerts |
+| PWA and offline safety | Partially implemented | Manifest, static offline shell, minimal service worker that excludes ministry records | Updates/install guidance, push, connectivity, shared-device logout and physical iOS/iPad checks |
+| Security verification | Partially implemented | Structured threat model plus 13 Firestore and 5 Storage rules tests cover cross-org, family, room, kiosk, revocation, escalation and private media boundaries | Callable emulator/concurrency suite, resolve residual launch risks, App Check/MFA staging, independent review |
+| GitHub delivery | Verified with plan limitation | Private repository, origin/main, baseline tag, green PR #10 CI, zero-result artifact-only CodeQL and Dependabot | GitHub Pro is required for private-repository branch rules; native CodeQL ingestion also remains unavailable |
+| Firebase staging | Blocked by billing authorization | Existing candidate `griggskids-abe36` inspected; owner access confirmed; no unrelated project modified | Explicit Blaze/billing authorization, API/product enablement, isolated staging configuration and smoke test |
+
+## Current verified milestone
+
+- Baseline commit `7dd9801` is tagged `v0.1.0-foundation` and pushed to private `hchenderson/GriggsKids`.
+- Local baseline passed lint, strict type checking, unit tests, Functions build, production Next.js build, Firestore rules, Playwright, and dependency audit.
+- Phase II safeguarding work now adds explicit registration approval grants, release evidence, restriction rechecks, lost-credential replacement, classroom transfers, tighter assigned-room reads, and Storage media revocation controls.
+- Firestore and Storage emulator suites pass 18 positive/negative tests on the active feature branch.
+- Registration submission and explicit child-by-child approval now have live Firebase client adapters with safe disabled synthetic-preview states.
+- Responsive review evidence is recorded in [`ui-ux-review.md`](ui-ux-review.md); axe-core automation covers critical parent and staff flows, while Safari and physical-device verification remain open.
+
+No live children’s data, production environment, real Planning Center import, or hardware compatibility is approved or represented as tested.

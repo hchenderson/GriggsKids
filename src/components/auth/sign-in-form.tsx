@@ -8,6 +8,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup
 } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { Apple, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,11 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
+import {
+  getConfiguredOrganizationId,
+  getFirebaseServices,
+  isFirebaseConfigured
+} from "@/lib/firebase/client";
 
 const schema = z.object({
   email: z.email("Enter a valid email address."),
@@ -38,6 +43,24 @@ export function SignInForm() {
     formState: { errors, isSubmitting }
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
+  async function continueAfterSignIn() {
+    const organizationId = getConfiguredOrganizationId();
+    const { auth, db } = getFirebaseServices();
+    if (!organizationId || !auth.currentUser) {
+      router.push("/onboarding");
+      return;
+    }
+    try {
+      const membership = await getDoc(
+        doc(db, "organizations", organizationId, "members", auth.currentUser.uid)
+      );
+      router.push(membership.exists() && membership.get("status") === "active" ? "/dashboard" : "/onboarding");
+    } catch {
+      // Pending applicants cannot read membership records. That denial safely routes to onboarding.
+      router.push("/onboarding");
+    }
+  }
+
   async function submit(values: FormValues) {
     setFormError(null);
     try {
@@ -48,7 +71,7 @@ export function SignInForm() {
         setFormError("Verify your email before signing in.");
         return;
       }
-      router.push("/dashboard");
+      await continueAfterSignIn();
     } catch {
       setFormError("We could not sign you in. Check your details or reset your password.");
     }
@@ -59,8 +82,13 @@ export function SignInForm() {
     try {
       const { auth } = getFirebaseServices();
       const authProvider = provider === "google" ? new GoogleAuthProvider() : new OAuthProvider("apple.com");
-      await signInWithPopup(auth, authProvider);
-      router.push("/dashboard");
+      const credential = await signInWithPopup(auth, authProvider);
+      if (!credential.user.emailVerified) {
+        await auth.signOut();
+        setFormError("Verify your provider email before continuing.");
+        return;
+      }
+      await continueAfterSignIn();
     } catch {
       setFormError(`${provider === "google" ? "Google" : "Apple"} sign-in was not completed.`);
     }

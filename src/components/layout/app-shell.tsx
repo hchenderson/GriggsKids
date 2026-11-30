@@ -1,5 +1,6 @@
 "use client";
 
+import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { FeatureKey } from "@griggs-kids/domain";
 import {
@@ -112,6 +113,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -120,41 +122,31 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SidebarContent />
       </aside>
 
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            aria-label="Close navigation"
-            className="absolute inset-0 bg-ink/45"
-            onClick={() => setMobileOpen(false)}
-            type="button"
-          />
-          <aside className="relative flex h-full w-[min(20rem,88vw)] flex-col bg-white px-4 py-5 shadow-2xl">
-            <Button
-              aria-label="Close navigation"
-              className="absolute right-3 top-3"
-              onClick={() => setMobileOpen(false)}
-              size="icon"
-              variant="ghost"
-            >
-              <X aria-hidden="true" className="size-5" />
-            </Button>
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      ) : null}
-
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <Button
-              aria-label="Open navigation"
-              className="lg:hidden"
-              onClick={() => setMobileOpen(true)}
-              size="icon"
-              variant="ghost"
-            >
-              <Menu aria-hidden="true" className="size-5" />
-            </Button>
+            <Dialog.Root onOpenChange={setMobileOpen} open={mobileOpen}>
+              <Dialog.Trigger asChild>
+                <Button aria-label="Open navigation" className="lg:hidden" size="icon" variant="ghost">
+                  <Menu aria-hidden="true" className="size-5" />
+                </Button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/45 lg:hidden" />
+                <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col bg-white px-4 py-5 shadow-2xl outline-none lg:hidden">
+                  <Dialog.Title className="sr-only">Ministry navigation</Dialog.Title>
+                  <Dialog.Description className="sr-only">
+                    Navigate to ministry operations and emergency tools.
+                  </Dialog.Description>
+                  <Dialog.Close asChild>
+                    <Button aria-label="Close navigation" className="absolute right-3 top-3" size="icon" variant="ghost">
+                      <X aria-hidden="true" className="size-5" />
+                    </Button>
+                  </Dialog.Close>
+                  <SidebarContent onNavigate={() => setMobileOpen(false)} />
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <Button className="max-w-[15rem]" variant="ghost">
@@ -219,24 +211,34 @@ export function AppShell({ children }: { children: ReactNode }) {
             </DropdownMenu.Root>
           </div>
         </header>
-        <main id="main-content" className="mx-auto w-full max-w-[1500px] p-4 pb-24 sm:p-6 lg:p-8">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
+        >
           {children}
         </main>
       </div>
 
       <nav
         aria-label="Quick actions"
-        className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
       >
         {navigation.slice(0, 4).map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           return (
             <Link
-              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition",
+                active
+                  ? "bg-ocean-50 text-ocean-700"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-ink"
+              )}
               href={item.href}
               key={item.href}
             >
-              <Icon aria-hidden="true" className="size-5" />
+              <Icon aria-hidden="true" className="size-5" strokeWidth={active ? 2.4 : 2} />
               {item.label}
             </Link>
           );

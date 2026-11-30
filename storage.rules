@@ -20,30 +20,78 @@ service firebase.storage {
       return activeMember(orgId) && membership(orgId).roles.hasAny(roles);
     }
 
+    function isOrgAdmin(orgId) {
+      return hasRole(orgId, ['organization_owner', 'ministry_admin']);
+    }
+
+    function hasChildAccess(orgId, childId) {
+      let path = /databases/(default)/documents/organizations/$(orgId)/children/$(childId)/access/$(request.auth.uid);
+      return activeMember(orgId)
+        && firestore.exists(path)
+        && firestore.get(path).data.status == 'active'
+        && firestore.get(path).data.recordViewAllowed == true
+        && (!('expiresAt' in firestore.get(path).data)
+          || firestore.get(path).data.expiresAt == null
+          || firestore.get(path).data.expiresAt > request.time);
+    }
+
+    function assignedTeacher(orgId, childId) {
+      let childPath = /databases/(default)/documents/organizations/$(orgId)/children/$(childId);
+      return hasRole(orgId, ['teacher'])
+        && firestore.exists(childPath)
+        && 'activeClassroomId' in firestore.get(childPath).data
+        && membership(orgId).assignedClassroomIds.hasAny([
+          firestore.get(childPath).data.activeClassroomId
+        ]);
+    }
+
+    function canReadCommunityMedia(orgId, postId) {
+      let postPath = /databases/(default)/documents/organizations/$(orgId)/communityPosts/$(postId);
+      return activeMember(orgId)
+        && !hasRole(orgId, ['kiosk', 'printing_agent'])
+        && firestore.exists(postPath)
+        && (firestore.get(postPath).data.status == 'approved'
+          || firestore.get(postPath).data.authorId == request.auth.uid
+          || isOrgAdmin(orgId));
+    }
+
     function isSafeImage() {
       return request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
+    function isSafeRestrictedAttachment() {
+      return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
+    }
+
+    function isSafeCurriculumResource() {
+      return request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
+    }
+
     match /organizations/{orgId}/children/{childId}/profile/{fileName} {
-      allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher']);
-      allow write: if hasRole(orgId, ['organization_owner', 'ministry_admin']) && isSafeImage();
+      allow read: if isOrgAdmin(orgId) || assignedTeacher(orgId, childId) || hasChildAccess(orgId, childId);
+      // Profile images require the same metadata-removal and derivative pipeline as
+      // community photographs. Clients cannot bypass that processor.
+      allow write: if false;
     }
 
     match /organizations/{orgId}/community/{postId}/{fileName} {
-      allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
-      allow write: if activeMember(orgId)
-        && !hasRole(orgId, ['kiosk', 'printing_agent'])
-        && isSafeImage();
+      allow read: if canReadCommunityMedia(orgId, postId);
+      // All community media writes go through a processing function that compresses images,
+      // removes metadata, verifies photography consent, and writes with the Admin SDK.
+      allow write: if false;
     }
 
     match /organizations/{orgId}/incidents/{incidentId}/{fileName} {
-      allow read, write: if hasRole(orgId, ['organization_owner', 'ministry_admin']);
+      allow read: if isOrgAdmin(orgId);
+      allow write: if isOrgAdmin(orgId) && isSafeRestrictedAttachment();
     }
 
     match /organizations/{orgId}/curriculum/{resourceId}/{fileName} {
       allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher', 'volunteer']);
-      allow write: if hasRole(orgId, ['organization_owner', 'ministry_admin']);
+      allow write: if isOrgAdmin(orgId) && isSafeCurriculumResource();
     }
 
     match /{allPaths=**} {

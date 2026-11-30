@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, getDocs, setDoc, collection } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, Timestamp } from "firebase/firestore";
 import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 
 let environment: RulesTestEnvironment;
@@ -33,8 +33,35 @@ async function seed(): Promise<void> {
       publicRegistration: true
     });
     await setDoc(doc(db, "organizations/org-a/members/parent-1"), member);
+    await setDoc(doc(db, "organizations/org-a/members/admin-1"), {
+      ...member,
+      userId: "admin-1",
+      roles: ["ministry_admin"]
+    });
+    await setDoc(doc(db, "organizations/org-a/members/teacher-1"), {
+      ...member,
+      userId: "teacher-1",
+      roles: ["teacher"],
+      assignedClassroomIds: ["room-a"]
+    });
+    await setDoc(doc(db, "organizations/org-a/members/volunteer-1"), {
+      ...member,
+      userId: "volunteer-1",
+      roles: ["volunteer"],
+      assignedClassroomIds: ["room-b"]
+    });
+    await setDoc(doc(db, "organizations/org-a/members/kiosk-1"), {
+      ...member,
+      userId: "kiosk-1",
+      roles: ["kiosk"]
+    });
     await setDoc(doc(db, "organizations/org-a/children/child-1"), {
-      preferredName: "Sample Child"
+      preferredName: "Sample Child",
+      activeClassroomId: "room-a"
+    });
+    await setDoc(doc(db, "organizations/org-a/children/child-2"), {
+      preferredName: "Second Sample",
+      activeClassroomId: "room-b"
     });
     await setDoc(doc(db, "organizations/org-a/children/child-1/access/parent-1"), {
       status: "active",
@@ -47,7 +74,13 @@ async function seed(): Promise<void> {
     });
     await setDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-1"), {
       childId: "child-1",
-      state: "present"
+      state: "present",
+      classroomId: "room-a"
+    });
+    await setDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-2"), {
+      childId: "child-2",
+      state: "present",
+      classroomId: "room-b"
     });
     await setDoc(doc(db, "organizations/org-b/serviceInstances/service-1/attendance/child-2"), {
       childId: "child-2",
@@ -55,6 +88,13 @@ async function seed(): Promise<void> {
     });
     await setDoc(doc(db, "organizations/org-a/registrationRequests/parent-1"), {
       status: "submitted"
+    });
+    await setDoc(doc(db, "organizations/org-a/households/household-1"), {
+      displayName: "Synthetic Household"
+    });
+    await setDoc(doc(db, "organizations/org-a/inbox/rejected-1/items/decision-1"), {
+      title: "Registration update",
+      status: "unread"
     });
   });
 }
@@ -128,6 +168,95 @@ describe("organization isolation rules", () => {
       setDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-1"), {
         state: "checked_out"
       })
+    );
+  });
+
+  it("blocks a guardian from another family's child", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
+  });
+
+  it("limits classroom leaders to assigned classrooms", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("teacher-1", { email_verified: true })
+      .firestore();
+    await assertSucceeds(getDoc(doc(db, "organizations/org-a/children/child-1")));
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-2"))
+    );
+  });
+
+  it("does not give a volunteer unrelated classroom directory access", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("volunteer-1", { email_verified: true })
+      .firestore();
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-1")));
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
+  });
+
+  it("does not let an organization administrator cross organization boundaries", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      getDoc(doc(db, "organizations/org-b/serviceInstances/service-1/attendance/child-2"))
+    );
+  });
+
+  it("prevents a member from modifying their own roles", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(db, "organizations/org-a/members/parent-1"),
+        { ...member, roles: ["organization_owner"] },
+        { merge: true }
+      )
+    );
+  });
+
+  it("prevents a kiosk from enumerating household records", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("kiosk-1", { email_verified: true })
+      .firestore();
+    await assertFails(getDocs(collection(db, "organizations/org-a/households")));
+  });
+
+  it("denies an expired guardian access grant", async () => {
+    await seed();
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(
+        doc(context.firestore(), "organizations/org-a/children/child-1/access/parent-1"),
+        { expiresAt: Timestamp.fromMillis(Date.now() - 60_000) },
+        { merge: true }
+      );
+    });
+    const db = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-1")));
+  });
+
+  it("allows a rejected applicant to read only their own decision inbox", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("rejected-1", { email_verified: true })
+      .firestore();
+    await assertSucceeds(
+      getDoc(doc(db, "organizations/org-a/inbox/rejected-1/items/decision-1"))
+    );
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/inbox/parent-1/items/decision-1"))
     );
   });
 });

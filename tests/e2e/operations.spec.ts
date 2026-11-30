@@ -24,3 +24,24 @@ test("classroom confirmation changes physical attendance", async ({ page }) => {
   await expect(childRow.getByText("Present", { exact: true })).toBeVisible();
   await expect(childRow.getByText("Awaiting handoff")).toHaveCount(0);
 });
+
+test("parent onboarding never enumerates existing households", async ({ page }) => {
+  await page.goto("/onboarding");
+  await expect(page.getByRole("heading", { name: "Complete family registration" })).toBeVisible();
+  await expect(page.getByText("Existing households are never shown or searched here.")).toBeVisible();
+  await page.getByRole("radio", { name: "Request an existing household" }).check();
+  await expect(page.getByLabel("Household reference for staff")).toBeVisible();
+  await page.getByRole("button", { name: "Add another child" }).click();
+  await expect(page.getByRole("heading", { name: "Child 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for administrative review" })).toBeDisabled();
+});
+
+test("registration review requires explicit child grants", async ({ page }) => {
+  await page.goto("/families/registrations");
+  await expect(page.getByText("Synthetic preview · actions disabled")).toBeVisible();
+  await page.getByRole("button", { name: /Synthetic Guardian/ }).click();
+  await expect(page.getByRole("heading", { name: "Child-by-child relationship grants" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Legal guardian" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Pick up" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Approve explicit grants" })).toBeDisabled();
+});
