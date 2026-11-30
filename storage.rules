@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function membership(orgId) {
+      return firestore.get(/databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data;
+    }
+
+    function activeMember(orgId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && membership(orgId).status == 'active';
+    }
+
+    function hasRole(orgId, roles) {
+      return activeMember(orgId) && membership(orgId).roles.hasAny(roles);
+    }
+
+    function isSafeImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    match /organizations/{orgId}/children/{childId}/profile/{fileName} {
+      allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher']);
+      allow write: if hasRole(orgId, ['organization_owner', 'ministry_admin']) && isSafeImage();
+    }
+
+    match /organizations/{orgId}/community/{postId}/{fileName} {
+      allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+      allow write: if activeMember(orgId)
+        && !hasRole(orgId, ['kiosk', 'printing_agent'])
+        && isSafeImage();
+    }
+
+    match /organizations/{orgId}/incidents/{incidentId}/{fileName} {
+      allow read, write: if hasRole(orgId, ['organization_owner', 'ministry_admin']);
+    }
+
+    match /organizations/{orgId}/curriculum/{resourceId}/{fileName} {
+      allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher', 'volunteer']);
+      allow write: if hasRole(orgId, ['organization_owner', 'ministry_admin']);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

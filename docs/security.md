@@ -1,0 +1,68 @@
+# Security and safeguarding
+
+## Baseline controls
+
+- Default-deny Firestore and Storage rules.
+- Separate Firebase projects, buckets, Auth data, service accounts, and secrets for every environment.
+- Verified email before registration submission or private access.
+- Administrative MFA required in Firebase Identity Platform policy before production launch.
+- App Check with reCAPTCHA Enterprise monitored first, then enforced for Auth, Firestore, Storage, and callable Functions.
+- Current organization membership checked on every protected read and inside consequential transactions.
+- Least-privilege service accounts; no long-lived service-account keys on developer machines or in GitHub.
+- Secret Manager for pickup token pepper and third-party provider credentials.
+- Audit records for access grants, overrides, attendance transitions, pickup verification, releases, exports, incidents, and exceptional platform access.
+- Dependency audit, CodeQL, rule tests, domain tests, and browser tests in CI.
+
+## Primary threats and mitigations
+
+### Cross-organization access
+
+Every ministry record is nested under an organization. Rules use the organization ID from the path and a direct membership lookup. Functions reconstruct references from validated IDs and never accept caller-provided Firestore paths.
+
+### Household enumeration and claiming
+
+Applicants submit a free-form household reference for staff reconciliation. The API never returns household search results to a pending user. Imported Planning Center records create no Auth membership or access grants.
+
+### Unauthorized child release
+
+Digital tokens use 256 bits of randomness and are stored as HMAC digests. Short codes do not authorize release. Staff verification is rate-limited and creates a two-minute, single-use verification. Checkout rechecks child restrictions and records releasing staff, method, time, receiving adult when applicable, and any approved exception.
+
+### Stale roles
+
+Firestore rules and callable transactions read the current membership document. Revocation takes effect without waiting for custom claims. Custom claims may optimize navigation but must never be the sole authorization source.
+
+### Shared kiosk leakage
+
+Production kiosk mode must use a dedicated device identity, memory-only session state, short inactivity timeout, explicit completion reset, disabled browser autofill, no service-worker record caching, no unrestricted search, and remotely revocable device enrollment.
+
+### Sensitive notification leakage
+
+Push, SMS, and email bodies contain only a neutral prompt to open the authenticated app. Medical, incident, custody, and assistance reasons never appear in lock-screen text.
+
+## Production launch gates
+
+Do not place real family or child data in the system until all of the following pass:
+
+- independent Firebase projects are provisioned and IAM reviewed;
+- administrator MFA and account recovery are tested;
+- App Check enforcement metrics show legitimate clients are covered;
+- Firestore and Storage rules tests run against the exact deployed rules;
+- pickup issue, verify, revoke, partial-sibling, restriction, replay, and manual-exception scenarios pass in staging;
+- printer and kiosk identities are enrolled and revocable;
+- backup export and restore are tested;
+- retention, privacy, incident response, consent, photography, and custody policies receive leadership/legal approval;
+- accessibility testing includes keyboard, screen reader, zoom, reduced motion, contrast, phone, and tablet workflows;
+- a safeguarding lead performs an operational tabletop exercise.
+
+## Incident response
+
+1. Protect children first; use the emergency procedure if physical safety may be affected.
+2. Revoke affected user/device membership and pickup credentials.
+3. Preserve audit metadata and Cloud Logging without copying personal content into tickets or chat.
+4. Rotate relevant secrets and invalidate sessions.
+5. Determine organizations, records, and time window affected.
+6. Notify the designated safeguarding, privacy, and church leadership contacts.
+7. Follow legal notification requirements and document decisions.
+8. Correct the control, test it in staging, and conduct a blameless review.
+
+Never delete audit or incident evidence during response. Restrict it under a legal hold instead.

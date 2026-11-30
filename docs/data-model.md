@@ -1,0 +1,95 @@
+# Data model
+
+## Top-level records
+
+```text
+users/{uid}                              account preferences; no organization authority
+platformUsers/{uid}                      platform role status only
+organizations/{orgId}                    name, time zone, branding, features, retention
+```
+
+Platform identities do not contain organization data. Organization membership is always explicit.
+
+## Organization-scoped collections
+
+```text
+organizations/{orgId}/
+  members/{uid}
+  registrationRequests/{uid}
+  households/{householdId}
+    access/{uid}
+  children/{childId}
+    access/{uid}
+    private/medical
+    private/pickup
+  classrooms/{classroomId}
+  serviceDefinitions/{definitionId}
+  serviceInstances/{instanceId}
+    attendance/{childId}
+      history/{operationId}
+    attendanceOperations/{idempotencyKey}
+    pickupCredentials/{credentialId}
+    pickupVerifications/{idempotencyKey}
+  volunteers/{uid}
+  schedules/{scheduleId}
+    assignments/{assignmentId}
+  substituteRequests/{requestId}
+  communityPosts/{postId}
+    comments/{commentId}
+  notifications/{notificationId}
+  inbox/{uid}/items/{itemId}
+  events/{eventId}
+    registrations/{registrationId}
+  curriculum/{resourceId}
+  forms/{formId}
+    versions/{versionId}
+  consentRecords/{consentId}
+  incidents/{incidentId}
+    amendments/{amendmentId}
+  emergencies/{emergencyId}
+    reconciliation/{subjectId}
+  printJobs/{jobId}
+  kiosks/{deviceId}
+  migrations/{migrationId}
+  auditLogs/{logId}
+  securityRateLimits/{windowId}
+```
+
+Every organization-scoped document includes `organizationId` where collection-group queries or exports require defensive verification.
+
+## Relationship model
+
+A child can relate to multiple households. Do not store a single `householdId` as the source of truth. Relationship records contain independent booleans or policy references for:
+
+- legal guardianship;
+- record viewing;
+- check-in;
+- pickup;
+- consent signing;
+- emergency contact order;
+- effective and expiry times.
+
+Consequential relationship changes are proposed records with reviewer, decision, reason, timestamps, and a before/after snapshot. Approved changes write denormalized child and household access documents in one transaction. Restricted pickup always wins over ordinary authorization.
+
+## Child data separation
+
+The ordinary child document contains minimum operational identity data: legal/preferred name, birth date, grade, profile image path, active classroom assignment, first-attendance date, and migration identifiers. Medical, sensory, accessibility, emergency, and custody/pickup details live in restricted private documents.
+
+List screens should use a deliberately minimal projection collection if Firestore query patterns would otherwise expose unnecessary fields. Never put secrets, raw pickup tokens, complete background-check reports, or legal documents on a child profile.
+
+## Historical immutability
+
+Service instances, published schedules, consent form versions, attendance transitions, incident amendments, pickup releases, exports, and audit records retain historical snapshots. Corrections append amendments; they do not erase the original actor, time, or value.
+
+## Retention
+
+Retention is an organization setting constrained by platform minimums and legal review. Scheduled deletion must:
+
+1. select only records past the configured cutoff;
+2. exclude legal holds and unresolved incidents;
+3. write a deletion manifest without personal payloads;
+4. delete in bounded batches;
+5. record counts and job identity in the audit stream;
+6. support dry-run reports before enforcement.
+
+No retention deletion job is enabled in this release. It must not be activated until church leadership approves policy and backup/restore tests pass.

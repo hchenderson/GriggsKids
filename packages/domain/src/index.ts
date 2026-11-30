@@ -1,0 +1,291 @@
+import { z } from "zod";
+
+export const roles = [
+  "platform_admin",
+  "organization_owner",
+  "ministry_admin",
+  "teacher",
+  "volunteer",
+  "parent",
+  "kiosk",
+  "printing_agent"
+] as const;
+
+export type Role = (typeof roles)[number];
+
+export const permissions = [
+  "platform.organizations.provision",
+  "platform.health.read",
+  "organization.settings.manage",
+  "organization.members.manage",
+  "organization.audit.read",
+  "organization.export.manage",
+  "registration.review",
+  "families.read",
+  "families.manage",
+  "children.read",
+  "children.manage",
+  "children.sensitive.read",
+  "attendance.read",
+  "attendance.precheck",
+  "attendance.checkin",
+  "attendance.arrival.confirm",
+  "attendance.pickup.request",
+  "attendance.checkout",
+  "attendance.override",
+  "classrooms.read",
+  "classrooms.manage",
+  "volunteers.read",
+  "volunteers.manage",
+  "schedules.read",
+  "schedules.manage",
+  "community.read",
+  "community.create",
+  "community.moderate",
+  "communications.send",
+  "events.read",
+  "events.manage",
+  "curriculum.read",
+  "curriculum.manage",
+  "incidents.create",
+  "incidents.read",
+  "emergency.activate",
+  "emergency.read",
+  "kiosk.checkin",
+  "print_jobs.read",
+  "print_jobs.update"
+] as const;
+
+export type Permission = (typeof permissions)[number];
+
+const allOrganizationPermissions = permissions.filter(
+  (permission) => !permission.startsWith("platform.")
+);
+
+export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
+  platform_admin: ["platform.organizations.provision", "platform.health.read"],
+  organization_owner: allOrganizationPermissions,
+  ministry_admin: allOrganizationPermissions.filter(
+    (permission) => permission !== "organization.members.manage"
+  ),
+  teacher: [
+    "children.read",
+    "children.sensitive.read",
+    "attendance.read",
+    "attendance.arrival.confirm",
+    "attendance.pickup.request",
+    "attendance.checkout",
+    "classrooms.read",
+    "curriculum.read",
+    "incidents.create",
+    "emergency.read"
+  ],
+  volunteer: [
+    "children.read",
+    "attendance.read",
+    "classrooms.read",
+    "schedules.read",
+    "curriculum.read",
+    "incidents.create",
+    "emergency.read"
+  ],
+  parent: [
+    "attendance.read",
+    "attendance.precheck",
+    "attendance.checkin",
+    "community.read",
+    "community.create",
+    "events.read"
+  ],
+  kiosk: ["kiosk.checkin"],
+  printing_agent: ["print_jobs.read", "print_jobs.update"]
+};
+
+export function permissionsForRoles(userRoles: readonly Role[]): Set<Permission> {
+  return new Set(userRoles.flatMap((role) => rolePermissions[role]));
+}
+
+export function hasPermission(
+  userRoles: readonly Role[],
+  permission: Permission,
+  additionalPermissions: readonly Permission[] = []
+): boolean {
+  return additionalPermissions.includes(permission) || permissionsForRoles(userRoles).has(permission);
+}
+
+export const featureKeys = [
+  "families",
+  "check_in",
+  "classrooms",
+  "volunteers",
+  "scheduling",
+  "community",
+  "communications",
+  "calendar",
+  "events",
+  "curriculum",
+  "forms",
+  "reporting",
+  "branding",
+  "migration",
+  "kiosks",
+  "emergency",
+  "audit",
+  "system_health"
+] as const;
+
+export type FeatureKey = (typeof featureKeys)[number];
+
+export const FeatureFlagsSchema = z.object(
+  Object.fromEntries(featureKeys.map((feature) => [feature, z.boolean()])) as Record<
+    FeatureKey,
+    z.ZodBoolean
+  >
+);
+
+export type FeatureFlags = z.infer<typeof FeatureFlagsSchema>;
+
+export const OrganizationSchema = z.object({
+  id: z.string().min(3).max(80),
+  name: z.string().min(2).max(120),
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  timeZone: z.string().min(3),
+  status: z.enum(["active", "suspended", "archived"]),
+  features: FeatureFlagsSchema,
+  branding: z.object({
+    displayName: z.string().min(2).max(120),
+    shortName: z.string().min(2).max(40),
+    primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+    logoPath: z.string().max(500).nullable()
+  })
+});
+
+export type Organization = z.infer<typeof OrganizationSchema>;
+
+export const MembershipSchema = z.object({
+  organizationId: z.string().min(1),
+  userId: z.string().min(1),
+  roles: z.array(z.enum(roles)).min(1),
+  additionalPermissions: z.array(z.enum(permissions)).default([]),
+  status: z.enum(["active", "suspended", "revoked"]),
+  permissionVersion: z.number().int().nonnegative(),
+  assignedClassroomIds: z.array(z.string()).default([])
+});
+
+export type Membership = z.infer<typeof MembershipSchema>;
+
+export const attendanceStates = [
+  "pre_checked_in",
+  "checked_in",
+  "present",
+  "pickup_requested",
+  "checked_out",
+  "cancelled",
+  "no_show"
+] as const;
+
+export type AttendanceState = (typeof attendanceStates)[number];
+
+export const attendanceActions = [
+  "precheck",
+  "arrive_on_site",
+  "confirm_handoff",
+  "request_pickup",
+  "cancel_pickup_request",
+  "complete_checkout",
+  "cancel",
+  "mark_no_show"
+] as const;
+
+export type AttendanceAction = (typeof attendanceActions)[number];
+
+export const transitionByAction: Readonly<
+  Record<AttendanceAction, Readonly<Partial<Record<AttendanceState, AttendanceState>>>>
+> = {
+  precheck: {},
+  arrive_on_site: { pre_checked_in: "checked_in" },
+  confirm_handoff: { checked_in: "present" },
+  request_pickup: { present: "pickup_requested" },
+  cancel_pickup_request: { pickup_requested: "present" },
+  complete_checkout: { present: "checked_out", pickup_requested: "checked_out" },
+  cancel: { pre_checked_in: "cancelled", checked_in: "cancelled" },
+  mark_no_show: { pre_checked_in: "no_show", checked_in: "no_show" }
+};
+
+export const requiredPermissionByAction: Readonly<Record<AttendanceAction, Permission>> = {
+  precheck: "attendance.precheck",
+  arrive_on_site: "attendance.checkin",
+  confirm_handoff: "attendance.arrival.confirm",
+  request_pickup: "attendance.pickup.request",
+  cancel_pickup_request: "attendance.pickup.request",
+  complete_checkout: "attendance.checkout",
+  cancel: "attendance.checkin",
+  mark_no_show: "attendance.override"
+};
+
+export function getNextAttendanceState(
+  currentState: AttendanceState | null,
+  action: AttendanceAction
+): AttendanceState | null {
+  if (action === "precheck") {
+    return currentState === null ? "pre_checked_in" : null;
+  }
+
+  if (action === "arrive_on_site" && currentState === null) {
+    return "checked_in";
+  }
+
+  if (currentState === null) {
+    return null;
+  }
+
+  return transitionByAction[action][currentState] ?? null;
+}
+
+export const TransitionAttendanceInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceInstanceId: z.string().min(1).max(128),
+  childId: z.string().min(1).max(128),
+  action: z.enum(attendanceActions),
+  idempotencyKey: z.string().uuid(),
+  classroomId: z.string().min(1).max(128).optional(),
+  reason: z.string().trim().min(3).max(500).optional(),
+  pickupVerificationId: z.string().min(1).max(128).optional()
+});
+
+export type TransitionAttendanceInput = z.infer<typeof TransitionAttendanceInputSchema>;
+
+export const AttendanceRecordSchema = z.object({
+  organizationId: z.string(),
+  serviceInstanceId: z.string(),
+  childId: z.string(),
+  state: z.enum(attendanceStates),
+  classroomId: z.string().nullable(),
+  revision: z.number().int().nonnegative(),
+  preCheckedInAt: z.unknown().nullable(),
+  checkedInAt: z.unknown().nullable(),
+  presentAt: z.unknown().nullable(),
+  pickupRequestedAt: z.unknown().nullable(),
+  checkedOutAt: z.unknown().nullable(),
+  updatedAt: z.unknown(),
+  updatedBy: z.string()
+});
+
+export type AttendanceRecord = z.infer<typeof AttendanceRecordSchema>;
+
+export const ServiceInstanceSchema = z.object({
+  organizationId: z.string(),
+  name: z.string().min(2).max(120),
+  timeZone: z.string().min(3),
+  startsAt: z.unknown(),
+  checkInOpensAt: z.unknown(),
+  checkInClosesAt: z.unknown(),
+  pickupOpensAt: z.unknown(),
+  status: z.enum(["scheduled", "open", "closed", "cancelled"]),
+  sourceDefinitionId: z.string().nullable(),
+  configurationSnapshot: z.record(z.string(), z.unknown())
+});
+
+export const isTerminalAttendanceState = (state: AttendanceState): boolean =>
+  state === "checked_out" || state === "cancelled" || state === "no_show";

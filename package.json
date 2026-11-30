@@ -1,0 +1,76 @@
+{
+  "name": "griggs-kids-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-organization children's ministry operations platform",
+  "engines": {
+    "node": "22"
+  },
+  "workspaces": [
+    "functions",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @griggs-kids/domain && next dev",
+    "build": "npm run build -w @griggs-kids/domain && next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "npm run build -w @griggs-kids/domain && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore --project griggs-kids-rules-test 'vitest run --config vitest.rules.config.ts'",
+    "test:e2e": "playwright test",
+    "functions:build": "npm run build -w @griggs-kids/domain && npm run build -w @griggs-kids/functions",
+    "emulators": "firebase emulators:start",
+    "validate": "npm run typecheck && npm run test && npm run functions:build && npm run build"
+  },
+  "dependencies": {
+    "@griggs-kids/domain": "0.1.0",
+    "@hookform/resolvers": "7.0.10",
+    "@radix-ui/react-dialog": "1.1.15",
+    "@radix-ui/react-dropdown-menu": "2.1.16",
+    "@radix-ui/react-slot": "1.2.4",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "firebase": "13.4.0",
+    "lucide-react": "1.84.0",
+    "luxon": "3.7.2",
+    "next": "15.5.29",
+    "react": "19.0.9",
+    "react-dom": "19.0.9",
+    "react-hook-form": "7.92.0",
+    "tailwind-merge": "3.7.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@playwright/test": "1.65.1",
+    "@types/luxon": "3.7.6",
+    "@types/node": "22.20.7",
+    "@types/react": "19.0.14",
+    "@types/react-dom": "19.0.6",
+    "autoprefixer": "10.4.27",
+    "@eslint/eslintrc": "3.3.7",
+    "eslint": "9.39.2",
+    "eslint-config-next": "15.5.29",
+    "firebase-tools": "15.37.0",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7",
+    "@google-cloud/pubsub": {
+      "@opentelemetry/core": "2.8.0"
+    },
+    "glob": {
+      ".": "14.0.2",
+      "minimatch": "11.0.1"
+    },
+    "postcss": "8.5.34",
+    "sharp": "0.35.6",
+    "uuid": "11.1.1"
+  }
+}

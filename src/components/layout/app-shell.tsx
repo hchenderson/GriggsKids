@@ -1,0 +1,247 @@
+"use client";
+
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import type { FeatureKey } from "@griggs-kids/domain";
+import {
+  Bell,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardCheck,
+  HeartHandshake,
+  Home,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  ScanLine,
+  ShieldAlert,
+  Users,
+  UsersRound,
+  X,
+  type LucideIcon
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import { LogoMark } from "@/components/ui/logo-mark";
+import { demoOrganization } from "@/lib/demo-data";
+import { cn } from "@/lib/utils";
+
+type NavItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  feature?: FeatureKey;
+};
+
+const navigation: NavItem[] = [
+  { label: "Overview", href: "/dashboard", icon: Home },
+  { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in" },
+  { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms" },
+  { label: "Families", href: "/families", icon: Users, feature: "families" },
+  { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers" },
+  { label: "Community", href: "/community", icon: MessageSquareText, feature: "community" },
+  { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar" },
+  { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting" }
+];
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Primary" className="space-y-1">
+      {navigation
+        .filter((item) => !item.feature || demoOrganization.features[item.feature])
+        .map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+          return (
+            <Link
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition",
+                active
+                  ? "bg-ocean-50 text-ocean-700"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-ink"
+              )}
+              href={item.href}
+              key={item.href}
+              {...(onNavigate ? { onClick: onNavigate } : {})}
+            >
+              <Icon aria-hidden="true" className="size-5" strokeWidth={active ? 2.4 : 2} />
+              {item.label}
+            </Link>
+          );
+        })}
+    </nav>
+  );
+}
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <>
+      <Link
+        className="mb-8 flex items-center gap-3"
+        href="/dashboard"
+        {...(onNavigate ? { onClick: onNavigate } : {})}
+      >
+        <LogoMark />
+        <span>
+          <span className="block text-base font-extrabold tracking-tight text-ink">
+            {demoOrganization.branding.displayName}
+          </span>
+          <span className="block text-xs font-medium text-slate-500">Ministry operations</span>
+        </span>
+      </Link>
+      <NavLinks {...(onNavigate ? { onNavigate } : {})} />
+      <div className="mt-auto rounded-2xl bg-ink p-4 text-white">
+        <div className="mb-3 flex items-center gap-2 text-sm font-bold">
+          <ShieldAlert aria-hidden="true" className="size-4 text-sun" />
+          Emergency tools
+        </div>
+        <p className="mb-4 text-xs leading-5 text-slate-300">
+          Live rosters, reconciliation, and parent notices.
+        </p>
+        <Button className="w-full bg-white text-ink hover:bg-slate-100" size="sm">
+          Open emergency mode
+        </Button>
+      </div>
+    </>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div className="min-h-dvh bg-canvas text-ink">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
+        <SidebarContent />
+      </aside>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            aria-label="Close navigation"
+            className="absolute inset-0 bg-ink/45"
+            onClick={() => setMobileOpen(false)}
+            type="button"
+          />
+          <aside className="relative flex h-full w-[min(20rem,88vw)] flex-col bg-white px-4 py-5 shadow-2xl">
+            <Button
+              aria-label="Close navigation"
+              className="absolute right-3 top-3"
+              onClick={() => setMobileOpen(false)}
+              size="icon"
+              variant="ghost"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </Button>
+            <SidebarContent onNavigate={() => setMobileOpen(false)} />
+          </aside>
+        </div>
+      ) : null}
+
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2">
+            <Button
+              aria-label="Open navigation"
+              className="lg:hidden"
+              onClick={() => setMobileOpen(true)}
+              size="icon"
+              variant="ghost"
+            >
+              <Menu aria-hidden="true" className="size-5" />
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button className="max-w-[15rem]" variant="ghost">
+                  <span className="truncate">{demoOrganization.branding.displayName}</span>
+                  <ChevronDown aria-hidden="true" className="size-4" />
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="start"
+                  className="z-50 min-w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-soft"
+                  sideOffset={8}
+                >
+                  <DropdownMenu.Label className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Organizations
+                  </DropdownMenu.Label>
+                  <DropdownMenu.Item className="flex cursor-default items-center gap-3 rounded-xl bg-ocean-50 px-3 py-3 text-sm font-semibold text-ocean-700 outline-none">
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                    {demoOrganization.name}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Separator className="my-2 h-px bg-slate-100" />
+                  <DropdownMenu.Item className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50">
+                    Manage organizations
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <Button aria-label="Notifications, 3 unread" size="icon" variant="ghost">
+              <span className="relative">
+                <Bell aria-hidden="true" className="size-5" />
+                <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-white bg-coral-500" />
+              </span>
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button className="pl-2" variant="ghost">
+                  <span className="grid size-8 place-items-center rounded-full bg-ocean-100 text-xs font-extrabold text-ocean-700">
+                    DA
+                  </span>
+                  <span className="hidden sm:inline">Demo Admin</span>
+                  <ChevronDown aria-hidden="true" className="size-4" />
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  className="z-50 min-w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-soft"
+                  sideOffset={8}
+                >
+                  <DropdownMenu.Label className="px-3 py-2 text-xs text-slate-500">
+                    Ministry administrator · Demo
+                  </DropdownMenu.Label>
+                  <DropdownMenu.Separator className="my-2 h-px bg-slate-100" />
+                  <DropdownMenu.Item className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50">
+                    <LogOut aria-hidden="true" className="size-4" /> Sign out
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+        </header>
+        <main id="main-content" className="mx-auto w-full max-w-[1500px] p-4 pb-24 sm:p-6 lg:p-8">
+          {children}
+        </main>
+      </div>
+
+      <nav
+        aria-label="Quick actions"
+        className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
+      >
+        {navigation.slice(0, 4).map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+              href={item.href}
+              key={item.href}
+            >
+              <Icon aria-hidden="true" className="size-5" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

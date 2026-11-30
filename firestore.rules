@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function membership(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data;
+    }
+
+    function activeMember(orgId) {
+      return verified()
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && membership(orgId).status == 'active';
+    }
+
+    function hasRole(orgId, acceptedRoles) {
+      return activeMember(orgId) && membership(orgId).roles.hasAny(acceptedRoles);
+    }
+
+    function hasGrant(orgId, permission) {
+      return activeMember(orgId)
+        && membership(orgId).additionalPermissions is list
+        && membership(orgId).additionalPermissions.hasAny([permission]);
+    }
+
+    function isOrgAdmin(orgId) {
+      return hasRole(orgId, ['organization_owner', 'ministry_admin']);
+    }
+
+    function isOrgOwner(orgId) {
+      return hasRole(orgId, ['organization_owner']);
+    }
+
+    function isClassroomStaff(orgId) {
+      return hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher']);
+    }
+
+    function isPlatformAdmin() {
+      return verified()
+        && exists(/databases/$(database)/documents/platformUsers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/platformUsers/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/platformUsers/$(request.auth.uid)).data.roles.hasAny(['platform_admin']);
+    }
+
+    function hasChildAccess(orgId, childId, permission) {
+      let path = /databases/$(database)/documents/organizations/$(orgId)/children/$(childId)/access/$(request.auth.uid);
+      return activeMember(orgId)
+        && exists(path)
+        && get(path).data.status == 'active'
+        && get(path).data[permission] == true;
+    }
+
+    match /platformUsers/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /organizations/{orgId} {
+      allow get: if activeMember(orgId)
+        || isPlatformAdmin()
+        || (verified() && resource.data.status == 'active' && resource.data.publicRegistration == true);
+      allow list: if isPlatformAdmin();
+      allow create, update, delete: if false;
+
+      match /members/{uid} {
+        allow get: if activeMember(orgId) && (request.auth.uid == uid || isOrgOwner(orgId));
+        allow list: if isOrgOwner(orgId);
+        allow create, update, delete: if false;
+      }
+
+      match /registrationRequests/{uid} {
+        allow get: if verified() && (request.auth.uid == uid || isOrgAdmin(orgId));
+        allow list: if isOrgAdmin(orgId) || hasGrant(orgId, 'registration.review');
+        allow create, update, delete: if false;
+      }
+
+      match /children/{childId} {
+        allow get: if isClassroomStaff(orgId)
+          || hasGrant(orgId, 'children.read')
+          || hasChildAccess(orgId, childId, 'recordViewAllowed');
+        allow list: if isClassroomStaff(orgId) || hasGrant(orgId, 'children.read');
+        allow create, update, delete: if false;
+
+        match /access/{uid} {
+          allow get: if activeMember(orgId) && (request.auth.uid == uid || isOrgAdmin(orgId));
+          allow list: if isOrgAdmin(orgId);
+          allow create, update, delete: if false;
+        }
+
+        match /private/{recordType} {
+          allow read: if isOrgAdmin(orgId)
+            || (recordType == 'medical' && isClassroomStaff(orgId))
+            || hasGrant(orgId, 'children.sensitive.read');
+          allow write: if false;
+        }
+      }
+
+      match /households/{householdId} {
+        allow get: if isOrgAdmin(orgId)
+          || (activeMember(orgId)
+            && exists(/databases/$(database)/documents/organizations/$(orgId)/households/$(householdId)/access/$(request.auth.uid)));
+        allow list: if isOrgAdmin(orgId) || hasGrant(orgId, 'families.read');
+        allow create, update, delete: if false;
+
+        match /access/{uid} {
+          allow get: if activeMember(orgId) && (request.auth.uid == uid || isOrgAdmin(orgId));
+          allow list: if isOrgAdmin(orgId);
+          allow write: if false;
+        }
+      }
+
+      match /classrooms/{classroomId} {
+        allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow write: if false;
+      }
+
+      match /serviceDefinitions/{serviceId} {
+        allow read: if activeMember(orgId);
+        allow write: if false;
+      }
+
+      match /serviceInstances/{serviceId} {
+        allow read: if activeMember(orgId);
+        allow write: if false;
+
+        match /attendance/{childId} {
+          allow get: if isClassroomStaff(orgId)
+            || hasGrant(orgId, 'attendance.read')
+            || hasChildAccess(orgId, childId, 'recordViewAllowed');
+          allow list: if isClassroomStaff(orgId) || hasGrant(orgId, 'attendance.read');
+          allow write: if false;
+
+          match /history/{historyId} {
+            allow read: if isClassroomStaff(orgId) || hasGrant(orgId, 'attendance.read');
+            allow write: if false;
+          }
+        }
+
+        match /pickupCredentials/{credentialId} {
+          allow read, write: if false;
+        }
+
+        match /pickupVerifications/{verificationId} {
+          allow read, write: if false;
+        }
+
+        match /attendanceOperations/{operationId} {
+          allow read, write: if false;
+        }
+      }
+
+      match /volunteers/{volunteerId} {
+        allow get: if activeMember(orgId)
+          && (request.auth.uid == volunteerId || isOrgAdmin(orgId) || hasGrant(orgId, 'volunteers.read'));
+        allow list: if isOrgAdmin(orgId) || hasGrant(orgId, 'volunteers.read');
+        allow write: if false;
+      }
+
+      match /schedules/{scheduleId} {
+        allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow write: if false;
+      }
+
+      match /communityPosts/{postId} {
+        allow read: if activeMember(orgId)
+          && resource.data.status == 'approved'
+          && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow create, update, delete: if false;
+      }
+
+      match /events/{eventId} {
+        allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow write: if false;
+      }
+
+      match /curriculum/{curriculumId} {
+        allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher', 'volunteer']);
+        allow write: if false;
+      }
+
+      match /incidents/{incidentId} {
+        allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'incidents.read');
+        allow create, update, delete: if false;
+      }
+
+      match /emergencies/{emergencyId} {
+        allow read: if isClassroomStaff(orgId) || hasGrant(orgId, 'emergency.read');
+        allow write: if false;
+      }
+
+      match /printJobs/{jobId} {
+        allow get, list: if hasRole(orgId, ['printing_agent']) || isOrgAdmin(orgId);
+        allow create, update, delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isOrgOwner(orgId) || hasGrant(orgId, 'organization.audit.read');
+        allow write: if false;
+      }
+
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

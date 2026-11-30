@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Griggs Kids">
+  <rect width="512" height="512" rx="112" fill="#15263B"/>
+  <circle cx="425" cy="87" r="70" fill="#F4C95D"/>
+  <path fill="#FFFFFF" d="M111 145h93c57 0 95 31 95 79 0 28-13 50-36 64 32 12 49 38 49 72 0 58-44 94-110 94h-91V145Zm86 124c29 0 47-14 47-38s-18-36-47-36h-29v74h29Zm6 134c33 0 51-15 51-43 0-27-18-42-51-42h-35v85h35Z"/>
+  <path fill="#58B9B6" d="M316 145h58v111l78-111h68l-91 124 98 185h-68l-68-136-17 22v114h-58V145Z" transform="translate(-24 0)"/>
+</svg>

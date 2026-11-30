@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "development": "griggs-kids-dev",
+    "testing": "griggs-kids-test",
+    "staging": "griggs-kids-staging",
+    "production": "griggs-kids-production"
+  }
+}

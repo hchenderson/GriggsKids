@@ -1,0 +1,84 @@
+# Architecture
+
+## System shape
+
+The platform is a Next.js App Router PWA deployed to Firebase App Hosting. Browser clients use Firebase Authentication and App Check. Read access is constrained by Firestore and Storage Security Rules; consequential mutations go through second-generation callable Cloud Functions. Cloud Scheduler invokes maintenance functions. Cloud Secret Manager holds server-only secrets.
+
+The browser is untrusted. Hiding a route, button, or field is a usability measure, never an authorization control.
+
+```text
+Browser / PWA
+  ├─ Firebase Auth + App Check
+  ├─ constrained reads ───────────────> Firestore / Storage Rules
+  └─ consequential commands ─────────> Callable Functions
+                                         ├─ membership + permission re-check
+                                         ├─ Zod validation
+                                         ├─ Firestore transaction
+                                         └─ immutable audit event
+
+Cloud Scheduler ─────────────────────> maintenance functions
+App Hosting ─────────────────────────> Next.js / Cloud Run
+Secret Manager ──────────────────────> server-only function secrets
+```
+
+## Multi-organization boundary
+
+All ministry records are descendants of `organizations/{organizationId}`. A user may have independent membership documents in multiple organizations. Each request names an organization and the backend reads that exact membership document inside the mutation transaction.
+
+Organization switching changes UI context only after the target membership is loaded. It does not copy roles or data from the previous organization. The application must clear organization-scoped query caches, in-memory rosters, and pending writes during a switch.
+
+Platform administrators do not automatically receive organization data permissions. Exceptional access must be implemented as a short-lived, reason-bound grant through a callable function and written to both platform and organization audit streams before data is returned.
+
+## Authorization
+
+Roles are composable and defined in `packages/domain`. Functions calculate permissions from current role membership plus explicit grants. Firestore rules re-read membership status for every protected access, so revocation does not depend on waiting for an ID-token refresh.
+
+Sensitive medical and pickup/custody information is stored in separate private documents. Firestore cannot safely redact arbitrary fields from a document, so sensitive fields must never be embedded in an otherwise parent-readable child profile.
+
+Kiosks and printing agents are distinct restricted memberships. They never receive directory access. Their production device-enrollment workflow must bind an Auth identity, App Check attestation, organization, device record, expiry, and revocation status.
+
+## Attendance consistency
+
+The canonical states are:
+
+```text
+none ──precheck────────> pre_checked_in
+none ──on-site────────> checked_in
+pre_checked_in ───────> checked_in
+checked_in ─handoff───> present
+present ─request──────> pickup_requested
+pickup_requested ─────> present             (request cancelled)
+present/pickup_requested ─verified release─> checked_out
+pre_checked_in/checked_in ─────────────────> cancelled | no_show
+```
+
+Only `present` and `pickup_requested` mean the child is physically under ministry supervision. Room transfers are separate events and must not mutate the attendance lifecycle.
+
+The attendance document ID is the child ID under a discrete service instance, which prevents duplicate attendance records by construction. Mutations use:
+
+- a UUID idempotency key;
+- a Firestore transaction;
+- server timestamps;
+- current membership and child-access checks;
+- state-transition validation;
+- per-operation history and organization audit records.
+
+A checkout requires a two-minute, unconsumed pickup verification. Possession of a six-digit display code is never enough. A documented manual exception requires the explicit override permission and a reason.
+
+## Pickup credentials
+
+The client receives `{credentialId}.{randomSecret}`. Firestore stores only an HMAC-SHA-256 digest using a Secret Manager pepper. Credentials are service-scoped, expire after at most eight hours, can authorize a subset of siblings, and can be revoked. Verification is rate-limited per staff identity and minute. A successful scan creates a short-lived verification record; checkout consumes that record exactly once in the attendance transaction.
+
+Pickup/custody restrictions are checked after token validation and override ordinary credential possession. A human-readable short code is for staff communication only.
+
+## Services and time zones
+
+Recurring definitions and generated service instances are separate. Every generated instance must snapshot capacity, classroom, label, and check-in configuration so later edits cannot rewrite history. Recurrence expansion must use the organization IANA time zone and store final instants as Firestore timestamps. Generate a bounded window ahead and make generation idempotent by definition ID plus local occurrence.
+
+## Module boundaries
+
+Feature toggles are organization data, typed by `FeatureFlagsSchema`. Navigation and jobs use the same feature keys; disabling a UI module does not relax data rules. Modules should expose commands through Functions and subscribe to organization-scoped queries. Cross-module effects—such as event attendance or volunteer eligibility—must exchange IDs and immutable snapshots rather than duplicating mutable personal data.
+
+## Offline behavior
+
+The service worker caches only the offline procedure and application icon. It does not cache authenticated pages, API responses, or ministry records. Emergency offline operation uses printed rosters and a two-person paper release log. Reconnection requires administrator-reviewed reconciliation; offline entries are never silently merged as authoritative facts.
