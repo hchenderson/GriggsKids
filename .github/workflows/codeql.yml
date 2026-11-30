@@ -29,6 +29,7 @@ jobs:
           # short-lived private artifact instead of attempting a blocked upload.
           output: sarif-results
           upload: never
+          upload-database: false
       - uses: actions/upload-artifact@v4
         with:
           name: codeql-sarif
