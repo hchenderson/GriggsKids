@@ -14,7 +14,7 @@ Last updated: 2026-11-30. This handoff includes the attendance correction milest
 | Active milestone branch | `phase-ii/attendance-corrections` |
 | Current verified main | `9430bd284389f97b925449395924943f5af65942` |
 | Latest release | `v0.2.1-integration` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10), [#11](https://github.com/hchenderson/GriggsKids/pull/11) and [#12](https://github.com/hchenderson/GriggsKids/pull/12) are merged; correction milestone PR pending |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10), [#11](https://github.com/hchenderson/GriggsKids/pull/11) and [#12](https://github.com/hchenderson/GriggsKids/pull/12) are merged; [#13](https://github.com/hchenderson/GriggsKids/pull/13) is the attendance correction milestone |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
