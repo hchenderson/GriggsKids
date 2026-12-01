@@ -668,6 +668,329 @@ describe("callable safeguarding workflows", () => {
     ).toBe(false);
   });
 
+  it("preserves restricted incident review, amendments, neutral notice, and resolution gates", async () => {
+    const organizationId = `org-incident-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const classroomId = "room-1";
+    const childId = "child-1";
+    const incidentId = randomUUID();
+    const teacher = await createVerifiedClient("incident-teacher");
+    const unrelatedVolunteer = await createVerifiedClient("incident-unrelated-volunteer");
+    const administrator = await createVerifiedClient("incident-administrator");
+    const guardian = await createVerifiedClient("incident-guardian");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef.collection("members").doc(teacher.uid).set(
+      membership({
+        organizationId,
+        userId: teacher.uid,
+        roles: ["teacher"],
+        assignedClassroomIds: [classroomId]
+      })
+    );
+    await organizationRef.collection("members").doc(unrelatedVolunteer.uid).set(
+      membership({
+        organizationId,
+        userId: unrelatedVolunteer.uid,
+        roles: ["volunteer"],
+        assignedClassroomIds: ["room-unrelated"]
+      })
+    );
+    await organizationRef
+      .collection("members")
+      .doc(administrator.uid)
+      .set(membership({ organizationId, userId: administrator.uid, roles: ["ministry_admin"] }));
+    await organizationRef
+      .collection("members")
+      .doc(guardian.uid)
+      .set(membership({ organizationId, userId: guardian.uid, roles: ["parent"] }));
+    await organizationRef.collection("classrooms").doc(classroomId).set({
+      name: "Synthetic Preschool Room",
+      status: "active",
+      maximumCapacity: 12
+    });
+    await organizationRef.collection("children").doc(childId).set({
+      organizationId,
+      preferredName: "Synthetic Child",
+      activeClassroomId: classroomId,
+      status: "active"
+    });
+    await organizationRef
+      .collection("children")
+      .doc(childId)
+      .collection("access")
+      .doc(guardian.uid)
+      .set({
+        status: "active",
+        relationship: "parent",
+        legalGuardian: true,
+        recordViewAllowed: true,
+        checkInAllowed: true,
+        pickupAllowed: true,
+        consentAllowed: true,
+        emergencyContactAllowed: true,
+        effectiveAt: null,
+        expiresAt: null,
+        permissionVersion: 1
+      });
+    await serviceRef.set({ name: "Synthetic Service", status: "open" });
+    await serviceRef
+      .collection("attendance")
+      .doc(childId)
+      .set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }));
+
+    const createInput = {
+      organizationId,
+      serviceInstanceId,
+      classroomId,
+      childId,
+      occurredAt: new Date(Date.now() - 60_000).toISOString(),
+      category: "injury",
+      severity: "moderate",
+      description: "Synthetic child tripped near the activity table during the service.",
+      actionsTaken: "Teacher followed the synthetic classroom response procedure.",
+      followUpRequired: "Administrator review and guardian follow-up are required.",
+      parentNotificationRecommended: false,
+      idempotencyKey: incidentId
+    };
+    await expect(unrelatedVolunteer.call("createIncident", createInput)).rejects.toMatchObject({
+      code: "functions/permission-denied"
+    });
+    await expect(teacher.call("createIncident", createInput)).resolves.toEqual({
+      incidentId,
+      status: "submitted",
+      revision: 1,
+      parentNotificationStatus: "pending",
+      alreadySubmitted: false
+    });
+    await expect(teacher.call("createIncident", createInput)).resolves.toMatchObject({
+      incidentId,
+      alreadySubmitted: true
+    });
+    expect(
+      (
+        await organizationRef
+          .collection("inbox")
+          .doc(guardian.uid)
+          .collection("items")
+          .doc(`incident-${incidentId}`)
+          .get()
+      ).exists
+    ).toBe(false);
+
+    await expect(
+      teacher.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        action: "start_review",
+        note: "Teacher attempted restricted administrative review."
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        action: "start_review",
+        note: "Administrator began the documented safeguarding review."
+      })
+    ).resolves.toMatchObject({ status: "under_review", revision: 2 });
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 2,
+        idempotencyKey: randomUUID(),
+        action: "start_review",
+        note: "A second review start must not overwrite the original reviewer."
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        action: "amend",
+        reason: "Stale synthetic amendment should not be accepted.",
+        changes: { actionsTaken: "Stale synthetic change." }
+      })
+    ).rejects.toMatchObject({ code: "functions/aborted" });
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 2,
+        idempotencyKey: randomUUID(),
+        action: "amend",
+        reason: "Administrative review clarified the documented response.",
+        changes: {
+          actionsTaken: "Teacher followed the response procedure and documented the room check."
+        }
+      })
+    ).resolves.toMatchObject({ status: "under_review", revision: 3 });
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 3,
+        idempotencyKey: randomUUID(),
+        action: "resolve",
+        resolution: "Administrator completed the safeguarding review and follow-up."
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+
+    const noticeOperationId = randomUUID();
+    const noticeInput = {
+      organizationId,
+      incidentId,
+      expectedRevision: 3,
+      idempotencyKey: noticeOperationId,
+      action: "record_parent_notification",
+      method: "in_app",
+      note: "Administrator requested direct guardian follow-up through the secure inbox."
+    };
+    await expect(administrator.call("updateIncident", noticeInput)).resolves.toEqual({
+      incidentId,
+      status: "under_review",
+      revision: 4,
+      parentNotificationStatus: "notified",
+      alreadyCompleted: false
+    });
+    await expect(administrator.call("updateIncident", noticeInput)).resolves.toMatchObject({
+      revision: 4,
+      alreadyCompleted: true
+    });
+
+    const neutralNotice = (
+      await organizationRef
+        .collection("inbox")
+        .doc(guardian.uid)
+        .collection("items")
+        .doc(`incident-${incidentId}`)
+        .get()
+    ).data();
+    expect(neutralNotice).toMatchObject({
+      type: "incident_parent_notice",
+      title: "Ministry follow-up available",
+      body: "Please open Griggs Kids or contact ministry staff.",
+      status: "unread"
+    });
+    expect(JSON.stringify(neutralNotice)).not.toContain("injury");
+    expect(JSON.stringify(neutralNotice)).not.toContain("Synthetic Child");
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId,
+        expectedRevision: 4,
+        idempotencyKey: randomUUID(),
+        action: "resolve",
+        resolution: "Administrator completed the safeguarding review and guardian follow-up."
+      })
+    ).resolves.toMatchObject({ status: "resolved", revision: 5 });
+    expect(
+      (await organizationRef.collection("incidents").doc(incidentId).collection("amendments").get())
+        .size
+    ).toBe(1);
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(5);
+
+    await organizationRef.collection("members").doc(guardian.uid).update({ status: "revoked" });
+    const noRecipientIncidentId = randomUUID();
+    await expect(
+      teacher.call("createIncident", {
+        ...createInput,
+        category: "medical",
+        description: "Synthetic follow-up incident after the guardian membership was revoked.",
+        idempotencyKey: noRecipientIncidentId
+      })
+    ).resolves.toMatchObject({
+      incidentId: noRecipientIncidentId,
+      parentNotificationStatus: "pending"
+    });
+    await administrator.call("updateIncident", {
+      organizationId,
+      incidentId: noRecipientIncidentId,
+      expectedRevision: 1,
+      idempotencyKey: randomUUID(),
+      action: "start_review",
+      note: "Administrator began review after the guardian membership was revoked."
+    });
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId: noRecipientIncidentId,
+        expectedRevision: 2,
+        idempotencyKey: randomUUID(),
+        action: "record_parent_notification",
+        method: "in_app",
+        note: "Attempted a neutral notice after guardian membership revocation."
+      })
+    ).resolves.toMatchObject({
+      revision: 3,
+      parentNotificationStatus: "no_authorized_recipient"
+    });
+    expect(
+      (
+        await organizationRef
+          .collection("inbox")
+          .doc(guardian.uid)
+          .collection("items")
+          .doc(`incident-${noRecipientIncidentId}`)
+          .get()
+      ).exists
+    ).toBe(false);
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId: noRecipientIncidentId,
+        expectedRevision: 3,
+        idempotencyKey: randomUUID(),
+        action: "resolve",
+        resolution: "This must remain blocked until an alternate contact method is recorded."
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await administrator.call("updateIncident", {
+      organizationId,
+      incidentId: noRecipientIncidentId,
+      expectedRevision: 3,
+      idempotencyKey: randomUUID(),
+      action: "record_parent_notification",
+      method: "in_person",
+      note: "Administrator documented an authorized in-person guardian contact."
+    });
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId,
+        incidentId: noRecipientIncidentId,
+        expectedRevision: 4,
+        idempotencyKey: randomUUID(),
+        action: "resolve",
+        resolution: "Administrator completed review after documented in-person contact."
+      })
+    ).resolves.toMatchObject({ status: "resolved", revision: 5 });
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(10);
+
+    await expect(
+      administrator.call("updateIncident", {
+        organizationId: `unrelated-${organizationId}`,
+        incidentId,
+        expectedRevision: 5,
+        idempotencyKey: randomUUID(),
+        action: "resolve",
+        resolution: "Cross-organization incident access must remain denied."
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
   it("requires independent review and rejects a stale attendance correction", async () => {
     const organizationId = `org-correction-${randomUUID()}`;
     const serviceInstanceId = "service-1";

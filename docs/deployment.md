@@ -125,7 +125,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 ## Current deployment status
 
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
-- Emulator Firestore and Storage rules: verified; 24 tests pass.
+- Emulator Firestore and Storage rules: verified; 27 tests pass.
 - Firebase rules/functions/index deployment: not performed.
 - App Hosting backend/rollout: not created.
 - Staging URL: none.

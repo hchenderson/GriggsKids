@@ -6,6 +6,7 @@ import {
   Baby,
   Check,
   ClipboardCheck,
+  FileWarning,
   MessageSquareWarning,
   MoreHorizontal,
   MoveRight,
@@ -59,13 +60,18 @@ export function ClassroomRoster() {
             </div>
             <p className="mt-1 text-sm text-slate-500">Room 108 · Live synthetic roster</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={() => setHeadcount(presentCount)} variant="secondary">
               <ClipboardCheck aria-hidden="true" className="size-4" /> Headcount
             </Button>
             <Button asChild variant="ocean">
               <Link href="/classrooms/assistance">
                 <MessageSquareWarning aria-hidden="true" className="size-4" /> Request parent
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/classrooms/incidents">
+                <FileWarning aria-hidden="true" className="size-4" /> Report incident
               </Link>
             </Button>
           </div>

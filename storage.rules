@@ -60,11 +60,6 @@ service firebase.storage {
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
 
-    function isSafeRestrictedAttachment() {
-      return request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
-    }
-
     function isSafeCurriculumResource() {
       return request.resource.size < 20 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
@@ -86,7 +81,9 @@ service firebase.storage {
 
     match /organizations/{orgId}/incidents/{incidentId}/{fileName} {
       allow read: if isOrgAdmin(orgId);
-      allow write: if isOrgAdmin(orgId) && isSafeRestrictedAttachment();
+      // Incident evidence must use the future inspection and audit pipeline. Direct
+      // client uploads remain closed even to administrators until that pipeline exists.
+      allow write: if false;
     }
 
     match /organizations/{orgId}/curriculum/{resourceId}/{fileName} {

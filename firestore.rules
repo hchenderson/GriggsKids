@@ -261,6 +261,15 @@ service cloud.firestore {
       match /incidents/{incidentId} {
         allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'incidents.read');
         allow create, update, delete: if false;
+
+        match /amendments/{amendmentId} {
+          allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'incidents.read');
+          allow create, update, delete: if false;
+        }
+      }
+
+      match /incidentOperations/{operationId} {
+        allow read, write: if false;
       }
 
       match /emergencies/{emergencyId} {

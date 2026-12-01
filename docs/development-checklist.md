@@ -12,7 +12,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
 - [x] Verify pull requests #10–#13 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
-- [x] Create and push verified milestone tags through `v0.3.0-attendance-corrections`.
+- [x] Create and push verified milestone tags through `v0.4.0-parent-assistance`.
 
 ## Infrastructure
 
@@ -44,7 +44,8 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [ ] Implement staff guest registration and audited eligibility exceptions.
 - [x] Implement two-person attendance correction proposals, review, expected-revision conflicts, immutable amendments and audit evidence.
 - [x] Implement physically-present, assigned-room parent assistance with neutral in-app notices, current-recipient resolution, acknowledgment, escalation, resolution, audit, stale-revision and revocation coverage.
-- [ ] Implement incident create/amend/review/parent-notice workflow.
+- [x] Implement incident create/amend/review/parent-notice workflow with resolution gates, neutral inbox payloads and audit evidence.
+- [ ] Implement inspected incident attachment ingestion, retention/legal-hold controls and restricted attachment viewer.
 - [ ] Implement emergency activation, evacuation rosters, headcounts and reconciliation.
 - [ ] Complete concurrency coverage: simultaneous room capacity and pickup checkout plus stale correction/assistance updates now pass; check-in, replacement and emergency reconciliation remain.
 

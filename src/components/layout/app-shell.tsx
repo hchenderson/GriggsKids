@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   FileClock,
+  FileWarning,
   HeartHandshake,
   Home,
   LogOut,
@@ -47,6 +48,12 @@ const navigation: NavItem[] = [
     label: "Parent assistance",
     href: "/classrooms/assistance",
     icon: MessageSquareWarning,
+    feature: "classrooms"
+  },
+  {
+    label: "Incident reporting",
+    href: "/classrooms/incidents",
+    icon: FileWarning,
     feature: "classrooms"
   },
   { label: "Families", href: "/families", icon: Users, feature: "families" },

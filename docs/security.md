@@ -39,6 +39,10 @@ Production kiosk mode must use a dedicated device identity, memory-only session 
 
 Push, SMS, and email bodies contain only a neutral prompt to open the authenticated app. Medical, incident, custody, and assistance reasons never appear in lock-screen text.
 
+### Incident integrity and restricted evidence
+
+Assigned classroom personnel may submit an incident, but only administrators or explicitly granted reviewers can read or manage the restricted content. Review starts once, changes append an amendment with prior values, all commands use optimistic revisions and idempotency records, and resolution requires both review and a guardian-notification decision. Direct incident and attachment writes are denied. Attachments must remain unavailable until inspected server-side ingestion, retention, legal hold and audit controls are implemented.
+
 ## Production launch gates
 
 Do not place real family or child data in the system until all of the following pass:
