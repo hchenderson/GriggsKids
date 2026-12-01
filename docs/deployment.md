@@ -81,6 +81,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run test:rules
+npm run test:integration
 npm run functions:build
 npm run build
 npm run test:e2e

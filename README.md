@@ -48,6 +48,7 @@ npm test
 npm run functions:build
 npm run build
 npm run test:rules
+npm run test:integration
 npm run test:e2e
 ```
 
