@@ -18,4 +18,8 @@ export {
 } from "./callable/pickup-credentials.js";
 export { transitionAttendance } from "./callable/transition-attendance.js";
 export { transferAttendance } from "./callable/transfer-attendance.js";
+export {
+  proposeAttendanceCorrection,
+  reviewAttendanceCorrection
+} from "./callable/attendance-corrections.js";
 export { expirePickupCredentials } from "./scheduled/maintenance.js";

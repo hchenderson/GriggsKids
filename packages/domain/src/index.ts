@@ -387,6 +387,91 @@ export const TransferAttendanceInputSchema = z
 
 export type TransferAttendanceInput = z.infer<typeof TransferAttendanceInputSchema>;
 
+export const attendanceCorrectionStates = [
+  "pre_checked_in",
+  "checked_in",
+  "present",
+  "pickup_requested",
+  "cancelled",
+  "no_show"
+] as const;
+
+export type AttendanceCorrectionState = (typeof attendanceCorrectionStates)[number];
+
+export const ProposeAttendanceCorrectionInputSchema = z
+  .object({
+    organizationId: z.string().min(1).max(128),
+    serviceInstanceId: z.string().min(1).max(128),
+    childId: z.string().min(1).max(128),
+    expectedRevision: z.number().int().positive(),
+    correctedState: z.enum(attendanceCorrectionStates),
+    correctedClassroomId: z.string().min(1).max(128).nullable(),
+    effectiveAt: z.string().datetime({ offset: true }),
+    idempotencyKey: z.string().uuid(),
+    reason: z.string().trim().min(10).max(1000)
+  })
+  .superRefine((input, context) => {
+    if (
+      ["present", "pickup_requested"].includes(input.correctedState) &&
+      input.correctedClassroomId === null
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["correctedClassroomId"],
+        message: "A physically present child must be assigned to a classroom."
+      });
+    }
+  });
+
+export type ProposeAttendanceCorrectionInput = z.infer<
+  typeof ProposeAttendanceCorrectionInputSchema
+>;
+
+export const ReviewAttendanceCorrectionInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceInstanceId: z.string().min(1).max(128),
+  correctionId: z.string().uuid(),
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().trim().min(10).max(1000)
+});
+
+export type ReviewAttendanceCorrectionInput = z.infer<
+  typeof ReviewAttendanceCorrectionInputSchema
+>;
+
+export const AttendanceCorrectionRequestSchema = z.object({
+  organizationId: z.string().min(1),
+  serviceInstanceId: z.string().min(1),
+  childId: z.string().min(1),
+  expectedRevision: z.number().int().positive(),
+  before: z.object({
+    state: z.enum(attendanceStates),
+    classroomId: z.string().nullable(),
+    revision: z.number().int().positive(),
+    preCheckedInAt: z.unknown().nullable(),
+    checkedInAt: z.unknown().nullable(),
+    presentAt: z.unknown().nullable(),
+    pickupRequestedAt: z.unknown().nullable(),
+    checkedOutAt: z.unknown().nullable()
+  }),
+  correctedState: z.enum(attendanceCorrectionStates),
+  correctedClassroomId: z.string().nullable(),
+  effectiveAt: z.unknown(),
+  effectiveAtInput: z.string().datetime({ offset: true }),
+  reason: z.string().min(10),
+  status: z.enum(["pending", "approved", "rejected"]),
+  proposedBy: z.string().min(1),
+  proposedAt: z.unknown(),
+  reviewedBy: z.string().nullable(),
+  reviewedAt: z.unknown().nullable(),
+  reviewReason: z.string().nullable(),
+  resultRevision: z.number().int().positive().nullable().optional()
+});
+
+export type AttendanceCorrectionRequest = z.infer<
+  typeof AttendanceCorrectionRequestSchema
+>;
+
 export const AttendanceRecordSchema = z.object({
   organizationId: z.string(),
   serviceInstanceId: z.string(),

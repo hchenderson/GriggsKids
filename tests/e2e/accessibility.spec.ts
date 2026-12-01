@@ -5,7 +5,8 @@ const criticalRoutes = [
   { path: "/onboarding", name: "parent onboarding" },
   { path: "/families/registrations", name: "registration review" },
   { path: "/check-in", name: "check-in operations" },
-  { path: "/classrooms", name: "classroom operations" }
+  { path: "/classrooms", name: "classroom operations" },
+  { path: "/attendance/corrections", name: "attendance correction review" }
 ];
 
 for (const route of criticalRoutes) {

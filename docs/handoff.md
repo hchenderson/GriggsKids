@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-11-30. This handoff includes the callable safeguarding integration milestone on `phase-ii/callable-integration`. It is not a production-readiness declaration.
+Last updated: 2026-11-30. This handoff includes the attendance correction milestone on `phase-ii/attendance-corrections`. It is not a production-readiness declaration.
 
 ## Repository
 
@@ -11,9 +11,10 @@ Last updated: 2026-11-30. This handoff includes the callable safeguarding integr
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Callable milestone branch | `phase-ii/callable-integration` |
-| Pre-merge main base | `9a8b9b1fef8fe1ce7df55a3a6cbc13da6a124d34` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) safeguarding and [#11](https://github.com/hchenderson/GriggsKids/pull/11) CodeQL follow-up are merged; [#12](https://github.com/hchenderson/GriggsKids/pull/12) is the callable integration milestone |
+| Active milestone branch | `phase-ii/attendance-corrections` |
+| Current verified main | `9430bd284389f97b925449395924943f5af65942` |
+| Latest release | `v0.2.1-integration` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10), [#11](https://github.com/hchenderson/GriggsKids/pull/11) and [#12](https://github.com/hchenderson/GriggsKids/pull/12) are merged; [#13](https://github.com/hchenderson/GriggsKids/pull/13) is the attendance correction milestone |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -37,6 +38,8 @@ Implemented in this branch:
 - Responsive mobile drawer focus management, safe-area navigation, active navigation state and resolved dashboard contrast defects.
 - Auth/Functions/Firestore emulator harness using an explicit synthetic local-only pickup pepper and non-existent Firebase project ID.
 - Callable submit/approve registration verification, failed-token rate persistence, post-scan restriction enforcement, revoked-token denial, single-release checkout concurrency, final-seat transfer concurrency and cross-organization denial.
+- Two-person attendance correction proposal/review with expected-revision aborts, immutable before/after history, coherent corrected timestamps, direct-write denial and no checkout bypass.
+- Live-config-aware correction center, navigation, desktop/mobile synthetic screenshots and axe coverage; every mutation remains disabled in unconfigured preview mode.
 
 The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency/incident/assistance operations, volunteer scheduling, community mutation/media processing, communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
 
@@ -47,13 +50,13 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Formatting/diff integrity | `git diff --check` passed |
 | ESLint | Passed with zero warnings |
 | Strict TypeScript | Passed |
-| Unit tests | 13 passed |
-| Callable integration | 3 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
+| Unit tests | 15 passed |
+| Callable integration | 4 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
 | Firebase Functions build | Passed |
-| Production Next.js build | Passed; 18 static routes generated |
-| Firestore rules | 13 passed |
+| Production Next.js build | Passed; 19 static routes generated |
+| Firestore rules | 15 passed |
 | Storage rules | 5 passed |
-| Browser/accessibility | 20 passed across Chromium desktop and iPhone-sized Chromium emulation |
+| Browser/accessibility | 24 passed across Chromium desktop and iPhone-sized Chromium emulation |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
 | CodeQL | Artifact-only security-extended analysis passed; downloaded SARIF contained 0 results |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or committed pickup pepper found |
@@ -81,7 +84,7 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 
 ### Software implementation
 
-- Extend callable coverage to check-in, credential replacement/replay, attendance correction and emergency reconciliation before treating the complete safeguarding workflow as operationally verified.
+- Extend callable coverage to check-in, credential replacement/replay and emergency reconciliation before treating the complete safeguarding workflow as operationally verified.
 - Complete every remaining item in [`development-checklist.md`](development-checklist.md), preserving the status classifications in the traceability matrix.
 - Continue inspecting artifact-only CodeQL SARIF on every milestone; PR #12's final artifact contained zero results after its file-race finding was corrected.
 

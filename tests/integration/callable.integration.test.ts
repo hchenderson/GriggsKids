@@ -449,4 +449,121 @@ describe("callable safeguarding workflows", () => {
       })
     ).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
+
+  it("requires independent review and rejects a stale attendance correction", async () => {
+    const organizationId = `org-correction-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const childId = "child-1";
+    const classroomId = "room-1";
+    const proposer = await createVerifiedClient("correction-proposer");
+    const reviewer = await createVerifiedClient("correction-reviewer");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef
+      .collection("members")
+      .doc(proposer.uid)
+      .set(membership({ organizationId, userId: proposer.uid, roles: ["ministry_admin"] }));
+    await organizationRef
+      .collection("members")
+      .doc(reviewer.uid)
+      .set(membership({ organizationId, userId: reviewer.uid, roles: ["organization_owner"] }));
+    await organizationRef.collection("classrooms").doc(classroomId).set({
+      status: "active",
+      maximumCapacity: 12
+    });
+    await serviceRef.set({ status: "closed" });
+    await serviceRef
+      .collection("attendance")
+      .doc(childId)
+      .set(
+        attendanceRecord({
+          organizationId,
+          serviceInstanceId,
+          childId,
+          classroomId,
+          state: "present"
+        })
+      );
+
+    const correctionId = randomUUID();
+    const staleCorrectionId = randomUUID();
+    const proposal = {
+      organizationId,
+      serviceInstanceId,
+      childId,
+      expectedRevision: 1,
+      correctedState: "no_show",
+      correctedClassroomId: null,
+      effectiveAt: "2026-11-30T10:15:00-05:00",
+      reason: "Synthetic roster reconciliation confirmed the child was never handed off."
+    };
+    await expect(
+      proposer.call("proposeAttendanceCorrection", {
+        ...proposal,
+        idempotencyKey: correctionId
+      })
+    ).resolves.toEqual({ correctionId, status: "pending", alreadySubmitted: false });
+    await expect(
+      proposer.call("proposeAttendanceCorrection", {
+        ...proposal,
+        idempotencyKey: staleCorrectionId
+      })
+    ).resolves.toEqual({
+      correctionId: staleCorrectionId,
+      status: "pending",
+      alreadySubmitted: false
+    });
+
+    const review = {
+      organizationId,
+      serviceInstanceId,
+      correctionId,
+      decision: "approve",
+      reason: "Independent review confirmed the reconciliation evidence and expected revision."
+    };
+    await expect(proposer.call("reviewAttendanceCorrection", review)).rejects.toMatchObject({
+      code: "functions/permission-denied"
+    });
+    await expect(reviewer.call("reviewAttendanceCorrection", review)).resolves.toEqual({
+      correctionId,
+      status: "approved",
+      alreadyReviewed: false,
+      revision: 2
+    });
+    await expect(reviewer.call("reviewAttendanceCorrection", review)).resolves.toEqual({
+      correctionId,
+      status: "approved",
+      alreadyReviewed: true,
+      revision: 2
+    });
+    await expect(
+      reviewer.call("reviewAttendanceCorrection", {
+        ...review,
+        correctionId: staleCorrectionId
+      })
+    ).rejects.toMatchObject({ code: "functions/aborted" });
+
+    const correctedAttendance = await serviceRef.collection("attendance").doc(childId).get();
+    expect(correctedAttendance.data()).toMatchObject({
+      state: "no_show",
+      classroomId: null,
+      revision: 2,
+      lastCorrectionId: correctionId,
+      correctionCount: 1
+    });
+    expect(correctedAttendance.get("presentAt")).toBeNull();
+    expect(
+      (await serviceRef.collection("attendance").doc(childId).collection("history").get()).size
+    ).toBe(1);
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(3);
+    expect(
+      (
+        await serviceRef
+          .collection("attendanceCorrectionRequests")
+          .doc(staleCorrectionId)
+          .get()
+      ).get("status")
+    ).toBe("pending");
+  });
 });

@@ -63,6 +63,8 @@ The attendance document ID is the child ID under a discrete service instance, wh
 - state-transition validation;
 - per-operation history and organization audit records.
 
+Attendance corrections use a separate proposal/review command path. The proposer cannot review the same request. Approval compares the stored expected revision and before snapshot inside the mutation transaction, appends an immutable amendment, and aborts if any newer attendance action won the race. Corrections cannot target `checked_out`; release always remains behind pickup verification or the documented manual-exception path.
+
 A checkout requires a two-minute, unconsumed pickup verification. Possession of a six-digit display code is never enough. A documented manual exception requires the explicit override permission and a reason.
 
 ## Pickup credentials

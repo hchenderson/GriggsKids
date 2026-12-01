@@ -1,4 +1,8 @@
-import type { ReviewRegistrationInput } from "@griggs-kids/domain";
+import type {
+  ProposeAttendanceCorrectionInput,
+  ReviewAttendanceCorrectionInput,
+  ReviewRegistrationInput
+} from "@griggs-kids/domain";
 import { httpsCallable } from "firebase/functions";
 
 import { getFirebaseServices } from "./client";
@@ -48,5 +52,35 @@ export async function reviewParentRegistrationCommand(
       householdId?: string;
     }
   >(functions, "reviewParentRegistration");
+  return (await callable(input)).data;
+}
+
+export type AttendanceCorrectionResult = {
+  correctionId: string;
+  status: "pending" | "approved" | "rejected";
+  alreadySubmitted?: boolean;
+  alreadyReviewed?: boolean;
+  revision?: number | null;
+};
+
+export async function proposeAttendanceCorrectionCommand(
+  input: ProposeAttendanceCorrectionInput
+): Promise<AttendanceCorrectionResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<
+    ProposeAttendanceCorrectionInput,
+    AttendanceCorrectionResult
+  >(functions, "proposeAttendanceCorrection");
+  return (await callable(input)).data;
+}
+
+export async function reviewAttendanceCorrectionCommand(
+  input: ReviewAttendanceCorrectionInput
+): Promise<AttendanceCorrectionResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<ReviewAttendanceCorrectionInput, AttendanceCorrectionResult>(
+    functions,
+    "reviewAttendanceCorrection"
+  );
   return (await callable(input)).data;
 }
