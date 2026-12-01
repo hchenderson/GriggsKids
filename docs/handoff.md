@@ -14,7 +14,7 @@ Last updated: 2026-12-01. This handoff includes the parent-assistance milestone 
 | Active milestone branch | `phase-ii/parent-assistance` |
 | Current verified main | `666ae751520e439766adbc1b10e42844ba39801d` |
 | Latest release | `v0.3.0-attendance-corrections` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#13](https://github.com/hchenderson/GriggsKids/pull/13) are merged; the parent-assistance branch requires a new green reviewed pull request before merge |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#13](https://github.com/hchenderson/GriggsKids/pull/13) are merged; [#14](https://github.com/hchenderson/GriggsKids/pull/14) is the parent-assistance milestone and must remain unmerged until every required check passes |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
