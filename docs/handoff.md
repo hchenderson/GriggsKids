@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-11-30. This handoff includes the attendance correction milestone on `phase-ii/attendance-corrections`. It is not a production-readiness declaration.
+Last updated: 2026-12-01. This handoff includes the parent-assistance milestone on `phase-ii/parent-assistance`. It is not a production-readiness declaration.
 
 ## Repository
 
@@ -11,10 +11,10 @@ Last updated: 2026-11-30. This handoff includes the attendance correction milest
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Active milestone branch | `phase-ii/attendance-corrections` |
-| Current verified main | `9430bd284389f97b925449395924943f5af65942` |
-| Latest release | `v0.2.1-integration` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10), [#11](https://github.com/hchenderson/GriggsKids/pull/11) and [#12](https://github.com/hchenderson/GriggsKids/pull/12) are merged; [#13](https://github.com/hchenderson/GriggsKids/pull/13) is the attendance correction milestone |
+| Active milestone branch | `phase-ii/parent-assistance` |
+| Current verified main | `666ae751520e439766adbc1b10e42844ba39801d` |
+| Latest release | `v0.3.0-attendance-corrections` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#13](https://github.com/hchenderson/GriggsKids/pull/13) are merged; the parent-assistance branch requires a new green reviewed pull request before merge |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -40,8 +40,13 @@ Implemented in this branch:
 - Callable submit/approve registration verification, failed-token rate persistence, post-scan restriction enforcement, revoked-token denial, single-release checkout concurrency, final-seat transfer concurrency and cross-organization denial.
 - Two-person attendance correction proposal/review with expected-revision aborts, immutable before/after history, coherent corrected timestamps, direct-write denial and no checkout bypass.
 - Live-config-aware correction center, navigation, desktop/mobile synthetic screenshots and axe coverage; every mutation remains disabled in unconfigured preview mode.
+- Parent-assistance creation limited to an open service, a physically present child and the caller's assigned classroom, with active authorized guardian resolution inside the transaction.
+- Dedicated assistance permissions, assigned-room teacher/volunteer roster reads, and continued denial of volunteer access to restricted medical records.
+- Neutral operational inbox payloads that exclude child name, category, details and classroom; revoked members immediately lose operational inbox access.
+- Revision- and idempotency-protected guardian acknowledgment, staff escalation and staff resolution with inbox status updates and organization audit evidence.
+- Live-config-aware staff/guardian assistance center, direct classroom navigation, production-build mobile/desktop screenshots and axe coverage; synthetic mutations remain disabled.
 
-The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency/incident/assistance operations, volunteer scheduling, community mutation/media processing, communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
+The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency and incident operations, volunteer scheduling, community mutation/media processing, general communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
 
 ## Verification evidence
 
@@ -50,15 +55,15 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Formatting/diff integrity | `git diff --check` passed |
 | ESLint | Passed with zero warnings |
 | Strict TypeScript | Passed |
-| Unit tests | 15 passed |
-| Callable integration | 4 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
+| Unit tests | 18 passed |
+| Callable integration | 5 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
 | Firebase Functions build | Passed |
-| Production Next.js build | Passed; 19 static routes generated |
-| Firestore rules | 15 passed |
+| Production Next.js build | Passed; 20 static routes generated |
+| Firestore rules | 19 passed |
 | Storage rules | 5 passed |
-| Browser/accessibility | 24 passed across Chromium desktop and iPhone-sized Chromium emulation |
+| Browser/accessibility | 28 passed across Chromium desktop and iPhone-sized Chromium emulation |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
-| CodeQL | Artifact-only security-extended analysis passed; downloaded SARIF contained 0 results |
+| CodeQL | Latest verified `main` artifact-only security-extended analysis passed; downloaded SARIF contained 0 results. The active branch still requires its PR analysis. |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or committed pickup pepper found |
 | Safari / physical devices | Not performed |
 
@@ -85,6 +90,7 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 ### Software implementation
 
 - Extend callable coverage to check-in, credential replacement/replay and emergency reconciliation before treating the complete safeguarding workflow as operationally verified.
+- Exercise parent assistance against staging roles and devices; define automatic escalation/no-recipient policy and verify actual neutral FCM/email delivery before claiming external notification delivery.
 - Complete every remaining item in [`development-checklist.md`](development-checklist.md), preserving the status classifications in the traceability matrix.
 - Continue inspecting artifact-only CodeQL SARIF on every milestone; PR #12's final artifact contained zero results after its file-race finding was corrected.
 
@@ -128,4 +134,4 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 
 ## Production-readiness statement
 
-Griggs Kids is **not production-ready**. The current branch materially improves safeguarding, authorization, accessibility, traceability and callable verification, but critical live workflows, the remaining concurrency matrix, staging infrastructure, physical-device/hardware evidence and church policy approvals remain incomplete.
+Griggs Kids is **not production-ready**. The current branch materially improves safeguarding, authorization, assistance operations, accessibility, traceability and callable verification, but critical live workflows, the remaining concurrency matrix, staging infrastructure, external notification delivery, physical-device/hardware evidence and church policy approvals remain incomplete.

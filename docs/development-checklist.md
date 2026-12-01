@@ -11,7 +11,8 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Create and push `v0.1.0-foundation`.
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
-- [x] Verify pull request #10 quality, rules, browser and artifact-only CodeQL checks; downloaded SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
+- [x] Verify pull requests #10–#13 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
+- [x] Create and push verified milestone tags through `v0.3.0-attendance-corrections`.
 
 ## Infrastructure
 
@@ -34,7 +35,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Implement idempotent lost-credential replacement that revokes the old credential.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.
-- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (20 passing).
+- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (24 passing).
 - [x] Add callable emulator integration harness for Auth + Functions + Firestore with synthetic-only secret override.
 - [x] Build registration review UI and live Firebase adapter with an explicit synthetic disabled state.
 - [ ] Wire parent pre-check-in, on-site check-in, handoff and release UI to callable commands.
@@ -42,10 +43,10 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [ ] Implement kiosk enrollment, privacy-preserving lookup, idle reset and print status.
 - [ ] Implement staff guest registration and audited eligibility exceptions.
 - [x] Implement two-person attendance correction proposals, review, expected-revision conflicts, immutable amendments and audit evidence.
-- [ ] Implement parent assistance acknowledgment/escalation/resolution.
+- [x] Implement physically-present, assigned-room parent assistance with neutral in-app notices, current-recipient resolution, acknowledgment, escalation, resolution, audit, stale-revision and revocation coverage.
 - [ ] Implement incident create/amend/review/parent-notice workflow.
 - [ ] Implement emergency activation, evacuation rosters, headcounts and reconciliation.
-- [ ] Complete concurrency coverage: simultaneous room capacity and pickup checkout plus stale correction review now pass; check-in, replacement and emergency reconciliation remain.
+- [ ] Complete concurrency coverage: simultaneous room capacity and pickup checkout plus stale correction/assistance updates now pass; check-in, replacement and emergency reconciliation remain.
 
 ## Priority 2 — volunteers and schedules
 

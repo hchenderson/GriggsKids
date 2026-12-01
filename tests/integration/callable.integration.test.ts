@@ -450,6 +450,224 @@ describe("callable safeguarding workflows", () => {
     ).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
 
+  it("delivers neutral parent-assistance notices and preserves the reviewed lifecycle", async () => {
+    const organizationId = `org-assistance-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const childId = "child-1";
+    const classroomId = "room-1";
+    const requestId = randomUUID();
+    const teacher = await createVerifiedClient("assistance-teacher");
+    const guardian = await createVerifiedClient("assistance-guardian");
+    const unrelatedVolunteer = await createVerifiedClient("assistance-volunteer");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef.collection("members").doc(teacher.uid).set(
+      membership({
+        organizationId,
+        userId: teacher.uid,
+        roles: ["teacher"],
+        assignedClassroomIds: [classroomId]
+      })
+    );
+    await organizationRef
+      .collection("members")
+      .doc(guardian.uid)
+      .set(membership({ organizationId, userId: guardian.uid, roles: ["parent"] }));
+    await organizationRef.collection("members").doc(unrelatedVolunteer.uid).set(
+      membership({
+        organizationId,
+        userId: unrelatedVolunteer.uid,
+        roles: ["volunteer"],
+        assignedClassroomIds: ["room-unrelated"]
+      })
+    );
+    await organizationRef.collection("classrooms").doc(classroomId).set({
+      name: "Synthetic Preschool Room",
+      status: "active",
+      maximumCapacity: 12
+    });
+    await organizationRef.collection("children").doc(childId).set({
+      organizationId,
+      preferredName: "Synthetic Child",
+      activeClassroomId: classroomId,
+      status: "active"
+    });
+    await organizationRef
+      .collection("children")
+      .doc(childId)
+      .collection("access")
+      .doc(guardian.uid)
+      .set({
+        status: "active",
+        relationship: "parent",
+        legalGuardian: true,
+        recordViewAllowed: true,
+        checkInAllowed: true,
+        pickupAllowed: true,
+        consentAllowed: true,
+        emergencyContactAllowed: true,
+        effectiveAt: null,
+        expiresAt: null,
+        permissionVersion: 1
+      });
+    await serviceRef.set({ status: "open" });
+    await serviceRef
+      .collection("attendance")
+      .doc(childId)
+      .set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }));
+
+    const createInput = {
+      organizationId,
+      serviceInstanceId,
+      childId,
+      classroomId,
+      category: "comfort",
+      details: "Synthetic child asked for an authorized guardian.",
+      idempotencyKey: requestId
+    };
+    await expect(
+      unrelatedVolunteer.call("createParentAssistanceRequest", createInput)
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(
+      teacher.call("createParentAssistanceRequest", createInput)
+    ).resolves.toEqual({
+      requestId,
+      status: "open",
+      revision: 1,
+      recipientCount: 1,
+      notificationStatus: "in_app_created",
+      alreadySubmitted: false
+    });
+    await expect(
+      teacher.call("createParentAssistanceRequest", createInput)
+    ).resolves.toMatchObject({ requestId, alreadySubmitted: true });
+
+    const inboxRef = organizationRef
+      .collection("inbox")
+      .doc(guardian.uid)
+      .collection("items")
+      .doc(`assistance-${requestId}`);
+    const neutralNotice = (await inboxRef.get()).data();
+    expect(neutralNotice).toMatchObject({
+      type: "parent_assistance",
+      title: "Classroom assistance requested",
+      body: "Please open Griggs Kids for details.",
+      status: "unread"
+    });
+    expect(JSON.stringify(neutralNotice)).not.toContain("comfort");
+    expect(JSON.stringify(neutralNotice)).not.toContain("Synthetic Child");
+
+    const acknowledgeId = randomUUID();
+    await expect(
+      guardian.call("updateParentAssistanceRequest", {
+        organizationId,
+        requestId,
+        expectedRevision: 1,
+        idempotencyKey: acknowledgeId,
+        action: "acknowledge"
+      })
+    ).resolves.toEqual({
+      requestId,
+      status: "acknowledged",
+      revision: 2,
+      alreadyCompleted: false
+    });
+    await expect(
+      guardian.call("updateParentAssistanceRequest", {
+        organizationId,
+        requestId,
+        expectedRevision: 1,
+        idempotencyKey: acknowledgeId,
+        action: "acknowledge"
+      })
+    ).resolves.toMatchObject({ status: "acknowledged", revision: 2, alreadyCompleted: true });
+
+    await expect(
+      teacher.call("updateParentAssistanceRequest", {
+        organizationId,
+        requestId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        action: "escalate",
+        reason: "Stale synthetic escalation attempt."
+      })
+    ).rejects.toMatchObject({ code: "functions/aborted" });
+    await expect(
+      teacher.call("updateParentAssistanceRequest", {
+        organizationId,
+        requestId,
+        expectedRevision: 2,
+        idempotencyKey: randomUUID(),
+        action: "escalate",
+        reason: "Classroom leader requested administrative follow-up."
+      })
+    ).resolves.toMatchObject({ status: "escalated", revision: 3 });
+
+    const resolveId = randomUUID();
+    const resolveInput = {
+      organizationId,
+      requestId,
+      expectedRevision: 3,
+      idempotencyKey: resolveId,
+      action: "resolve",
+      reason: "Authorized guardian arrived and the classroom leader closed the request."
+    };
+    await expect(
+      teacher.call("updateParentAssistanceRequest", resolveInput)
+    ).resolves.toEqual({ requestId, status: "resolved", revision: 4, alreadyCompleted: false });
+    await expect(
+      teacher.call("updateParentAssistanceRequest", resolveInput)
+    ).resolves.toEqual({ requestId, status: "resolved", revision: 4, alreadyCompleted: true });
+
+    expect((await inboxRef.get()).get("status")).toBe("resolved");
+    expect(
+      (await organizationRef.collection("parentAssistanceRequests").doc(requestId).get()).data()
+    ).toMatchObject({
+      status: "resolved",
+      revision: 4,
+      acknowledgedBy: guardian.uid,
+      escalationLevel: 1,
+      resolvedBy: teacher.uid
+    });
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(4);
+
+    await organizationRef.collection("members").doc(guardian.uid).update({ status: "revoked" });
+    await expect(
+      guardian.call("updateParentAssistanceRequest", {
+        organizationId,
+        requestId,
+        expectedRevision: 4,
+        idempotencyKey: randomUUID(),
+        action: "acknowledge"
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+
+    const noRecipientRequestId = randomUUID();
+    await expect(
+      teacher.call("createParentAssistanceRequest", {
+        ...createInput,
+        category: "general_assistance",
+        details: "Synthetic follow-up after membership revocation.",
+        idempotencyKey: noRecipientRequestId
+      })
+    ).resolves.toMatchObject({
+      requestId: noRecipientRequestId,
+      recipientCount: 0,
+      notificationStatus: "no_authorized_recipient"
+    });
+    expect(
+      (
+        await organizationRef
+          .collection("inbox")
+          .doc(guardian.uid)
+          .collection("items")
+          .doc(`assistance-${noRecipientRequestId}`)
+          .get()
+      ).exists
+    ).toBe(false);
+  });
+
   it("requires independent review and rejects a stale attendance correction", async () => {
     const organizationId = `org-correction-${randomUUID()}`;
     const serviceInstanceId = "service-1";

@@ -22,4 +22,8 @@ export {
   proposeAttendanceCorrection,
   reviewAttendanceCorrection
 } from "./callable/attendance-corrections.js";
+export {
+  createParentAssistanceRequest,
+  updateParentAssistanceRequest
+} from "./callable/parent-assistance.js";
 export { expirePickupCredentials } from "./scheduled/maintenance.js";

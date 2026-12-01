@@ -1,7 +1,9 @@
 import type {
+  CreateParentAssistanceRequestInput,
   ProposeAttendanceCorrectionInput,
   ReviewAttendanceCorrectionInput,
-  ReviewRegistrationInput
+  ReviewRegistrationInput,
+  UpdateParentAssistanceRequestInput
 } from "@griggs-kids/domain";
 import { httpsCallable } from "firebase/functions";
 
@@ -82,5 +84,37 @@ export async function reviewAttendanceCorrectionCommand(
     functions,
     "reviewAttendanceCorrection"
   );
+  return (await callable(input)).data;
+}
+
+export type ParentAssistanceCommandResult = {
+  requestId: string;
+  status: "open" | "acknowledged" | "escalated" | "resolved";
+  revision: number;
+  recipientCount?: number;
+  notificationStatus?: "in_app_created" | "no_authorized_recipient";
+  alreadySubmitted?: boolean;
+  alreadyCompleted?: boolean;
+};
+
+export async function createParentAssistanceRequestCommand(
+  input: CreateParentAssistanceRequestInput
+): Promise<ParentAssistanceCommandResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<
+    CreateParentAssistanceRequestInput,
+    ParentAssistanceCommandResult
+  >(functions, "createParentAssistanceRequest");
+  return (await callable(input)).data;
+}
+
+export async function updateParentAssistanceRequestCommand(
+  input: UpdateParentAssistanceRequestInput
+): Promise<ParentAssistanceCommandResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<
+    UpdateParentAssistanceRequestInput,
+    ParentAssistanceCommandResult
+  >(functions, "updateParentAssistanceRequest");
   return (await callable(input)).data;
 }
