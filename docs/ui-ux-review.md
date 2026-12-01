@@ -6,7 +6,7 @@ Reviewed 2026-11-30 against the approved hybrid direction: **Ministry Companion*
 
 - Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
 - The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
-- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in and classroom operations at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations and attendance correction review at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
 - Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
 
 ## Evidence
@@ -19,6 +19,8 @@ Reviewed 2026-11-30 against the approved hybrid direction: **Ministry Companion*
 | Registration review | 768 × 1024 | [`registration-review-768.png`](screenshots/registration-review-768.png) |
 | Compact operations desk | 1024 × 768 | [`dashboard-1024.png`](screenshots/dashboard-1024.png) |
 | Desktop operations desk | 1440 × 1000 | [`dashboard-1440.png`](screenshots/dashboard-1440.png) |
+| Attendance correction review | 390 × 844 | [`attendance-corrections-390.png`](screenshots/attendance-corrections-390.png) |
+| Attendance correction review | 1440 × 1000 | [`attendance-corrections-1440.png`](screenshots/attendance-corrections-1440.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
@@ -46,9 +48,16 @@ The circular `N` control visible in local captures is the Next.js development in
 - The current portal shell represents the staff/administrator experience. Role-aware parent navigation with **Home, Check-In, Community, Events, Family** is not yet implemented and must not be represented as complete.
 - The open-drawer scan exposed and resolved four dashboard contrast failures: the update timestamp now uses a darker neutral, and all classroom-capacity denominators meet text contrast requirements.
 
+### Attendance correction review
+
+- The desktop layout keeps proposal evidence and safeguarding constraints visible together, followed by a full-width independent review queue rather than hiding consequential decisions in a compact dialog.
+- The 390 px layout remains single-column with labeled controls and full-width decision buttons. The fixed staff navigation remains visible while long evidence content scrolls.
+- The live adapter loads organization services, attendance revisions, classrooms and pending requests only after verified Auth; the local screen is clearly synthetic and disables every mutation.
+- Axe exposed three neutral-text contrast defects in the first pass. The review description and original/proposed labels now use darker tokens; the rerun passes on desktop and mobile emulation.
+
 ## Accessibility status
 
-Twenty browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the four critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+Twenty-four browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the five critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
 
 Automated scanning cannot establish full conformance. Required manual evidence remains:
 

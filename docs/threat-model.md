@@ -95,6 +95,7 @@ Additional boundaries exist between Firebase projects, organizations within a pr
 | T-26 | Dependency or CI compromise injects code | High | Lockfile, private repo, minimal Actions permissions, audit, CodeQL, Dependabot | Local audit is clean; GitHub workflows active | Review Dependabot changes/changelogs; pin Actions by commit where warranted; branch rules blocked by plan |
 | T-27 | Abuse traffic creates unbounded Firebase cost or denial of service | High availability/cost | Function max instances/concurrency, pickup rate limit, emulator development | Config inspection | Configure budgets/alerts/quotas, App Check, monitoring and per-command abuse limits after billing approval |
 | T-28 | Offline staff treats stale data as authoritative | Critical | Offline procedure forbids successful disconnected check-in/pickup; paper two-person log is required | Documentation review | Implement timestamped stale display and administrator-reviewed reconciliation; conduct tabletop exercise |
+| T-29 | Administrator rewrites attendance to conceal an error or bypass release | Critical integrity/safeguarding | Correction requires `attendance.override`, a separate reviewer, expected revision, immutable before/after history and audit; corrected state cannot be `checked_out` | Domain, Rules, callable and browser tests cover self-review, stale proposal and direct-write denial | Approve church dual-control policy, add live staging UI/rejection variants and monitor correction volume |
 
 ## Findings addressed in this milestone
 
@@ -109,13 +110,14 @@ Additional boundaries exist between Firebase projects, organizations within a pr
 - Lost-pass replacement revokes the old credential atomically and returns the same derived credential on a safe retry without storing plaintext.
 - Community media reads now honor post state/ownership/current membership; direct uploads are denied until EXIF/consent processing exists.
 - Storage emulator coverage now verifies private-media revocation and both community/profile upload denial.
+- Attendance correction proposals now require independent review, preserve before/after evidence, abort on stale revisions and cannot manufacture a checkout.
 
 ## Open critical/high risks
 
-1. The Auth/Functions/Firestore callable harness covers registration approval, pickup restriction/revocation and checkout/transfer races, but check-in, lost-pass replacement, correction and emergency reconciliation concurrency remain unverified.
+1. The Auth/Functions/Firestore callable harness covers registration approval, pickup restriction/revocation, correction staleness and checkout/transfer races, but check-in, lost-pass replacement and emergency reconciliation concurrency remain unverified.
 2. The frontend remains largely synthetic and therefore does not yet exercise the new authoritative commands.
 3. Kiosk and printer device enrollment/revocation are not implemented.
-4. Emergency, incident, assistance and attendance-correction commands are not implemented.
+4. Emergency, incident and parent-assistance commands are not implemented; attendance corrections still require staging and church-policy verification.
 5. App Check/MFA/email enumeration protection/quotas/monitoring are not configured in a staging project.
 6. Media processing, photography consent enforcement and signed URL review are incomplete.
 7. Backup/restore, export, migration and retention controls are not implemented or tested.

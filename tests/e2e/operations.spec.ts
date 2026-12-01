@@ -45,3 +45,12 @@ test("registration review requires explicit child grants", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "Pick up" })).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Approve explicit grants" })).toBeDisabled();
 });
+
+test("attendance corrections require independent review and cannot bypass checkout", async ({ page }) => {
+  await page.goto("/attendance/corrections");
+  await expect(page.getByText("Synthetic preview · actions disabled")).toBeVisible();
+  await expect(page.getByText("The proposer cannot approve their own correction.")).toBeVisible();
+  await expect(page.getByText("This screen cannot mark a child checked out.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for independent review" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Approve correction" })).toBeDisabled();
+});

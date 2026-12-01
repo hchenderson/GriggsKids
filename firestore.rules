@@ -177,6 +177,11 @@ service cloud.firestore {
           allow read, write: if false;
         }
 
+        match /attendanceCorrectionRequests/{correctionId} {
+          allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.override');
+          allow write: if false;
+        }
+
         match /pickupReleases/{releaseId} {
           allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.read');
           allow write: if false;

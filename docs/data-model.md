@@ -28,6 +28,7 @@ organizations/{orgId}/
     attendance/{childId}
       history/{operationId}
     attendanceOperations/{idempotencyKey}
+    attendanceCorrectionRequests/{correctionId}
     pickupCredentials/{credentialId}
     pickupVerifications/{idempotencyKey}
   volunteers/{uid}
@@ -80,6 +81,8 @@ List screens should use a deliberately minimal projection collection if Firestor
 ## Historical immutability
 
 Service instances, published schedules, consent form versions, attendance transitions, incident amendments, pickup releases, exports, and audit records retain historical snapshots. Corrections append amendments; they do not erase the original actor, time, or value.
+
+Attendance corrections are two-person records. A proposal stores the expected attendance revision, full before snapshot, proposed state/classroom, effective time, evidence and proposer. A different authorized administrator approves or rejects it. Approval rechecks the revision atomically, appends before/after history and audit evidence, and cannot create a checkout release.
 
 ## Retention
 

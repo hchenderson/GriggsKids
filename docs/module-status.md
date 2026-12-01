@@ -19,18 +19,18 @@ Last audited: 2026-11-30 against the original master prompt and Phase II require
 | Event registration | Not implemented | Organization-scoped read boundary only | Capacity/waitlist/eligibility/consent/volunteer/check-in transactions and UI |
 | Curriculum | UI without complete backend | Staff read and restricted Storage boundary; synthetic recaps | Series/lesson authoring, resources, calendar/scheduled publication, parent guides |
 | Digital forms and consent | Not implemented | Versioned collection shape documented; consent permission modeled | Schema DSL, immutable versions, renderer, acknowledgments, history, completion tracking |
-| Attendance and reporting | Core records / simulated reporting | Authoritative records and synthetic report experience | Reconciled metrics/aggregation, event/visitor/absence/outreach, CSV/PDF exports |
+| Attendance and reporting | Core records / incomplete integration | Authoritative records, two-person correction amendments with live-config-aware review UI, and synthetic report experience | Reconciled metrics/aggregation, live report adapters, event/visitor/absence/outreach, CSV/PDF exports and staging correction smoke test |
 | Administrative management | Partially implemented | Composable RBAC and default-deny mutation boundaries | Member/permission/settings/export/retention consoles and complete command coverage |
 | Customizable branding | Foundation | Basic name, primary/accent, logo path schema and shared shell | Full asset/color schema, admin editor, interactive contrast preview and all-surface propagation |
 | Planning Center migration | Not implemented | External-ID and migration paths reserved; access-grant invariant documented | Official API/CSV research, staged importer, fixtures, dry run, approval, resume and rollback |
 | Kiosk and printing | Foundation | Restricted roles, kiosk denial tests, check-in/print affordances | Device enrollment/reset, print queue/leasing, label renderer, simulator and outbound local agent |
 | Emergency operations | Foundation | Physical presence semantics, conservative offline procedure and emergency path | Activation/snapshot/headcount/reconciliation backend, role-scoped live UI and tabletop exercise |
 | Incident reporting and parent assistance | Foundation | Restricted incident storage rules and neutral-notification policy | Commands, amendments, attachments pipeline, acknowledgment/escalation and operational UI |
-| Audit logging | Partially implemented | Registration, attendance, transfer, pickup verification/replacement/release audit writes; owner-only reads | Standard event schema, remaining commands, viewer/search/export and retention |
+| Audit logging | Partially implemented | Registration, attendance, transfer, correction proposal/review, pickup verification/replacement/release audit writes; owner-only reads | Standard event schema, remaining commands, viewer/search/export and retention |
 | System health and maintenance | Foundation | Scheduled pickup expiry, CI, conservative App Hosting config | Health aggregation/dashboard, job/printer/backups/deployment state, monitoring and cost alerts |
 | PWA and offline safety | Partially implemented | Manifest, static offline shell, minimal service worker that excludes ministry records | Updates/install guidance, push, connectivity, shared-device logout and physical iOS/iPad checks |
-| Security verification | Partially implemented | Structured threat model, 18 Rules tests and 3 callable integration workflows cover cross-org, family, room, kiosk, revocation, restriction timing, capacity and concurrent checkout boundaries | Complete remaining callable/concurrency matrix, resolve residual launch risks, App Check/MFA staging, independent review |
-| GitHub delivery | Verified with plan limitation | Private repository, origin/main, baseline tag, green PR #10 CI, zero-result artifact-only CodeQL and Dependabot | GitHub Pro is required for private-repository branch rules; native CodeQL ingestion also remains unavailable |
+| Security verification | Partially implemented | Structured threat model, 20 Rules tests and 4 callable integration workflows cover cross-org, family, room, kiosk, revocation, restriction timing, correction dual control/staleness, capacity and concurrent checkout boundaries | Complete remaining callable/concurrency matrix, resolve residual launch risks, App Check/MFA staging, independent review |
+| GitHub delivery | Verified with plan limitation | Private repository, origin/main, releases through `v0.2.1-integration`, green PRs #10–#12, zero-result artifact-only CodeQL and Dependabot | GitHub Pro is required for private-repository branch rules; native CodeQL ingestion also remains unavailable |
 | Firebase staging | Blocked by billing authorization | Existing candidate `griggskids-abe36` inspected; owner access confirmed; no unrelated project modified | Explicit Blaze/billing authorization, API/product enablement, isolated staging configuration and smoke test |
 
 ## Current verified milestone
@@ -38,9 +38,10 @@ Last audited: 2026-11-30 against the original master prompt and Phase II require
 - Baseline commit `7dd9801` is tagged `v0.1.0-foundation` and pushed to private `hchenderson/GriggsKids`.
 - Local baseline passed lint, strict type checking, unit tests, Functions build, production Next.js build, Firestore rules, Playwright, and dependency audit.
 - Phase II safeguarding work now adds explicit registration approval grants, release evidence, restriction rechecks, lost-credential replacement, classroom transfers, tighter assigned-room reads, and Storage media revocation controls.
-- Firestore and Storage emulator suites pass 18 positive/negative tests on the active feature branch.
+- Firestore and Storage emulator suites pass 20 positive/negative tests on the active feature branch.
 - Registration submission and explicit child-by-child approval now have live Firebase client adapters with safe disabled synthetic-preview states.
 - Responsive review evidence is recorded in [`ui-ux-review.md`](ui-ux-review.md); axe-core automation covers critical parent and staff flows, while Safari and physical-device verification remain open.
 - Auth/Functions/Firestore emulator integration now verifies registration approval, persisted failed pickup attempts, scan-to-release restriction changes, revoked-token membership checks, simultaneous checkout, final-room-capacity claims and cross-organization callable denial.
+- Attendance correction integration verifies independent approval, proposer self-review denial, idempotent review, one immutable amendment and stale-revision rejection.
 
 No live children’s data, production environment, real Planning Center import, or hardware compatibility is approved or represented as tested.

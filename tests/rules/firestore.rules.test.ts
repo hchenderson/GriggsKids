@@ -82,6 +82,16 @@ async function seed(): Promise<void> {
       state: "present",
       classroomId: "room-b"
     });
+    await setDoc(
+      doc(
+        db,
+        "organizations/org-a/serviceInstances/service-1/attendanceCorrectionRequests/correction-1"
+      ),
+      {
+        childId: "child-1",
+        status: "pending"
+      }
+    );
     await setDoc(doc(db, "organizations/org-b/serviceInstances/service-1/attendance/child-2"), {
       childId: "child-2",
       state: "present"
@@ -168,6 +178,37 @@ describe("organization isolation rules", () => {
       setDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-1"), {
         state: "checked_out"
       })
+    );
+  });
+
+  it("restricts attendance-correction review records to administrators", async () => {
+    await seed();
+    const parentDb = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    const correctionPath =
+      "organizations/org-a/serviceInstances/service-1/attendanceCorrectionRequests/correction-1";
+    await assertFails(getDoc(doc(parentDb, correctionPath)));
+    await assertSucceeds(getDoc(doc(adminDb, correctionPath)));
+  });
+
+  it("denies direct attendance-correction decisions even to administrators", async () => {
+    await seed();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(
+          adminDb,
+          "organizations/org-a/serviceInstances/service-1/attendanceCorrectionRequests/correction-1"
+        ),
+        { status: "approved" },
+        { merge: true }
+      )
     );
   });
 

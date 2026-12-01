@@ -34,18 +34,18 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Implement idempotent lost-credential replacement that revokes the old credential.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.
-- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (18 passing).
+- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (20 passing).
 - [x] Add callable emulator integration harness for Auth + Functions + Firestore with synthetic-only secret override.
 - [x] Build registration review UI and live Firebase adapter with an explicit synthetic disabled state.
 - [ ] Wire parent pre-check-in, on-site check-in, handoff and release UI to callable commands.
 - [ ] Implement signed on-site QR challenge and replay/rate-limit tests.
 - [ ] Implement kiosk enrollment, privacy-preserving lookup, idle reset and print status.
 - [ ] Implement staff guest registration and audited eligibility exceptions.
-- [ ] Implement attendance correction amendments.
+- [x] Implement two-person attendance correction proposals, review, expected-revision conflicts, immutable amendments and audit evidence.
 - [ ] Implement parent assistance acknowledgment/escalation/resolution.
 - [ ] Implement incident create/amend/review/parent-notice workflow.
 - [ ] Implement emergency activation, evacuation rosters, headcounts and reconciliation.
-- [ ] Complete concurrency coverage: simultaneous room capacity and pickup checkout now pass; check-in, replacement and reconciliation remain.
+- [ ] Complete concurrency coverage: simultaneous room capacity and pickup checkout plus stale correction review now pass; check-in, replacement and emergency reconciliation remain.
 
 ## Priority 2 — volunteers and schedules
 

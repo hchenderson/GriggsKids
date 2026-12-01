@@ -6,6 +6,7 @@ import {
   hasPermission,
   isTerminalAttendanceState,
   permissionsForRoles,
+  ProposeAttendanceCorrectionInputSchema,
   ReviewRegistrationInputSchema,
   TransferAttendanceInputSchema,
   TransitionAttendanceInputSchema
@@ -102,6 +103,45 @@ describe("attendance lifecycle", () => {
     expect(TransferAttendanceInputSchema.safeParse({ ...base, expectedRevision: 0 }).success).toBe(
       false
     );
+  });
+
+  it("requires correction evidence, optimistic concurrency, and a room for physical presence", () => {
+    const base = {
+      organizationId: "org-1",
+      serviceInstanceId: "service-1",
+      childId: "child-1",
+      expectedRevision: 4,
+      correctedState: "present" as const,
+      correctedClassroomId: "room-a",
+      effectiveAt: "2026-11-30T10:15:00-05:00",
+      idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083",
+      reason: "The classroom leader confirmed the original handoff time."
+    };
+    expect(ProposeAttendanceCorrectionInputSchema.safeParse(base).success).toBe(true);
+    expect(
+      ProposeAttendanceCorrectionInputSchema.safeParse({
+        ...base,
+        correctedClassroomId: null
+      }).success
+    ).toBe(false);
+    expect(
+      ProposeAttendanceCorrectionInputSchema.safeParse({ ...base, expectedRevision: 0 }).success
+    ).toBe(false);
+  });
+
+  it("does not allow a correction to bypass the secure checkout workflow", () => {
+    const result = ProposeAttendanceCorrectionInputSchema.safeParse({
+      organizationId: "org-1",
+      serviceInstanceId: "service-1",
+      childId: "child-1",
+      expectedRevision: 4,
+      correctedState: "checked_out",
+      correctedClassroomId: "room-a",
+      effectiveAt: "2026-11-30T10:15:00-05:00",
+      idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083",
+      reason: "Attempted checkout correction without release evidence."
+    });
+    expect(result.success).toBe(false);
   });
 });
 

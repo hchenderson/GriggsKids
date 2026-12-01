@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  FileClock,
   HeartHandshake,
   Home,
   LogOut,
@@ -45,7 +46,13 @@ const navigation: NavItem[] = [
   { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers" },
   { label: "Community", href: "/community", icon: MessageSquareText, feature: "community" },
   { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar" },
-  { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting" }
+  { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting" },
+  {
+    label: "Attendance review",
+    href: "/attendance/corrections",
+    icon: FileClock,
+    feature: "reporting"
+  }
 ];
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
