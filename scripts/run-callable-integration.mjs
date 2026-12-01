@@ -1,25 +1,32 @@
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { closeSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const secretPath = resolve("functions/.secret.local");
 const syntheticSecret =
   "PICKUP_TOKEN_PEPPER=integration-only-never-deploy-synthetic-pepper\n";
-const hadExistingSecret = existsSync(secretPath);
-const previousSecret = hadExistingSecret ? readFileSync(secretPath, "utf8") : null;
 
-function restoreSecretFile() {
-  if (hadExistingSecret && previousSecret !== null) {
-    writeFileSync(secretPath, previousSecret, { mode: 0o600 });
-    return;
-  }
-  if (existsSync(secretPath)) {
-    unlinkSync(secretPath);
-  }
-}
-
-writeFileSync(secretPath, syntheticSecret, { mode: 0o600 });
+let createdSecretFile = false;
 try {
+  let secretFileDescriptor;
+  try {
+    secretFileDescriptor = openSync(secretPath, "wx", 0o600);
+    createdSecretFile = true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      throw new Error(
+        "Refusing to replace functions/.secret.local; move the existing ignored secret file before running integration tests.",
+        { cause: error }
+      );
+    }
+    throw error;
+  }
+  try {
+    writeFileSync(secretFileDescriptor, syntheticSecret, { encoding: "utf8" });
+  } finally {
+    closeSync(secretFileDescriptor);
+  }
+
   const result = spawnSync(
     "firebase",
     [
@@ -37,5 +44,13 @@ try {
   }
   process.exitCode = result.status ?? 1;
 } finally {
-  restoreSecretFile();
+  if (createdSecretFile) {
+    try {
+      unlinkSync(secretPath);
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        throw error;
+      }
+    }
+  }
 }
