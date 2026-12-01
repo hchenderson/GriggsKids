@@ -11,9 +11,9 @@ Last updated: 2026-11-30. This handoff includes the callable safeguarding integr
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Active milestone branch | `phase-ii/callable-integration` |
-| Current main commit | `9a8b9b1fef8fe1ce7df55a3a6cbc13da6a124d34` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) safeguarding milestone and [#11](https://github.com/hchenderson/GriggsKids/pull/11) plan-compatible CodeQL follow-up are merged; callable milestone PR pending |
+| Callable milestone branch | `phase-ii/callable-integration` |
+| Pre-merge main base | `9a8b9b1fef8fe1ce7df55a3a6cbc13da6a124d34` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) safeguarding and [#11](https://github.com/hchenderson/GriggsKids/pull/11) CodeQL follow-up are merged; [#12](https://github.com/hchenderson/GriggsKids/pull/12) is the callable integration milestone |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -83,7 +83,7 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 
 - Extend callable coverage to check-in, credential replacement/replay, attendance correction and emergency reconciliation before treating the complete safeguarding workflow as operationally verified.
 - Complete every remaining item in [`development-checklist.md`](development-checklist.md), preserving the status classifications in the traceability matrix.
-- Inspect the artifact-only CodeQL SARIF from the milestone run; native alert ingestion is not available on the current plan.
+- Continue inspecting artifact-only CodeQL SARIF on every milestone; PR #12's final artifact contained zero results after its file-race finding was corrected.
 
 ### Firebase configuration
 
