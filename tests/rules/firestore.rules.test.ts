@@ -6,7 +6,16 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment
 } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, setDoc, Timestamp } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  Timestamp,
+  where
+} from "firebase/firestore";
 import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 
 let environment: RulesTestEnvironment;
@@ -63,6 +72,9 @@ async function seed(): Promise<void> {
       preferredName: "Second Sample",
       activeClassroomId: "room-b"
     });
+    await setDoc(doc(db, "organizations/org-a/children/child-2/private/medical"), {
+      summary: "Synthetic restricted record"
+    });
     await setDoc(doc(db, "organizations/org-a/children/child-1/access/parent-1"), {
       status: "active",
       recordViewAllowed: true,
@@ -103,8 +115,26 @@ async function seed(): Promise<void> {
       displayName: "Synthetic Household"
     });
     await setDoc(doc(db, "organizations/org-a/inbox/rejected-1/items/decision-1"), {
+      type: "registration_decision",
       title: "Registration update",
       status: "unread"
+    });
+    await setDoc(doc(db, "organizations/org-a/inbox/parent-1/items/assistance-request-1"), {
+      type: "parent_assistance",
+      title: "Classroom assistance requested",
+      status: "unread"
+    });
+    await setDoc(doc(db, "organizations/org-a/parentAssistanceRequests/request-1"), {
+      childId: "child-1",
+      classroomId: "room-a",
+      recipientUserIds: ["parent-1"],
+      status: "open"
+    });
+    await setDoc(doc(db, "organizations/org-a/parentAssistanceRequests/request-2"), {
+      childId: "child-2",
+      classroomId: "room-b",
+      recipientUserIds: [],
+      status: "open"
     });
   });
 }
@@ -232,13 +262,39 @@ describe("organization isolation rules", () => {
     );
   });
 
-  it("does not give a volunteer unrelated classroom directory access", async () => {
+  it("limits a volunteer roster access to their assigned classroom", async () => {
     await seed();
     const db = environment
       .authenticatedContext("volunteer-1", { email_verified: true })
       .firestore();
     await assertFails(getDoc(doc(db, "organizations/org-a/children/child-1")));
-    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
+    await assertSucceeds(getDoc(doc(db, "organizations/org-a/children/child-2")));
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-1"))
+    );
+    await assertSucceeds(
+      getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-2"))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, "organizations/org-a/children"),
+          where("activeClassroomId", "==", "room-b")
+        )
+      )
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, "organizations/org-a/serviceInstances/service-1/attendance"),
+          where("classroomId", "==", "room-b")
+        )
+      )
+    );
+    await assertFails(getDocs(collection(db, "organizations/org-a/children")));
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/children/child-2/private/medical"))
+    );
   });
 
   it("does not let an organization administrator cross organization boundaries", async () => {
@@ -298,6 +354,91 @@ describe("organization isolation rules", () => {
     );
     await assertFails(
       getDoc(doc(db, "organizations/org-a/inbox/parent-1/items/decision-1"))
+    );
+  });
+
+  it("allows a guardian to read only parent-assistance requests addressed to them", async () => {
+    await seed();
+    const db = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertSucceeds(
+      getDoc(doc(db, "organizations/org-a/parentAssistanceRequests/request-1"))
+    );
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/parentAssistanceRequests/request-2"))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(db, "organizations/org-a/parentAssistanceRequests"),
+          where("recipientUserIds", "array-contains", "parent-1")
+        )
+      )
+    );
+    await assertFails(
+      getDocs(collection(db, "organizations/org-a/parentAssistanceRequests"))
+    );
+  });
+
+  it("limits classroom personnel to assistance requests in assigned rooms", async () => {
+    await seed();
+    const teacherDb = environment
+      .authenticatedContext("teacher-1", { email_verified: true })
+      .firestore();
+    const volunteerDb = environment
+      .authenticatedContext("volunteer-1", { email_verified: true })
+      .firestore();
+    await assertSucceeds(
+      getDoc(doc(teacherDb, "organizations/org-a/parentAssistanceRequests/request-1"))
+    );
+    await assertFails(
+      getDoc(doc(teacherDb, "organizations/org-a/parentAssistanceRequests/request-2"))
+    );
+    await assertSucceeds(
+      getDoc(doc(volunteerDb, "organizations/org-a/parentAssistanceRequests/request-2"))
+    );
+    await assertFails(
+      getDoc(doc(volunteerDb, "organizations/org-a/parentAssistanceRequests/request-1"))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(volunteerDb, "organizations/org-a/parentAssistanceRequests"),
+          where("classroomId", "==", "room-b")
+        )
+      )
+    );
+  });
+
+  it("denies all direct parent-assistance writes", async () => {
+    await seed();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(adminDb, "organizations/org-a/parentAssistanceRequests/request-1"),
+        { status: "resolved" },
+        { merge: true }
+      )
+    );
+  });
+
+  it("revokes access to operational inbox items immediately", async () => {
+    await seed();
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(
+        doc(context.firestore(), "organizations/org-a/members/parent-1"),
+        { status: "revoked" },
+        { merge: true }
+      );
+    });
+    const db = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      getDoc(doc(db, "organizations/org-a/inbox/parent-1/items/assistance-request-1"))
     );
   });
 });

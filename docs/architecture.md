@@ -73,6 +73,12 @@ The client receives `{credentialId}.{randomSecret}`. Firestore stores only an HM
 
 Pickup/custody restrictions are checked after token validation and override ordinary credential possession. A human-readable short code is for staff communication only.
 
+## Parent assistance
+
+Parent assistance is a separate operational state machine, not an attendance transition. Creation requires an open service, an authoritative `present` or `pickup_requested` attendance record in the stated room, and an active staff membership assigned to that room (or an organization administrator). The transaction resolves recipients from current child-access grants and current active memberships; a stale or revoked guardian is not notified merely because an old relationship record exists.
+
+Stored inbox preview text is deliberately neutral and contains no child name, category, medical context, or classroom detail. Authorized users open the authenticated request record for context. Acknowledgment, escalation, and resolution use optimistic revisions and idempotency operation records. Every accepted mutation updates the guardian inbox state and appends an organization audit record. Acknowledgment confirms receipt but never marks the classroom need resolved.
+
 ## Services and time zones
 
 Recurring definitions and generated service instances are separate. Every generated instance must snapshot capacity, classroom, label, and check-in configuration so later edits cannot rewrite history. Recurrence expansion must use the organization IANA time zone and store final instants as Firestore timestamps. Generate a bounded window ahead and make generation idempotent by definition ID plus local occurrence.

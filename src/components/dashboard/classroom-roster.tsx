@@ -13,6 +13,7 @@ import {
   UserRoundCheck
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,8 +63,10 @@ export function ClassroomRoster() {
             <Button onClick={() => setHeadcount(presentCount)} variant="secondary">
               <ClipboardCheck aria-hidden="true" className="size-4" /> Headcount
             </Button>
-            <Button variant="ocean">
-              <MessageSquareWarning aria-hidden="true" className="size-4" /> Request parent
+            <Button asChild variant="ocean">
+              <Link href="/classrooms/assistance">
+                <MessageSquareWarning aria-hidden="true" className="size-4" /> Request parent
+              </Link>
             </Button>
           </div>
         </div>

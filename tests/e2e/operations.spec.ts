@@ -54,3 +54,13 @@ test("attendance corrections require independent review and cannot bypass checko
   await expect(page.getByRole("button", { name: "Submit for independent review" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Approve correction" })).toBeDisabled();
 });
+
+test("parent assistance keeps notice previews neutral and disables synthetic actions", async ({ page }) => {
+  await page.goto("/classrooms/assistance");
+  await expect(page.getByText("Synthetic preview", { exact: true })).toBeVisible();
+  await expect(page.getByText("Lock-screen and inbox previews say only that classroom assistance is requested.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request guardian" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Synthetic Child", exact: true })).toBeVisible();
+  await expect(page.getByText("Awaiting acknowledgment")).toBeVisible();
+  await expect(page.getByText("Acknowledged", { exact: true })).toBeVisible();
+});

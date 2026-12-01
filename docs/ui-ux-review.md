@@ -1,12 +1,12 @@
 # UI/UX review
 
-Reviewed 2026-11-30 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic preview records. This is an implementation review, not evidence of physical-device approval.
+Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic preview records. This is an implementation review, not evidence of physical-device approval.
 
 ## Verification method
 
 - Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
 - The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
-- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations and attendance correction review at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review and parent assistance at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
 - Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
 
 ## Evidence
@@ -21,6 +21,8 @@ Reviewed 2026-11-30 against the approved hybrid direction: **Ministry Companion*
 | Desktop operations desk | 1440 × 1000 | [`dashboard-1440.png`](screenshots/dashboard-1440.png) |
 | Attendance correction review | 390 × 844 | [`attendance-corrections-390.png`](screenshots/attendance-corrections-390.png) |
 | Attendance correction review | 1440 × 1000 | [`attendance-corrections-1440.png`](screenshots/attendance-corrections-1440.png) |
+| Parent assistance | 390 × 844 | [`parent-assistance-390.png`](screenshots/parent-assistance-390.png) |
+| Parent assistance | 1440 × 1000 | [`parent-assistance-1440.png`](screenshots/parent-assistance-1440.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
@@ -55,9 +57,18 @@ The circular `N` control visible in local captures is the Next.js development in
 - The live adapter loads organization services, attendance revisions, classrooms and pending requests only after verified Auth; the local screen is clearly synthetic and disables every mutation.
 - Axe exposed three neutral-text contrast defects in the first pass. The review description and original/proposed labels now use darker tokens; the rerun passes on desktop and mobile emulation.
 
+### Parent assistance
+
+- The staff form keeps service, room, physically-present child and reason in a single scan line on desktop, then collapses to labeled one-column controls on 390 px mobile without horizontal scrolling.
+- Safeguarding context appears before the action: neutral lock-screen behavior, authenticated-detail boundaries and the disabled synthetic-preview state are explicit rather than hidden in help text.
+- Request cards distinguish acknowledgment, escalation and resolution with text as well as color. Acknowledgment is described as receipt only, preventing it from being mistaken for resolution.
+- The live adapter derives room options from current membership, reads a single selected-room roster, shows guardians only requests addressed to them, and disables every mutation when Firebase is unconfigured.
+- The fixed staff quick-action bar can cover a small section of a long full-page capture, but bottom safe-area padding keeps all form controls reachable during normal scrolling. Physical-device review must confirm this with browser chrome and dynamic type.
+- The new screenshots were captured from the production Next.js build, so they do not contain the local development indicator.
+
 ## Accessibility status
 
-Twenty-four browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the five critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+Twenty-eight browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the six critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
 
 Automated scanning cannot establish full conformance. Required manual evidence remains:
 
@@ -66,7 +77,7 @@ Automated scanning cannot establish full conformance. Required manual evidence r
 - Zoom/reflow at 200% and 400%.
 - Dynamic type/text scaling on iOS.
 - Outdoor/low-light kiosk contrast and touch testing.
-- Screen-reader announcements for live arrival, pickup, parent-assistance and emergency updates after those workflows are connected to live data.
+- Screen-reader live-region review for arrival, pickup, parent-assistance and emergency updates after staging data is connected.
 
 ## Remaining design work
 

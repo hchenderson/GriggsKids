@@ -48,6 +48,10 @@ export const permissions = [
   "events.manage",
   "curriculum.read",
   "curriculum.manage",
+  "assistance.create",
+  "assistance.read",
+  "assistance.acknowledge",
+  "assistance.manage",
   "incidents.create",
   "incidents.read",
   "emergency.activate",
@@ -79,6 +83,9 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "attendance.transfer",
     "classrooms.read",
     "curriculum.read",
+    "assistance.create",
+    "assistance.read",
+    "assistance.manage",
     "incidents.create",
     "emergency.read"
   ],
@@ -88,6 +95,8 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "classrooms.read",
     "schedules.read",
     "curriculum.read",
+    "assistance.create",
+    "assistance.read",
     "incidents.create",
     "emergency.read"
   ],
@@ -95,6 +104,8 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "attendance.read",
     "attendance.precheck",
     "attendance.checkin",
+    "assistance.read",
+    "assistance.acknowledge",
     "community.read",
     "community.create",
     "events.read"
@@ -471,6 +482,103 @@ export const AttendanceCorrectionRequestSchema = z.object({
 export type AttendanceCorrectionRequest = z.infer<
   typeof AttendanceCorrectionRequestSchema
 >;
+
+export const parentAssistanceCategories = [
+  "general_assistance",
+  "diaper_change",
+  "comfort",
+  "medical_concern",
+  "early_pickup",
+  "other"
+] as const;
+
+export type ParentAssistanceCategory = (typeof parentAssistanceCategories)[number];
+
+export const parentAssistanceStatuses = [
+  "open",
+  "acknowledged",
+  "escalated",
+  "resolved"
+] as const;
+
+export type ParentAssistanceStatus = (typeof parentAssistanceStatuses)[number];
+
+export const CreateParentAssistanceRequestInputSchema = z
+  .object({
+    organizationId: z.string().min(1).max(128),
+    serviceInstanceId: z.string().min(1).max(128),
+    childId: z.string().min(1).max(128),
+    classroomId: z.string().min(1).max(128),
+    category: z.enum(parentAssistanceCategories),
+    details: z.string().trim().min(3).max(500).optional(),
+    idempotencyKey: z.string().uuid()
+  })
+  .superRefine((input, context) => {
+    if (input.category === "other" && !input.details) {
+      context.addIssue({
+        code: "custom",
+        path: ["details"],
+        message: "Other assistance requests require a brief explanation."
+      });
+    }
+  });
+
+export type CreateParentAssistanceRequestInput = z.infer<
+  typeof CreateParentAssistanceRequestInputSchema
+>;
+
+const ParentAssistanceUpdateBaseSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  requestId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid()
+});
+
+export const UpdateParentAssistanceRequestInputSchema = z.discriminatedUnion("action", [
+  ParentAssistanceUpdateBaseSchema.extend({ action: z.literal("acknowledge") }),
+  ParentAssistanceUpdateBaseSchema.extend({
+    action: z.literal("escalate"),
+    reason: z.string().trim().min(5).max(500)
+  }),
+  ParentAssistanceUpdateBaseSchema.extend({
+    action: z.literal("resolve"),
+    reason: z.string().trim().min(5).max(500)
+  })
+]);
+
+export type UpdateParentAssistanceRequestInput = z.infer<
+  typeof UpdateParentAssistanceRequestInputSchema
+>;
+
+export const ParentAssistanceRequestSchema = z.object({
+  organizationId: z.string().min(1),
+  serviceInstanceId: z.string().min(1),
+  childId: z.string().min(1),
+  classroomId: z.string().min(1),
+  childDisplayNameSnapshot: z.string().min(1),
+  classroomNameSnapshot: z.string().min(1),
+  category: z.enum(parentAssistanceCategories),
+  details: z.string().nullable(),
+  status: z.enum(parentAssistanceStatuses),
+  revision: z.number().int().positive(),
+  recipientUserIds: z.array(z.string().min(1)),
+  notificationStatus: z.enum(["in_app_created", "no_authorized_recipient"]),
+  requestedBy: z.string().min(1),
+  requestedAt: z.unknown(),
+  acknowledgedBy: z.string().nullable(),
+  acknowledgedAt: z.unknown().nullable(),
+  escalationLevel: z.number().int().nonnegative(),
+  escalatedBy: z.string().nullable(),
+  escalatedAt: z.unknown().nullable(),
+  escalationReason: z.string().nullable(),
+  resolvedBy: z.string().nullable(),
+  resolvedAt: z.unknown().nullable(),
+  resolutionNote: z.string().nullable(),
+  updatedAt: z.unknown(),
+  updatedBy: z.string().min(1)
+});
+
+export type ParentAssistanceRequest = z.infer<typeof ParentAssistanceRequestSchema>;
 
 export const AttendanceRecordSchema = z.object({
   organizationId: z.string(),

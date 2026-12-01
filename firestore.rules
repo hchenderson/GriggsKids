@@ -70,12 +70,26 @@ service cloud.firestore {
           && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
     }
 
+    function assignedRosterStaff(orgId, classroomId) {
+      return isOrgAdmin(orgId)
+        || (hasRole(orgId, ['teacher', 'volunteer'])
+          && membership(orgId).assignedClassroomIds is list
+          && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
+    }
+
     function assignedToChild(orgId, childId) {
       let childPath = /databases/$(database)/documents/organizations/$(orgId)/children/$(childId);
       return isOrgAdmin(orgId)
         || (exists(childPath)
           && 'activeClassroomId' in get(childPath).data
           && assignedToClassroom(orgId, get(childPath).data.activeClassroomId));
+    }
+
+    function assignedAssistanceStaff(orgId, classroomId) {
+      return isOrgAdmin(orgId)
+        || (hasRole(orgId, ['teacher', 'volunteer'])
+          && membership(orgId).assignedClassroomIds is list
+          && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
     }
 
     match /platformUsers/{uid} {
@@ -104,9 +118,14 @@ service cloud.firestore {
 
       match /children/{childId} {
         allow get: if assignedToChild(orgId, childId)
+          || (resource.data.activeClassroomId is string
+            && assignedRosterStaff(orgId, resource.data.activeClassroomId))
           || hasGrant(orgId, 'children.read')
           || hasChildAccess(orgId, childId, 'recordViewAllowed');
-        allow list: if assignedToChild(orgId, childId) || hasGrant(orgId, 'children.read');
+        allow list: if assignedToChild(orgId, childId)
+          || (resource.data.activeClassroomId is string
+            && assignedRosterStaff(orgId, resource.data.activeClassroomId))
+          || hasGrant(orgId, 'children.read');
         allow create, update, delete: if false;
 
         match /access/{uid} {
@@ -152,10 +171,10 @@ service cloud.firestore {
         allow write: if false;
 
         match /attendance/{childId} {
-          allow get: if assignedToClassroom(orgId, resource.data.classroomId)
+          allow get: if assignedRosterStaff(orgId, resource.data.classroomId)
             || hasGrant(orgId, 'attendance.read')
             || hasChildAccess(orgId, childId, 'recordViewAllowed');
-          allow list: if assignedToClassroom(orgId, resource.data.classroomId)
+          allow list: if assignedRosterStaff(orgId, resource.data.classroomId)
             || hasGrant(orgId, 'attendance.read');
           allow write: if false;
 
@@ -189,8 +208,22 @@ service cloud.firestore {
       }
 
       match /inbox/{uid}/items/{itemId} {
-        allow get, list: if verified() && request.auth.uid == uid;
+        allow get, list: if verified()
+          && request.auth.uid == uid
+          && (activeMember(orgId) || resource.data.type == 'registration_decision');
         allow create, update, delete: if false;
+      }
+
+      match /parentAssistanceRequests/{requestId} {
+        allow get, list: if (activeMember(orgId)
+            && request.auth.uid in resource.data.recipientUserIds)
+          || assignedAssistanceStaff(orgId, resource.data.classroomId)
+          || hasGrant(orgId, 'assistance.read');
+        allow create, update, delete: if false;
+      }
+
+      match /parentAssistanceOperations/{operationId} {
+        allow read, write: if false;
       }
 
       match /volunteers/{volunteerId} {

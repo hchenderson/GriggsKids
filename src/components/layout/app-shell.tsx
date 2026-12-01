@@ -14,6 +14,7 @@ import {
   Home,
   LogOut,
   Menu,
+  MessageSquareWarning,
   MessageSquareText,
   ScanLine,
   ShieldAlert,
@@ -42,6 +43,12 @@ const navigation: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: Home },
   { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in" },
   { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms" },
+  {
+    label: "Parent assistance",
+    href: "/classrooms/assistance",
+    icon: MessageSquareWarning,
+    feature: "classrooms"
+  },
   { label: "Families", href: "/families", icon: Users, feature: "families" },
   { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers" },
   { label: "Community", href: "/community", icon: MessageSquareText, feature: "community" },
@@ -55,6 +62,16 @@ const navigation: NavItem[] = [
   }
 ];
 
+function isNavigationItemActive(pathname: string, href: string): boolean {
+  if (pathname !== href && !pathname.startsWith(`${href}/`)) return false;
+  return !navigation.some(
+    (candidate) =>
+      candidate.href !== href &&
+      candidate.href.startsWith(`${href}/`) &&
+      (pathname === candidate.href || pathname.startsWith(`${candidate.href}/`))
+  );
+}
+
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
@@ -62,7 +79,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       {navigation
         .filter((item) => !item.feature || demoOrganization.features[item.feature])
         .map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
           return (
             <Link
@@ -231,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
       >
         {navigation.slice(0, 4).map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
           return (
             <Link

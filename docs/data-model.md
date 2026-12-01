@@ -39,6 +39,8 @@ organizations/{orgId}/
     comments/{commentId}
   notifications/{notificationId}
   inbox/{uid}/items/{itemId}
+  parentAssistanceRequests/{requestId}
+  parentAssistanceOperations/{idempotencyKey}
   events/{eventId}
     registrations/{registrationId}
   curriculum/{resourceId}
@@ -83,6 +85,8 @@ List screens should use a deliberately minimal projection collection if Firestor
 Service instances, published schedules, consent form versions, attendance transitions, incident amendments, pickup releases, exports, and audit records retain historical snapshots. Corrections append amendments; they do not erase the original actor, time, or value.
 
 Attendance corrections are two-person records. A proposal stores the expected attendance revision, full before snapshot, proposed state/classroom, effective time, evidence and proposer. A different authorized administrator approves or rejects it. Approval rechecks the revision atomically, appends before/after history and audit evidence, and cannot create a checkout release.
+
+Parent-assistance requests snapshot the child display name and classroom name for a bounded live operation, but the neutral inbox item contains neither value nor the request category/details. The request stores the authoritative recipient user IDs resolved from current active access grants and memberships, lifecycle revision, acknowledgment, escalation and resolution evidence. `parentAssistanceOperations` is server-only idempotency evidence. Request and inbox writes are callable-only; revoked members lose access to operational inbox items immediately.
 
 ## Retention
 

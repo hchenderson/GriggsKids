@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ChildAccessGrantSchema,
+  CreateParentAssistanceRequestInputSchema,
   getNextAttendanceState,
   hasPermission,
   isTerminalAttendanceState,
@@ -9,7 +10,8 @@ import {
   ProposeAttendanceCorrectionInputSchema,
   ReviewRegistrationInputSchema,
   TransferAttendanceInputSchema,
-  TransitionAttendanceInputSchema
+  TransitionAttendanceInputSchema,
+  UpdateParentAssistanceRequestInputSchema
 } from "./index";
 
 describe("attendance lifecycle", () => {
@@ -143,6 +145,52 @@ describe("attendance lifecycle", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("requires details for an uncategorized parent-assistance request", () => {
+    const base = {
+      organizationId: "org-1",
+      serviceInstanceId: "service-1",
+      childId: "child-1",
+      classroomId: "room-a",
+      category: "other" as const,
+      idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083"
+    };
+    expect(CreateParentAssistanceRequestInputSchema.safeParse(base).success).toBe(false);
+    expect(
+      CreateParentAssistanceRequestInputSchema.safeParse({
+        ...base,
+        details: "Please speak with the classroom leader."
+      }).success
+    ).toBe(true);
+  });
+
+  it("requires optimistic concurrency and evidence for assistance escalation and resolution", () => {
+    const base = {
+      organizationId: "org-1",
+      requestId: "3038dad0-7b55-41b0-adc5-81f654c7b083",
+      expectedRevision: 2,
+      idempotencyKey: "e00e77d0-543e-44cf-9b63-a41fce5225ee"
+    };
+    expect(
+      UpdateParentAssistanceRequestInputSchema.safeParse({ ...base, action: "acknowledge" })
+        .success
+    ).toBe(true);
+    expect(
+      UpdateParentAssistanceRequestInputSchema.safeParse({
+        ...base,
+        action: "escalate",
+        reason: "No response after the configured interval."
+      }).success
+    ).toBe(true);
+    expect(
+      UpdateParentAssistanceRequestInputSchema.safeParse({
+        ...base,
+        expectedRevision: 0,
+        action: "resolve",
+        reason: "Guardian arrived."
+      }).success
+    ).toBe(false);
+  });
 });
 
 describe("safeguarding relationship grants", () => {
@@ -214,5 +262,13 @@ describe("role permissions", () => {
         "attendance.arrival.confirm"
       ])
     ).toBe(true);
+  });
+
+  it("separates assistance creation, guardian acknowledgment, and staff management", () => {
+    expect(hasPermission(["volunteer"], "assistance.create")).toBe(true);
+    expect(hasPermission(["volunteer"], "assistance.manage")).toBe(false);
+    expect(hasPermission(["parent"], "assistance.acknowledge")).toBe(true);
+    expect(hasPermission(["parent"], "assistance.create")).toBe(false);
+    expect(hasPermission(["teacher"], "assistance.manage")).toBe(true);
   });
 });
