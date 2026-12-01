@@ -1,8 +1,10 @@
 import type {
+  CreateIncidentInput,
   CreateParentAssistanceRequestInput,
   ProposeAttendanceCorrectionInput,
   ReviewAttendanceCorrectionInput,
   ReviewRegistrationInput,
+  UpdateIncidentInput,
   UpdateParentAssistanceRequestInput
 } from "@griggs-kids/domain";
 import { httpsCallable } from "firebase/functions";
@@ -116,5 +118,41 @@ export async function updateParentAssistanceRequestCommand(
     UpdateParentAssistanceRequestInput,
     ParentAssistanceCommandResult
   >(functions, "updateParentAssistanceRequest");
+  return (await callable(input)).data;
+}
+
+export type IncidentCommandResult = {
+  incidentId: string;
+  status: "submitted" | "under_review" | "follow_up" | "resolved";
+  revision: number;
+  parentNotificationStatus:
+    | "pending_decision"
+    | "pending"
+    | "notified"
+    | "not_required"
+    | "no_authorized_recipient";
+  alreadySubmitted?: boolean;
+  alreadyCompleted?: boolean;
+};
+
+export async function createIncidentCommand(
+  input: CreateIncidentInput
+): Promise<IncidentCommandResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<CreateIncidentInput, IncidentCommandResult>(
+    functions,
+    "createIncident"
+  );
+  return (await callable(input)).data;
+}
+
+export async function updateIncidentCommand(
+  input: UpdateIncidentInput
+): Promise<IncidentCommandResult> {
+  const { functions } = getFirebaseServices();
+  const callable = httpsCallable<UpdateIncidentInput, IncidentCommandResult>(
+    functions,
+    "updateIncident"
+  );
   return (await callable(input)).data;
 }

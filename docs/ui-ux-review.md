@@ -6,7 +6,7 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 
 - Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
 - The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
-- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review and parent assistance at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review, parent assistance and incident reporting at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
 - Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
 
 ## Evidence
@@ -23,6 +23,8 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 | Attendance correction review | 1440 × 1000 | [`attendance-corrections-1440.png`](screenshots/attendance-corrections-1440.png) |
 | Parent assistance | 390 × 844 | [`parent-assistance-390.png`](screenshots/parent-assistance-390.png) |
 | Parent assistance | 1440 × 1000 | [`parent-assistance-1440.png`](screenshots/parent-assistance-1440.png) |
+| Incident reporting | 390 × 844 | [`incident-reporting-390.png`](screenshots/incident-reporting-390.png) |
+| Incident reporting | 1440 × 1000 | [`incident-reporting-1440.png`](screenshots/incident-reporting-1440.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
@@ -66,9 +68,17 @@ The circular `N` control visible in local captures is the Next.js development in
 - The fixed staff quick-action bar can cover a small section of a long full-page capture, but bottom safe-area padding keeps all form controls reachable during normal scrolling. Physical-device review must confirm this with browser chrome and dynamic type.
 - The new screenshots were captured from the production Next.js build, so they do not contain the local development indicator.
 
+### Incident reporting
+
+- Reporters see service, assigned room, child-or-classroom scope, time, category, severity, observed facts, immediate actions, follow-up and the parent-notification recommendation in a direct evidence-first layout.
+- The review card keeps the incident facts, actions, follow-up, notification decision and lifecycle status visible while the administrator records a review, amendment, neutral notice or resolution.
+- Color is never the only status cue. Every status and notification state has explicit text, all consequential controls are labeled, and the mobile layout reflows without horizontal scrolling.
+- Synthetic mode exposes the complete reviewer layout but disables every mutation. The interface states that attachments are unavailable until inspection, audit and retention controls exist rather than implying an unsafe upload path works.
+- Resolution gating and neutral-notification behavior are explained before action. Physical-device and real-role usability testing remain required.
+
 ## Accessibility status
 
-Twenty-eight browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the six critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+Thirty-two browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the seven critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
 
 Automated scanning cannot establish full conformance. Required manual evidence remains:
 

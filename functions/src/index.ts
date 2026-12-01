@@ -26,4 +26,5 @@ export {
   createParentAssistanceRequest,
   updateParentAssistanceRequest
 } from "./callable/parent-assistance.js";
+export { createIncident, updateIncident } from "./callable/incidents.js";
 export { expirePickupCredentials } from "./scheduled/maintenance.js";

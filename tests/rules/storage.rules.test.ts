@@ -142,4 +142,18 @@ describe("private media storage rules", () => {
       )
     );
   });
+
+  it("keeps incident evidence uploads closed until the inspection pipeline exists", async () => {
+    await seed();
+    const storage = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .storage();
+    await assertFails(
+      uploadBytes(
+        ref(storage, "organizations/org-a/incidents/incident-1/evidence.pdf"),
+        new Uint8Array([37, 80, 68, 70]),
+        { contentType: "application/pdf" }
+      )
+    );
+  });
 });

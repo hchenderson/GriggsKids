@@ -79,6 +79,14 @@ Parent assistance is a separate operational state machine, not an attendance tra
 
 Stored inbox preview text is deliberately neutral and contains no child name, category, medical context, or classroom detail. Authorized users open the authenticated request record for context. Acknowledgment, escalation, and resolution use optimistic revisions and idempotency operation records. Every accepted mutation updates the guardian inbox state and appends an organization audit record. Acknowledgment confirms receipt but never marks the classroom need resolved.
 
+## Incident reporting
+
+Incident reports are restricted safeguarding records. Assigned teachers and volunteers may submit a report only for their assigned classroom. A child-specific report also requires authoritative evidence that the child was physically present in that classroom for the selected service; a classroom-only report remains available for room-level safety events. Clients cannot write incident documents directly.
+
+Administrative review, amendments, parent-notification decisions and resolution run through revision-checked, idempotent callable transactions. An amendment writes the previous and changed values to an immutable nested record before the current snapshot advances. Review can start only once, and resolution is blocked until administrative review and the guardian-notification decision are recorded. Categories with elevated safeguarding implications force a pending guardian-notification decision even when the reporter does not recommend one.
+
+In-app guardian notices are resolved from current active child-access grants and current active memberships. Their stored preview contains no child name, category, severity, description, classroom or medical/custody context. A missing authorized recipient is recorded explicitly and cannot satisfy the resolution gate. Incident attachments remain closed to all direct client writes until an inspection, audit and retention pipeline is implemented.
+
 ## Services and time zones
 
 Recurring definitions and generated service instances are separate. Every generated instance must snapshot capacity, classroom, label, and check-in configuration so later edits cannot rewrite history. Recurrence expansion must use the organization IANA time zone and store final instants as Firestore timestamps. Generate a bounded window ahead and make generation idempotent by definition ID plus local occurrence.

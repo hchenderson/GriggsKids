@@ -49,6 +49,7 @@ organizations/{orgId}/
   consentRecords/{consentId}
   incidents/{incidentId}
     amendments/{amendmentId}
+  incidentOperations/{idempotencyKey}
   emergencies/{emergencyId}
     reconciliation/{subjectId}
   printJobs/{jobId}
@@ -87,6 +88,8 @@ Service instances, published schedules, consent form versions, attendance transi
 Attendance corrections are two-person records. A proposal stores the expected attendance revision, full before snapshot, proposed state/classroom, effective time, evidence and proposer. A different authorized administrator approves or rejects it. Approval rechecks the revision atomically, appends before/after history and audit evidence, and cannot create a checkout release.
 
 Parent-assistance requests snapshot the child display name and classroom name for a bounded live operation, but the neutral inbox item contains neither value nor the request category/details. The request stores the authoritative recipient user IDs resolved from current active access grants and memberships, lifecycle revision, acknowledgment, escalation and resolution evidence. `parentAssistanceOperations` is server-only idempotency evidence. Request and inbox writes are callable-only; revoked members lose access to operational inbox items immediately.
+
+Incident records snapshot the selected service, classroom, optional child display name, occurrence time, category, severity, objective description, actions, follow-up, reviewer, guardian-notification decision and resolution. The current record carries a monotonic revision. Each accepted amendment stores its reason, prior values, changed values, actor and server time under `amendments`; `incidentOperations` preserves retry-safe command results. All incident, amendment, operation, inbox and audit mutations are server-only. Guardian inbox notices contain a neutral follow-up prompt rather than incident content.
 
 ## Retention
 

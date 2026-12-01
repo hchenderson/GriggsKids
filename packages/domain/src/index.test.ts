@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ChildAccessGrantSchema,
+  CreateIncidentInputSchema,
   CreateParentAssistanceRequestInputSchema,
   getNextAttendanceState,
   hasPermission,
@@ -11,6 +12,7 @@ import {
   ReviewRegistrationInputSchema,
   TransferAttendanceInputSchema,
   TransitionAttendanceInputSchema,
+  UpdateIncidentInputSchema,
   UpdateParentAssistanceRequestInputSchema
 } from "./index";
 
@@ -191,6 +193,60 @@ describe("attendance lifecycle", () => {
       }).success
     ).toBe(false);
   });
+
+  it("requires specific incident evidence and an explicit parent-notification recommendation", () => {
+    const base = {
+      organizationId: "org-1",
+      serviceInstanceId: "service-1",
+      classroomId: "room-a",
+      childId: "child-1",
+      occurredAt: "2026-12-01T09:45:00-05:00",
+      category: "injury" as const,
+      severity: "moderate" as const,
+      description: "Synthetic child tripped while walking near the activity table.",
+      actionsTaken: "Teacher checked the child and moved the activity away.",
+      followUpRequired: "Administrator should review before dismissal.",
+      parentNotificationRecommended: true,
+      idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083"
+    };
+    expect(CreateIncidentInputSchema.safeParse(base).success).toBe(true);
+    expect(
+      CreateIncidentInputSchema.safeParse({ ...base, description: "Too short" }).success
+    ).toBe(false);
+  });
+
+  it("requires append-only reasons, optimistic concurrency, and resolution evidence", () => {
+    const base = {
+      organizationId: "org-1",
+      incidentId: "3038dad0-7b55-41b0-adc5-81f654c7b083",
+      expectedRevision: 2,
+      idempotencyKey: "e00e77d0-543e-44cf-9b63-a41fce5225ee"
+    };
+    expect(
+      UpdateIncidentInputSchema.safeParse({
+        ...base,
+        action: "amend",
+        reason: "Administrative review found a clarification was required.",
+        changes: { actionsTaken: "Teacher applied the documented first-aid procedure." }
+      }).success
+    ).toBe(true);
+    expect(
+      UpdateIncidentInputSchema.safeParse({
+        ...base,
+        action: "amend",
+        reason: "Administrative review found a clarification was required.",
+        changes: {}
+      }).success
+    ).toBe(false);
+    expect(
+      UpdateIncidentInputSchema.safeParse({
+        ...base,
+        expectedRevision: 0,
+        action: "resolve",
+        resolution: "Administrator completed the required safeguarding review."
+      }).success
+    ).toBe(false);
+  });
 });
 
 describe("safeguarding relationship grants", () => {
@@ -270,5 +326,13 @@ describe("role permissions", () => {
     expect(hasPermission(["parent"], "assistance.acknowledge")).toBe(true);
     expect(hasPermission(["parent"], "assistance.create")).toBe(false);
     expect(hasPermission(["teacher"], "assistance.manage")).toBe(true);
+  });
+
+  it("separates incident reporting from restricted administrative review", () => {
+    expect(hasPermission(["volunteer"], "incidents.create")).toBe(true);
+    expect(hasPermission(["teacher"], "incidents.create")).toBe(true);
+    expect(hasPermission(["teacher"], "incidents.read")).toBe(false);
+    expect(hasPermission(["teacher"], "incidents.manage")).toBe(false);
+    expect(hasPermission(["ministry_admin"], "incidents.manage")).toBe(true);
   });
 });

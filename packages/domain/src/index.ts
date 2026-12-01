@@ -54,6 +54,7 @@ export const permissions = [
   "assistance.manage",
   "incidents.create",
   "incidents.read",
+  "incidents.manage",
   "emergency.activate",
   "emergency.read",
   "kiosk.checkin",
@@ -579,6 +580,146 @@ export const ParentAssistanceRequestSchema = z.object({
 });
 
 export type ParentAssistanceRequest = z.infer<typeof ParentAssistanceRequestSchema>;
+
+export const incidentCategories = [
+  "injury",
+  "illness",
+  "medical",
+  "behavior",
+  "safety",
+  "custody_pickup",
+  "other"
+] as const;
+
+export type IncidentCategory = (typeof incidentCategories)[number];
+
+export const incidentSeverities = ["minor", "moderate", "serious", "critical"] as const;
+export type IncidentSeverity = (typeof incidentSeverities)[number];
+
+export const incidentStatuses = ["submitted", "under_review", "follow_up", "resolved"] as const;
+export type IncidentStatus = (typeof incidentStatuses)[number];
+
+export const parentNotificationStatuses = [
+  "pending_decision",
+  "pending",
+  "notified",
+  "not_required",
+  "no_authorized_recipient"
+] as const;
+export type ParentNotificationStatus = (typeof parentNotificationStatuses)[number];
+
+export const parentNotificationMethods = [
+  "in_app",
+  "phone",
+  "in_person",
+  "email",
+  "not_required"
+] as const;
+export type ParentNotificationMethod = (typeof parentNotificationMethods)[number];
+
+export const CreateIncidentInputSchema = z
+  .object({
+    organizationId: z.string().min(1).max(128),
+    serviceInstanceId: z.string().min(1).max(128),
+    classroomId: z.string().min(1).max(128),
+    childId: z.string().min(1).max(128).nullable(),
+    occurredAt: z.string().datetime({ offset: true }),
+    category: z.enum(incidentCategories),
+    severity: z.enum(incidentSeverities),
+    description: z.string().trim().min(10).max(4000),
+    actionsTaken: z.string().trim().min(3).max(4000),
+    followUpRequired: z.string().trim().min(3).max(2000).nullable(),
+    parentNotificationRecommended: z.boolean(),
+    idempotencyKey: z.string().uuid()
+  })
+  .superRefine((input, context) => {
+    if (input.category === "other" && input.description.length < 20) {
+      context.addIssue({
+        code: "custom",
+        path: ["description"],
+        message: "Other incidents require a specific description."
+      });
+    }
+  });
+
+export type CreateIncidentInput = z.infer<typeof CreateIncidentInputSchema>;
+
+const UpdateIncidentBaseSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  incidentId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid()
+});
+
+const IncidentAmendmentChangesSchema = z
+  .object({
+    description: z.string().trim().min(10).max(4000).optional(),
+    actionsTaken: z.string().trim().min(3).max(4000).optional(),
+    followUpRequired: z.string().trim().min(3).max(2000).nullable().optional(),
+    severity: z.enum(incidentSeverities).optional()
+  })
+  .refine((changes) => Object.keys(changes).length > 0, {
+    message: "At least one incident field must change."
+  });
+
+export const UpdateIncidentInputSchema = z.discriminatedUnion("action", [
+  UpdateIncidentBaseSchema.extend({
+    action: z.literal("start_review"),
+    note: z.string().trim().min(10).max(2000)
+  }),
+  UpdateIncidentBaseSchema.extend({
+    action: z.literal("amend"),
+    reason: z.string().trim().min(10).max(2000),
+    changes: IncidentAmendmentChangesSchema
+  }),
+  UpdateIncidentBaseSchema.extend({
+    action: z.literal("record_parent_notification"),
+    method: z.enum(parentNotificationMethods),
+    note: z.string().trim().min(5).max(2000)
+  }),
+  UpdateIncidentBaseSchema.extend({
+    action: z.literal("resolve"),
+    resolution: z.string().trim().min(10).max(2000)
+  })
+]);
+
+export type UpdateIncidentInput = z.infer<typeof UpdateIncidentInputSchema>;
+
+export const IncidentRecordSchema = z.object({
+  organizationId: z.string().min(1),
+  serviceInstanceId: z.string().min(1),
+  classroomId: z.string().min(1),
+  classroomNameSnapshot: z.string().min(1),
+  childId: z.string().nullable(),
+  childDisplayNameSnapshot: z.string().nullable(),
+  occurredAt: z.unknown(),
+  occurredAtInput: z.string().datetime({ offset: true }),
+  category: z.enum(incidentCategories),
+  severity: z.enum(incidentSeverities),
+  description: z.string().min(10),
+  actionsTaken: z.string().min(3),
+  followUpRequired: z.string().nullable(),
+  status: z.enum(incidentStatuses),
+  revision: z.number().int().positive(),
+  reportedBy: z.string().min(1),
+  reportedAt: z.unknown(),
+  reviewedBy: z.string().nullable(),
+  reviewedAt: z.unknown().nullable(),
+  reviewNote: z.string().nullable(),
+  parentNotificationRequired: z.boolean(),
+  parentNotificationStatus: z.enum(parentNotificationStatuses),
+  parentNotificationMethod: z.enum(parentNotificationMethods).nullable(),
+  parentNotificationBy: z.string().nullable(),
+  parentNotificationAt: z.unknown().nullable(),
+  parentNotificationNote: z.string().nullable(),
+  resolution: z.string().nullable(),
+  resolvedBy: z.string().nullable(),
+  resolvedAt: z.unknown().nullable(),
+  updatedBy: z.string().min(1),
+  updatedAt: z.unknown()
+});
+
+export type IncidentRecord = z.infer<typeof IncidentRecordSchema>;
 
 export const AttendanceRecordSchema = z.object({
   organizationId: z.string(),

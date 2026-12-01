@@ -136,6 +136,24 @@ async function seed(): Promise<void> {
       recipientUserIds: [],
       status: "open"
     });
+    await setDoc(doc(db, "organizations/org-a/incidents/incident-1"), {
+      organizationId: "org-a",
+      classroomId: "room-a",
+      childId: "child-1",
+      status: "under_review",
+      revision: 2
+    });
+    await setDoc(doc(db, "organizations/org-a/incidents/incident-1/amendments/amendment-1"), {
+      organizationId: "org-a",
+      incidentId: "incident-1",
+      revision: 2,
+      reason: "Synthetic administrative clarification"
+    });
+    await setDoc(doc(db, "organizations/org-b/incidents/incident-2"), {
+      organizationId: "org-b",
+      classroomId: "room-b",
+      status: "submitted"
+    });
   });
 }
 
@@ -439,6 +457,50 @@ describe("organization isolation rules", () => {
       .firestore();
     await assertFails(
       getDoc(doc(db, "organizations/org-a/inbox/parent-1/items/assistance-request-1"))
+    );
+  });
+
+  it("restricts incident records and amendments to authorized administrators", async () => {
+    await seed();
+    const parentDb = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    const teacherDb = environment
+      .authenticatedContext("teacher-1", { email_verified: true })
+      .firestore();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/incidents/incident-1")));
+    await assertFails(getDoc(doc(teacherDb, "organizations/org-a/incidents/incident-1")));
+    await assertSucceeds(getDoc(doc(adminDb, "organizations/org-a/incidents/incident-1")));
+    await assertSucceeds(
+      getDoc(
+        doc(
+          adminDb,
+          "organizations/org-a/incidents/incident-1/amendments/amendment-1"
+        )
+      )
+    );
+    await assertFails(getDoc(doc(adminDb, "organizations/org-b/incidents/incident-2")));
+  });
+
+  it("denies every direct incident and incident-operation write", async () => {
+    await seed();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(adminDb, "organizations/org-a/incidents/incident-1"),
+        { status: "resolved" },
+        { merge: true }
+      )
+    );
+    await assertFails(
+      setDoc(doc(adminDb, "organizations/org-a/incidentOperations/operation-1"), {
+        action: "resolve"
+      })
     );
   });
 });

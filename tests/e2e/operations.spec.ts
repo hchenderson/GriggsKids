@@ -64,3 +64,15 @@ test("parent assistance keeps notice previews neutral and disables synthetic act
   await expect(page.getByText("Awaiting acknowledgment")).toBeVisible();
   await expect(page.getByText("Acknowledged", { exact: true })).toBeVisible();
 });
+
+test("incident reporting preserves restricted review and disables synthetic actions", async ({ page }) => {
+  await page.goto("/classrooms/incidents");
+  await expect(page.getByText("Synthetic preview · actions disabled")).toBeVisible();
+  await expect(page.getByText("Restricted safeguarding record")).toBeVisible();
+  await expect(page.getByText("Guardian inbox notices remain neutral")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit restricted report" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Synthetic Child", exact: true })).toBeVisible();
+  await expect(page.getByText("Parent notice required")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start review" })).toBeDisabled();
+  await expect(page.getByText("Restricted attachment uploads are disabled")).toBeVisible();
+});
