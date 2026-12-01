@@ -1,0 +1,452 @@
+import { randomUUID } from "node:crypto";
+
+import { deleteApp as deleteAdminApp, getApps as getAdminApps, initializeApp as initializeAdminApp } from "firebase-admin/app";
+import { getAuth as getAdminAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore as getAdminFirestore } from "firebase-admin/firestore";
+import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
+import {
+  connectAuthEmulator,
+  createUserWithEmailAndPassword,
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut
+} from "firebase/auth";
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
+const projectId = "griggs-kids-integration-test";
+const adminAppName = "griggs-kids-callable-integration-admin";
+const clientApps: FirebaseApp[] = [];
+
+type VerifiedClient = {
+  app: FirebaseApp;
+  uid: string;
+  call: <TResult>(name: string, data: unknown) => Promise<TResult>;
+};
+
+function membership(input: {
+  organizationId: string;
+  userId: string;
+  roles: string[];
+  assignedClassroomIds?: string[];
+}) {
+  return {
+    organizationId: input.organizationId,
+    userId: input.userId,
+    roles: input.roles,
+    additionalPermissions: [],
+    assignedClassroomIds: input.assignedClassroomIds ?? [],
+    permissionVersion: 1,
+    status: "active"
+  };
+}
+
+function attendanceRecord(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  childId: string;
+  classroomId: string;
+  state?: "present" | "pickup_requested";
+}) {
+  return {
+    organizationId: input.organizationId,
+    serviceInstanceId: input.serviceInstanceId,
+    childId: input.childId,
+    state: input.state ?? "present",
+    classroomId: input.classroomId,
+    revision: 1,
+    preCheckedInAt: null,
+    checkedInAt: null,
+    presentAt: FieldValue.serverTimestamp(),
+    pickupRequestedAt: input.state === "pickup_requested" ? FieldValue.serverTimestamp() : null,
+    checkedOutAt: null,
+    updatedAt: FieldValue.serverTimestamp(),
+    updatedBy: "integration-seed"
+  };
+}
+
+async function clearEmulators(): Promise<void> {
+  const responses = await Promise.all([
+    fetch(
+      `http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`,
+      { method: "DELETE" }
+    ),
+    fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`, {
+      method: "DELETE"
+    })
+  ]);
+  for (const response of responses) {
+    if (!response.ok) {
+      throw new Error(`Unable to clear an emulator: HTTP ${response.status}`);
+    }
+  }
+}
+
+async function createVerifiedClient(label: string): Promise<VerifiedClient> {
+  const email = `${label}-${randomUUID()}@example.invalid`;
+  const password = "Synthetic-only-passphrase-2026!";
+  const app = initializeApp(
+    {
+      apiKey: "synthetic-emulator-api-key",
+      authDomain: "127.0.0.1",
+      projectId
+    },
+    `${label}-${randomUUID()}`
+  );
+  clientApps.push(app);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  const created = await createUserWithEmailAndPassword(auth, email, password);
+  await getAdminAuth(getAdminApps().find((candidate) => candidate.name === adminAppName)!).updateUser(
+    created.user.uid,
+    { emailVerified: true }
+  );
+  await signOut(auth);
+  const signedIn = await signInWithEmailAndPassword(auth, email, password);
+  await signedIn.user.getIdToken(true);
+
+  const functions = getFunctions(app, "us-central1");
+  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+
+  return {
+    app,
+    uid: signedIn.user.uid,
+    call: async <TResult>(name: string, data: unknown) =>
+      (await httpsCallable<unknown, TResult>(functions, name)(data)).data
+  };
+}
+
+describe("callable safeguarding workflows", () => {
+  const adminApp = initializeAdminApp({ projectId }, adminAppName);
+  const db = getAdminFirestore(adminApp);
+
+  beforeAll(async () => {
+    await clearEmulators();
+  });
+
+  afterEach(async () => {
+    await Promise.all(clientApps.splice(0).map((app) => deleteApp(app)));
+    await clearEmulators();
+  });
+
+  afterAll(async () => {
+    await deleteAdminApp(adminApp);
+  });
+
+  it("submits and explicitly approves a non-enumerating parent registration", async () => {
+    const organizationId = `org-registration-${randomUUID()}`;
+    const reviewer = await createVerifiedClient("reviewer");
+    const applicant = await createVerifiedClient("applicant");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await organizationRef.set({ status: "active", publicRegistration: true });
+    await organizationRef
+      .collection("members")
+      .doc(reviewer.uid)
+      .set(membership({ organizationId, userId: reviewer.uid, roles: ["ministry_admin"] }));
+
+    await expect(
+      applicant.call("submitParentRegistration", {
+        organizationId,
+        guardian: {
+          legalName: "Synthetic Guardian",
+          preferredName: "Demo Guardian",
+          phone: "555-010-2200"
+        },
+        householdRequest: {
+          kind: "existing",
+          householdReference: "Synthetic household reference for staff only"
+        },
+        children: [
+          {
+            legalName: "Synthetic Child",
+            preferredName: "Demo Child",
+            dateOfBirth: "2021-05-12",
+            grade: "Pre-K"
+          }
+        ],
+        attestations: { informationAccurate: true, policyAcknowledged: true }
+      })
+    ).resolves.toEqual({ status: "submitted" });
+
+    const requestRef = organizationRef.collection("registrationRequests").doc(applicant.uid);
+    await expect(requestRef.get()).resolves.toMatchObject({ exists: true });
+    expect((await requestRef.get()).get("status")).toBe("submitted");
+
+    const reviewInput = {
+      organizationId,
+      applicantUserId: applicant.uid,
+      decision: "approve",
+      reason: "Verified synthetic registration request",
+      household: { kind: "create", displayName: "Synthetic Household" },
+      children: [
+        {
+          kind: "create",
+          proposedChildIndex: 0,
+          access: {
+            relationship: "parent",
+            legalGuardian: true,
+            recordViewAllowed: true,
+            checkInAllowed: true,
+            pickupAllowed: true,
+            consentAllowed: true,
+            emergencyContactAllowed: true
+          }
+        }
+      ]
+    };
+    const decision = await reviewer.call<{
+      status: "approved";
+      alreadyReviewed: boolean;
+      householdId: string;
+    }>("reviewParentRegistration", reviewInput);
+    expect(decision.status).toBe("approved");
+    expect(decision.alreadyReviewed).toBe(false);
+
+    const approvedMembership = await organizationRef
+      .collection("members")
+      .doc(applicant.uid)
+      .get();
+    expect(approvedMembership.get("roles")).toEqual(["parent"]);
+    const householdChildren = await organizationRef
+      .collection("households")
+      .doc(decision.householdId)
+      .collection("children")
+      .get();
+    expect(householdChildren.size).toBe(1);
+    const childId = householdChildren.docs[0]!.id;
+    const childAccess = await organizationRef
+      .collection("children")
+      .doc(childId)
+      .collection("access")
+      .doc(applicant.uid)
+      .get();
+    expect(childAccess.data()).toMatchObject({
+      legalGuardian: true,
+      recordViewAllowed: true,
+      checkInAllowed: true,
+      pickupAllowed: true,
+      permissionVersion: 1,
+      status: "active"
+    });
+    expect(
+      (await organizationRef.collection("inbox").doc(applicant.uid).collection("items").get()).size
+    ).toBe(1);
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(1);
+
+    await expect(
+      reviewer.call("reviewParentRegistration", reviewInput)
+    ).resolves.toMatchObject({ status: "approved", alreadyReviewed: true });
+  });
+
+  it("persists invalid pickup attempts and allows only one simultaneous checkout", async () => {
+    const organizationId = `org-pickup-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const childId = "child-1";
+    const classroomId = "room-1";
+    const parent = await createVerifiedClient("parent");
+    const teacher = await createVerifiedClient("teacher");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef
+      .collection("members")
+      .doc(parent.uid)
+      .set(membership({ organizationId, userId: parent.uid, roles: ["parent"] }));
+    await organizationRef.collection("members").doc(teacher.uid).set(
+      membership({
+        organizationId,
+        userId: teacher.uid,
+        roles: ["teacher"],
+        assignedClassroomIds: [classroomId]
+      })
+    );
+    await organizationRef.collection("children").doc(childId).set({
+      organizationId,
+      preferredName: "Synthetic Child",
+      activeClassroomId: classroomId,
+      status: "active"
+    });
+    await organizationRef
+      .collection("children")
+      .doc(childId)
+      .collection("access")
+      .doc(parent.uid)
+      .set({
+        status: "active",
+        recordViewAllowed: true,
+        checkInAllowed: true,
+        pickupAllowed: true,
+        expiresAt: null
+      });
+    await serviceRef.set({ status: "open" });
+    await serviceRef
+      .collection("attendance")
+      .doc(childId)
+      .set(
+        attendanceRecord({
+          organizationId,
+          serviceInstanceId,
+          childId,
+          classroomId,
+          state: "pickup_requested"
+        })
+      );
+
+    const issued = await parent.call<{
+      credential: string;
+      shortCode: string;
+      expiresAt: string;
+    }>("issuePickupCredential", { organizationId, serviceInstanceId, childIds: [childId] });
+    const [credentialId, secret] = issued.credential.split(".");
+    expect(credentialId).toBeTruthy();
+    expect(secret).toBeTruthy();
+    const invalidSecret = `${secret!.slice(0, -1)}${secret!.endsWith("A") ? "B" : "A"}`;
+
+    await expect(
+      teacher.call("verifyPickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        childId,
+        credential: `${credentialId}.${invalidSecret}`,
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const rateLimitsAfterFailure = await organizationRef.collection("securityRateLimits").get();
+    expect(rateLimitsAfterFailure.docs.reduce((sum, doc) => sum + Number(doc.get("attempts")), 0)).toBe(1);
+
+    const verification = await teacher.call<{
+      verificationId: string;
+      childId: string;
+      expiresAt: string;
+    }>("verifyPickupCredential", {
+      organizationId,
+      serviceInstanceId,
+      childId,
+      credential: issued.credential,
+      idempotencyKey: randomUUID()
+    });
+    const rateLimitsAfterSuccess = await organizationRef.collection("securityRateLimits").get();
+    expect(rateLimitsAfterSuccess.docs.reduce((sum, doc) => sum + Number(doc.get("attempts")), 0)).toBe(2);
+
+    const checkout = (idempotencyKey: string) =>
+      teacher.call<{ state: string; revision: number }>("transitionAttendance", {
+        organizationId,
+        serviceInstanceId,
+        childId,
+        action: "complete_checkout",
+        idempotencyKey,
+        pickupVerificationId: verification.verificationId,
+        pickupRelease: {
+          verificationMethod: "digital_credential",
+          receivingAdultName: "Synthetic Receiving Adult",
+          receivingAdultRelationship: "Guardian"
+        }
+      });
+
+    const pickupRestrictionRef = organizationRef
+      .collection("children")
+      .doc(childId)
+      .collection("private")
+      .doc("pickup");
+    await pickupRestrictionRef.set({ releaseBlocked: true, reason: "Synthetic restriction" });
+    await expect(checkout(randomUUID())).rejects.toMatchObject({
+      code: "functions/failed-precondition"
+    });
+    expect(
+      (await serviceRef.collection("pickupVerifications").doc(verification.verificationId).get()).get(
+        "consumedAt"
+      )
+    ).toBeNull();
+    await pickupRestrictionRef.delete();
+
+    const outcomes = await Promise.allSettled([checkout(randomUUID()), checkout(randomUUID())]);
+    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+    expect((await serviceRef.collection("attendance").doc(childId).get()).get("state")).toBe(
+      "checked_out"
+    );
+    expect((await serviceRef.collection("pickupReleases").get()).size).toBe(1);
+
+    await organizationRef.collection("members").doc(teacher.uid).update({ status: "revoked" });
+    await expect(
+      teacher.call("verifyPickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        childId,
+        credential: issued.credential,
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("allows only one simultaneous claim of the final classroom space", async () => {
+    const organizationId = `org-transfer-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const sourceClassroomId = "room-source";
+    const destinationClassroomId = "room-destination";
+    const administrator = await createVerifiedClient("administrator");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef
+      .collection("members")
+      .doc(administrator.uid)
+      .set(membership({ organizationId, userId: administrator.uid, roles: ["ministry_admin"] }));
+    await organizationRef.collection("classrooms").doc(sourceClassroomId).set({
+      status: "active",
+      maximumCapacity: 20
+    });
+    await organizationRef.collection("classrooms").doc(destinationClassroomId).set({
+      status: "active",
+      maximumCapacity: 1
+    });
+    await serviceRef.set({ status: "open" });
+    for (const childId of ["child-a", "child-b"]) {
+      await serviceRef
+        .collection("attendance")
+        .doc(childId)
+        .set(
+          attendanceRecord({
+            organizationId,
+            serviceInstanceId,
+            childId,
+            classroomId: sourceClassroomId
+          })
+        );
+    }
+
+    const transfer = (childId: string) =>
+      administrator.call<{ classroomId: string; revision: number }>("transferAttendance", {
+        organizationId,
+        serviceInstanceId,
+        childId,
+        fromClassroomId: sourceClassroomId,
+        toClassroomId: destinationClassroomId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        reason: "Synthetic capacity concurrency verification"
+      });
+    const outcomes = await Promise.allSettled([transfer("child-a"), transfer("child-b")]);
+    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+    const destinationRoster = await serviceRef
+      .collection("attendance")
+      .where("classroomId", "==", destinationClassroomId)
+      .get();
+    expect(destinationRoster.size).toBe(1);
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(1);
+
+    await expect(
+      administrator.call("transferAttendance", {
+        organizationId: `unrelated-${organizationId}`,
+        serviceInstanceId,
+        childId: "child-a",
+        fromClassroomId: sourceClassroomId,
+        toClassroomId: destinationClassroomId,
+        expectedRevision: 1,
+        idempotencyKey: randomUUID(),
+        reason: "Cross-organization negative integration test"
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+});
