@@ -51,7 +51,10 @@ organizations/{orgId}/
     amendments/{amendmentId}
   incidentOperations/{idempotencyKey}
   emergencies/{emergencyId}
-    reconciliation/{subjectId}
+    children/{childId}
+    staff/{classroomId--uid}
+    headcounts/{classroomId}
+    operations/{idempotencyKey}
   printJobs/{jobId}
   kiosks/{deviceId}
   migrations/{migrationId}
@@ -90,6 +93,8 @@ Attendance corrections are two-person records. A proposal stores the expected at
 Parent-assistance requests snapshot the child display name and classroom name for a bounded live operation, but the neutral inbox item contains neither value nor the request category/details. The request stores the authoritative recipient user IDs resolved from current active access grants and memberships, lifecycle revision, acknowledgment, escalation and resolution evidence. `parentAssistanceOperations` is server-only idempotency evidence. Request and inbox writes are callable-only; revoked members lose access to operational inbox items immediately.
 
 Incident records snapshot the selected service, classroom, optional child display name, occurrence time, category, severity, objective description, actions, follow-up, reviewer, guardian-notification decision and resolution. The current record carries a monotonic revision. Each accepted amendment stores its reason, prior values, changed values, actor and server time under `amendments`; `incidentOperations` preserves retry-safe command results. All incident, amendment, operation, inbox and audit mutations are server-only. Guardian inbox notices contain a neutral follow-up prompt rather than incident content.
+
+An emergency root snapshots the open service, type, instructions, activation actor/time, physical child count and expected assigned-staff count. Child snapshot documents preserve the attendance state/revision and room observed at activation; staff snapshot documents represent expected assignments and begin unconfirmed. Per-person revisions and notes support attributable reconciliation. Per-room headcounts retain observed and expected counts without resolving people. Nested operation records make retries deterministic, and organization audit events record activation, subject reconciliation, headcounts and both resolution stages. Offline use is a flag and summary on the root; it never creates an authoritative disconnected attendance transition.
 
 ## Retention
 

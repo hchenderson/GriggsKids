@@ -273,8 +273,50 @@ service cloud.firestore {
       }
 
       match /emergencies/{emergencyId} {
-        allow read: if isClassroomStaff(orgId) || hasGrant(orgId, 'emergency.read');
+        allow read: if hasRole(orgId, ['organization_owner', 'ministry_admin', 'teacher', 'volunteer'])
+          || hasGrant(orgId, 'emergency.read');
         allow write: if false;
+
+        match /children/{childId} {
+          allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+            || hasGrant(orgId, 'emergency.read');
+          allow write: if false;
+
+          match /history/{historyId} {
+            allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+              || hasGrant(orgId, 'emergency.read');
+            allow write: if false;
+          }
+        }
+
+        match /staff/{staffId} {
+          allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+            || (activeMember(orgId) && request.auth.uid == resource.data.userId)
+            || hasGrant(orgId, 'emergency.read');
+          allow write: if false;
+
+          match /history/{historyId} {
+            allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+              || hasGrant(orgId, 'emergency.read');
+            allow write: if false;
+          }
+        }
+
+        match /headcounts/{classroomId} {
+          allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+            || hasGrant(orgId, 'emergency.read');
+          allow write: if false;
+
+          match /history/{historyId} {
+            allow read: if assignedRosterStaff(orgId, resource.data.classroomId)
+              || hasGrant(orgId, 'emergency.read');
+            allow write: if false;
+          }
+        }
+
+        match /operations/{operationId} {
+          allow read, write: if false;
+        }
       }
 
       match /printJobs/{jobId} {

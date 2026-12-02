@@ -43,6 +43,10 @@ Push, SMS, and email bodies contain only a neutral prompt to open the authentica
 
 Assigned classroom personnel may submit an incident, but only administrators or explicitly granted reviewers can read or manage the restricted content. Review starts once, changes append an amendment with prior values, all commands use optimistic revisions and idempotency records, and resolution requires both review and a guardian-notification decision. Direct incident and attachment writes are denied. Attachments must remain unavailable until inspected server-side ingestion, retention, legal hold and audit controls are implemented.
 
+### Emergency roster integrity
+
+Activation snapshots only authoritative physical-attendance states and rejects a second unresolved emergency. Teachers and volunteers can read and reconcile only assigned-room child, staff, headcount and operation records; administrators receive organization scope. Every mutation rechecks active membership and permission in a transaction, requires an expected revision and idempotency key, and writes audit evidence. A numerical headcount cannot resolve an individual. Final resolution requires every person to be reconciled, and any use of offline records requires a different active administrator to complete the second review. Direct client writes are denied. Emergency notification fan-out is not claimed or simulated until delivery infrastructure is implemented and verified.
+
 ## Production launch gates
 
 Do not place real family or child data in the system until all of the following pass:

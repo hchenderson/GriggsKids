@@ -76,3 +76,17 @@ test("incident reporting preserves restricted review and disables synthetic acti
   await expect(page.getByRole("button", { name: "Start review" })).toBeDisabled();
   await expect(page.getByText("Restricted attachment uploads are disabled")).toBeVisible();
 });
+
+test("emergency preview excludes pre-check-ins and never simulates safety mutations", async ({ page }) => {
+  await page.goto("/emergency");
+
+  await expect(page.getByText("Synthetic preview · actions disabled")).toBeVisible();
+  await expect(page.getByText("Pre-check-ins are excluded.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Emergency mode active" })).toBeVisible();
+  await expect(page.getByText("Children unresolved").locator("..").getByText("1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accounted" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Record headcount" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Resolve emergency" })).toBeDisabled();
+  await expect(page.getByText("Parent broadcast is not simulated")).toBeVisible();
+  await expect(page.getByText("genuine backend delivery is verified")).toBeVisible();
+});

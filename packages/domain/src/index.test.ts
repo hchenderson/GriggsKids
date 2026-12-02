@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ActivateEmergencyInputSchema,
   ChildAccessGrantSchema,
   CreateIncidentInputSchema,
   CreateParentAssistanceRequestInputSchema,
@@ -9,10 +10,13 @@ import {
   isTerminalAttendanceState,
   permissionsForRoles,
   ProposeAttendanceCorrectionInputSchema,
+  ReconcileEmergencySubjectInputSchema,
+  RecordEmergencyHeadcountInputSchema,
   ReviewRegistrationInputSchema,
   TransferAttendanceInputSchema,
   TransitionAttendanceInputSchema,
   UpdateIncidentInputSchema,
+  UpdateEmergencyInputSchema,
   UpdateParentAssistanceRequestInputSchema
 } from "./index";
 
@@ -247,6 +251,56 @@ describe("attendance lifecycle", () => {
       }).success
     ).toBe(false);
   });
+
+  it("validates emergency activation, room reconciliation, and revisioned headcounts", () => {
+    const idempotencyKey = "3038dad0-7b55-41b0-adc5-81f654c7b083";
+    expect(
+      ActivateEmergencyInputSchema.safeParse({
+        organizationId: "org-1",
+        serviceInstanceId: "service-1",
+        kind: "evacuation",
+        instructions: "Move to the documented outdoor assembly area.",
+        idempotencyKey
+      }).success
+    ).toBe(true);
+    expect(
+      ReconcileEmergencySubjectInputSchema.safeParse({
+        organizationId: "org-1",
+        emergencyId: idempotencyKey,
+        subjectType: "child",
+        subjectId: "child-1",
+        classroomId: "room-a",
+        expectedRevision: 1,
+        status: "accounted",
+        note: "Visual confirmation at assembly area.",
+        idempotencyKey: "e00e77d0-543e-44cf-9b63-a41fce5225ee"
+      }).success
+    ).toBe(true);
+    expect(
+      RecordEmergencyHeadcountInputSchema.safeParse({
+        organizationId: "org-1",
+        emergencyId: idempotencyKey,
+        classroomId: "room-a",
+        expectedRevision: 0,
+        childCount: 4,
+        staffCount: 2,
+        note: "First assembly-area count.",
+        idempotencyKey: "e00e77d0-543e-44cf-9b63-a41fce5225ee"
+      }).success
+    ).toBe(true);
+  });
+
+  it("models offline emergency completion as an authenticated caller action", () => {
+    const result = UpdateEmergencyInputSchema.safeParse({
+      organizationId: "org-1",
+      emergencyId: "3038dad0-7b55-41b0-adc5-81f654c7b083",
+      expectedRevision: 2,
+      action: "complete_offline_reconciliation",
+      summary: "Two administrators reconciled the paper roster against the live snapshot.",
+      idempotencyKey: "e00e77d0-543e-44cf-9b63-a41fce5225ee"
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe("safeguarding relationship grants", () => {
@@ -334,5 +388,12 @@ describe("role permissions", () => {
     expect(hasPermission(["teacher"], "incidents.read")).toBe(false);
     expect(hasPermission(["teacher"], "incidents.manage")).toBe(false);
     expect(hasPermission(["ministry_admin"], "incidents.manage")).toBe(true);
+  });
+
+  it("allows assigned classroom staff to reconcile emergencies without activating them", () => {
+    expect(hasPermission(["teacher"], "emergency.reconcile")).toBe(true);
+    expect(hasPermission(["volunteer"], "emergency.reconcile")).toBe(true);
+    expect(hasPermission(["teacher"], "emergency.activate")).toBe(false);
+    expect(hasPermission(["ministry_admin"], "emergency.manage")).toBe(true);
   });
 });

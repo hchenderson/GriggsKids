@@ -1,10 +1,14 @@
 import type {
+  ActivateEmergencyInput,
   CreateIncidentInput,
   CreateParentAssistanceRequestInput,
   ProposeAttendanceCorrectionInput,
   ReviewAttendanceCorrectionInput,
   ReviewRegistrationInput,
+  ReconcileEmergencySubjectInput,
+  RecordEmergencyHeadcountInput,
   UpdateIncidentInput,
+  UpdateEmergencyInput,
   UpdateParentAssistanceRequestInput
 } from "@griggs-kids/domain";
 import { httpsCallable } from "firebase/functions";
@@ -155,4 +159,61 @@ export async function updateIncidentCommand(
     "updateIncident"
   );
   return (await callable(input)).data;
+}
+
+export type EmergencyCommandResult = {
+  emergencyId: string;
+  status?: string;
+  revision: number;
+  childCount?: number;
+  staffCount?: number;
+  alreadyActivated?: boolean;
+  alreadyCompleted?: boolean;
+};
+
+export async function activateEmergencyCommand(
+  input: ActivateEmergencyInput
+): Promise<EmergencyCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<ActivateEmergencyInput, EmergencyCommandResult>(
+      functions,
+      "activateEmergency"
+    )(input)
+  ).data;
+}
+
+export async function reconcileEmergencySubjectCommand(
+  input: ReconcileEmergencySubjectInput
+): Promise<EmergencyCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<ReconcileEmergencySubjectInput, EmergencyCommandResult>(
+      functions,
+      "reconcileEmergencySubject"
+    )(input)
+  ).data;
+}
+
+export async function recordEmergencyHeadcountCommand(
+  input: RecordEmergencyHeadcountInput
+): Promise<EmergencyCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<RecordEmergencyHeadcountInput, EmergencyCommandResult>(
+      functions,
+      "recordEmergencyHeadcount"
+    )(input)
+  ).data;
+}
+
+export async function updateEmergencyCommand(
+  input: UpdateEmergencyInput
+): Promise<EmergencyCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<UpdateEmergencyInput, EmergencyCommandResult>(functions, "updateEmergency")(
+      input
+    )
+  ).data;
 }

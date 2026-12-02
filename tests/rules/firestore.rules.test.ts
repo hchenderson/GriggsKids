@@ -154,6 +154,32 @@ async function seed(): Promise<void> {
       classroomId: "room-b",
       status: "submitted"
     });
+    await setDoc(doc(db, "organizations/org-a/emergencies/emergency-1"), {
+      organizationId: "org-a",
+      serviceInstanceId: "service-1",
+      status: "active",
+      snapshotAt: Timestamp.now()
+    });
+    await setDoc(doc(db, "organizations/org-a/emergencies/emergency-1/children/child-1"), {
+      organizationId: "org-a",
+      emergencyId: "emergency-1",
+      childId: "child-1",
+      classroomId: "room-a",
+      status: "unreconciled"
+    });
+    await setDoc(doc(db, "organizations/org-a/emergencies/emergency-1/children/child-2"), {
+      organizationId: "org-a",
+      emergencyId: "emergency-1",
+      childId: "child-2",
+      classroomId: "room-b",
+      status: "unreconciled"
+    });
+    await setDoc(doc(db, "organizations/org-a/emergencies/emergency-1/headcounts/room-a"), {
+      organizationId: "org-a",
+      emergencyId: "emergency-1",
+      classroomId: "room-a",
+      revision: 1
+    });
   });
 }
 
@@ -501,6 +527,69 @@ describe("organization isolation rules", () => {
       setDoc(doc(adminDb, "organizations/org-a/incidentOperations/operation-1"), {
         action: "resolve"
       })
+    );
+  });
+
+  it("limits emergency roster and headcount reads to assigned classrooms", async () => {
+    await seed();
+    const teacherDb = environment
+      .authenticatedContext("teacher-1", { email_verified: true })
+      .firestore();
+    const volunteerDb = environment
+      .authenticatedContext("volunteer-1", { email_verified: true })
+      .firestore();
+    const parentDb = environment
+      .authenticatedContext("parent-1", { email_verified: true })
+      .firestore();
+    await assertSucceeds(getDoc(doc(teacherDb, "organizations/org-a/emergencies/emergency-1")));
+    await assertSucceeds(
+      getDoc(doc(teacherDb, "organizations/org-a/emergencies/emergency-1/children/child-1"))
+    );
+    await assertFails(
+      getDoc(doc(teacherDb, "organizations/org-a/emergencies/emergency-1/children/child-2"))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(teacherDb, "organizations/org-a/emergencies/emergency-1/children"),
+          where("classroomId", "==", "room-a")
+        )
+      )
+    );
+    await assertSucceeds(
+      getDoc(doc(volunteerDb, "organizations/org-a/emergencies/emergency-1/children/child-2"))
+    );
+    await assertSucceeds(
+      getDoc(doc(teacherDb, "organizations/org-a/emergencies/emergency-1/headcounts/room-a"))
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(teacherDb, "organizations/org-a/emergencies/emergency-1/headcounts"),
+          where("classroomId", "==", "room-a")
+        )
+      )
+    );
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/emergencies/emergency-1")));
+  });
+
+  it("denies all direct emergency and reconciliation-operation writes", async () => {
+    await seed();
+    const adminDb = environment
+      .authenticatedContext("admin-1", { email_verified: true })
+      .firestore();
+    await assertFails(
+      setDoc(
+        doc(adminDb, "organizations/org-a/emergencies/emergency-1"),
+        { status: "resolved" },
+        { merge: true }
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(adminDb, "organizations/org-a/emergencies/emergency-1/operations/operation-1"),
+        { command: "resolve" }
+      )
     );
   });
 });
