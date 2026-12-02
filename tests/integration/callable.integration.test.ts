@@ -581,7 +581,7 @@ describe("callable safeguarding workflows", () => {
 
     await organizationRef
       .collection("children")
-      .doc(childIds[0])
+      .doc(childIds[0]!)
       .collection("access")
       .doc(parent.uid)
       .update({ status: "revoked" });
