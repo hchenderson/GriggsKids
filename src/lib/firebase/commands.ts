@@ -9,7 +9,8 @@ import type {
   RecordEmergencyHeadcountInput,
   UpdateIncidentInput,
   UpdateEmergencyInput,
-  UpdateParentAssistanceRequestInput
+  UpdateParentAssistanceRequestInput,
+  TransitionAttendanceInput
 } from "@griggs-kids/domain";
 import { httpsCallable } from "firebase/functions";
 
@@ -61,6 +62,99 @@ export async function reviewParentRegistrationCommand(
     }
   >(functions, "reviewParentRegistration");
   return (await callable(input)).data;
+}
+
+export type PickupContext = {
+  service: { id: string; name: string; status: string };
+  children: Array<{
+    id: string;
+    preferredName: string;
+    classroomId: string | null;
+    attendanceState: string | null;
+  }>;
+  activeCredentials: Array<{
+    credentialId: string;
+    authorizedChildIds: string[];
+    shortCode: string;
+    expiresAt: string;
+    lastVerifiedAt: string | null;
+  }>;
+};
+
+export type PickupCredentialResult = {
+  credential: string;
+  shortCode: string;
+  expiresAt: string;
+  authorizedChildIds: string[];
+};
+
+export async function getPickupContextCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+}): Promise<PickupContext> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<typeof input, PickupContext>(functions, "getPickupContext")(input)
+  ).data;
+}
+
+export async function issuePickupCredentialCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  childIds: string[];
+  idempotencyKey: string;
+}): Promise<PickupCredentialResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<typeof input, PickupCredentialResult>(
+      functions,
+      "issuePickupCredential"
+    )(input)
+  ).data;
+}
+
+export async function replacePickupCredentialCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  credentialId: string;
+  idempotencyKey: string;
+  reason: string;
+}): Promise<PickupCredentialResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<typeof input, PickupCredentialResult>(
+      functions,
+      "replacePickupCredential"
+    )(input)
+  ).data;
+}
+
+export async function verifyPickupCredentialCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  childId: string;
+  credential: string;
+  idempotencyKey: string;
+}): Promise<{ verificationId: string; childId: string; expiresAt: string }> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<typeof input, { verificationId: string; childId: string; expiresAt: string }>(
+      functions,
+      "verifyPickupCredential"
+    )(input)
+  ).data;
+}
+
+export async function transitionAttendanceCommand(
+  input: TransitionAttendanceInput
+): Promise<{ state: string; revision: number }> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<TransitionAttendanceInput, { state: string; revision: number }>(
+      functions,
+      "transitionAttendance"
+    )(input)
+  ).data;
 }
 
 export type AttendanceCorrectionResult = {

@@ -69,9 +69,9 @@ A checkout requires a two-minute, unconsumed pickup verification. Possession of 
 
 ## Pickup credentials
 
-The client receives `{credentialId}.{randomSecret}`. Firestore stores only an HMAC-SHA-256 digest using a Secret Manager pepper. Credentials are service-scoped, expire after at most eight hours, can authorize a subset of siblings, and can be revoked. Verification is rate-limited per staff identity and minute. A successful scan creates a short-lived verification record; checkout consumes that record exactly once in the attendance transaction.
+The client receives `{credentialId}.{opaqueSecret}`. Firestore stores only an HMAC-SHA-256 digest using a Secret Manager pepper. Initial issuance derives the secret from the caller, service, selected children and UUID idempotency key, making retries deterministic without storing plaintext. A transaction refuses a second active credential that overlaps any selected child. Credentials are service-scoped, expire after at most eight hours, can authorize a subset of siblings, and can be revoked. A parent context callable resolves only current explicit pickup grants and authoritative attendance records; it does not open client-side child directory access. Verification is rate-limited per staff identity and minute. A successful scan creates a short-lived verification record; checkout consumes that record exactly once in the attendance transaction.
 
-Pickup/custody restrictions are checked after token validation and override ordinary credential possession. A human-readable short code is for staff communication only.
+Pickup/custody restrictions are checked after token validation and override ordinary credential possession. Lost-pass replacement atomically revokes the old credential, creates a retry-safe replacement and records a typed operation/audit event. A human-readable short code is for staff communication only. The QR carries the full opaque credential; neither Firestore nor browser storage receives its plaintext secret.
 
 ## Parent assistance
 

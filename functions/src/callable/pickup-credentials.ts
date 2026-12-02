@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 
 import { hasPermission } from "@griggs-kids/domain";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -20,6 +20,7 @@ const baseOptions = {
 const issueSchema = z.object({
   organizationId: z.string().min(1).max(128),
   serviceInstanceId: z.string().min(1).max(128),
+  idempotencyKey: z.string().uuid(),
   childIds: z
     .array(z.string().min(1).max(128))
     .min(1)
@@ -27,6 +28,11 @@ const issueSchema = z.object({
     .refine((childIds) => new Set(childIds).size === childIds.length, {
       message: "Each child may appear only once."
     })
+});
+
+const contextSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceInstanceId: z.string().min(1).max(128)
 });
 
 const verifySchema = z.object({
@@ -66,6 +72,26 @@ function deriveReplacementSecret(input: {
     .digest("base64url");
 }
 
+function deriveIssueSecret(input: {
+  uid: string;
+  serviceInstanceId: string;
+  childIds: string[];
+  idempotencyKey: string;
+}): string {
+  return createHmac("sha256", getPepper())
+    .update(
+      [
+        "issue",
+        input.uid,
+        input.serviceInstanceId,
+        [...input.childIds].sort().join(","),
+        input.idempotencyKey
+      ].join(":"),
+      "utf8"
+    )
+    .digest("base64url");
+}
+
 function shortCodeForSecret(secret: string): string {
   const digest = createHmac("sha256", getPepper()).update(secret, "utf8").digest();
   return (digest.readUInt32BE(0) % 1_000_000).toString().padStart(6, "0");
@@ -82,12 +108,21 @@ export const issuePickupCredential = onCall(baseOptions, async (request) => {
   const db = getFirestore();
   const orgRef = db.collection("organizations").doc(input.data.organizationId);
   const serviceRef = orgRef.collection("serviceInstances").doc(input.data.serviceInstanceId);
-  const credentialId = randomUUID();
-  const secret = randomBytes(32).toString("base64url");
-  const shortCode = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const credentialId = input.data.idempotencyKey;
+  const secret = deriveIssueSecret({
+    uid,
+    serviceInstanceId: input.data.serviceInstanceId,
+    childIds: input.data.childIds,
+    idempotencyKey: input.data.idempotencyKey
+  });
+  const shortCode = shortCodeForSecret(secret);
   const credentialRef = serviceRef.collection("pickupCredentials").doc(credentialId);
+  const operationRef = serviceRef
+    .collection("pickupCredentialOperations")
+    .doc(input.data.idempotencyKey);
+  const requestedExpiresAt = Timestamp.fromMillis(Date.now() + 8 * 60 * 60 * 1000);
 
-  await db.runTransaction(async (transaction) => {
+  const result = await db.runTransaction(async (transaction) => {
     const membership = await requireActiveMembership(
       transaction,
       orgRef.collection("members").doc(uid),
@@ -98,6 +133,53 @@ export const issuePickupCredential = onCall(baseOptions, async (request) => {
       "attendance.override",
       membership.additionalPermissions
     );
+
+    const previousOperation = await transaction.get(operationRef);
+    if (previousOperation.exists) {
+      const previousChildIds = previousOperation.get("authorizedChildIds") as string[] | undefined;
+      if (
+        previousOperation.get("action") !== "issue" ||
+        previousOperation.get("actorId") !== uid ||
+        JSON.stringify(previousChildIds) !== JSON.stringify(input.data.childIds)
+      ) {
+        throw new HttpsError(
+          "already-exists",
+          "This idempotency key was already used for a different credential operation."
+        );
+      }
+      return {
+        expiresAt: previousOperation.get("expiresAt") as Timestamp,
+        authorizedChildIds: previousChildIds
+      };
+    }
+
+    const existingCredential = await transaction.get(credentialRef);
+    if (existingCredential.exists) {
+      throw new HttpsError(
+        "already-exists",
+        "This idempotency key is already associated with a credential."
+      );
+    }
+
+    const activeCredentials = await transaction.get(
+      serviceRef.collection("pickupCredentials").where("issuedTo", "==", uid).where("revokedAt", "==", null)
+    );
+    const requestedChildren = new Set(input.data.childIds);
+    const hasOverlap = activeCredentials.docs.some((snapshot) => {
+      const expiresAt = snapshot.get("expiresAt") as Timestamp | undefined;
+      const childIds = snapshot.get("authorizedChildIds") as string[] | undefined;
+      return (
+        expiresAt instanceof Timestamp &&
+        expiresAt.toMillis() > Date.now() &&
+        childIds?.some((childId) => requestedChildren.has(childId))
+      );
+    });
+    if (hasOverlap) {
+      throw new HttpsError(
+        "failed-precondition",
+        "An active pickup pass already covers one or more selected children. Replace that pass if it is lost."
+      );
+    }
 
     for (const childId of input.data.childIds) {
       if (!mayIssueForAnyChild) {
@@ -134,16 +216,135 @@ export const issuePickupCredential = onCall(baseOptions, async (request) => {
       tokenHash: hashPickupSecret(secret, getPepper()),
       shortCode,
       createdAt: FieldValue.serverTimestamp(),
-      expiresAt: Timestamp.fromMillis(Date.now() + 8 * 60 * 60 * 1000),
+      expiresAt: requestedExpiresAt,
       revokedAt: null,
       lastVerifiedAt: null
     });
+    transaction.create(operationRef, {
+      action: "issue",
+      actorId: uid,
+      credentialId,
+      authorizedChildIds: input.data.childIds,
+      expiresAt: requestedExpiresAt,
+      createdAt: FieldValue.serverTimestamp()
+    });
+    transaction.create(
+      orgRef.collection("auditLogs").doc(`pickup-issue-${input.data.idempotencyKey}`),
+      {
+        organizationId: input.data.organizationId,
+        category: "pickup",
+        action: "credential_issued",
+        actorId: uid,
+        targetType: "pickup_credential",
+        targetId: credentialId,
+        childCount: input.data.childIds.length,
+        createdAt: FieldValue.serverTimestamp()
+      }
+    );
+    return { expiresAt: requestedExpiresAt, authorizedChildIds: input.data.childIds };
   });
 
   return {
     credential: `${credentialId}.${secret}`,
     shortCode,
-    expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString()
+    expiresAt: result.expiresAt.toDate().toISOString(),
+    authorizedChildIds: result.authorizedChildIds
+  };
+});
+
+export const getPickupContext = onCall(baseOptions, async (request) => {
+  requireVerifiedIdentity(request.auth);
+  const input = contextSchema.safeParse(request.data);
+  if (!input.success) {
+    throw new HttpsError("invalid-argument", "Pickup context request is invalid.");
+  }
+
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const orgRef = db.collection("organizations").doc(input.data.organizationId);
+  const serviceRef = orgRef.collection("serviceInstances").doc(input.data.serviceInstanceId);
+  await db.runTransaction(async (transaction) => {
+    await requireActiveMembership(
+      transaction,
+      orgRef.collection("members").doc(uid),
+      "attendance.read"
+    );
+  });
+
+  const serviceSnapshot = await serviceRef.get();
+  if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
+    throw new HttpsError("failed-precondition", "The selected service is unavailable.");
+  }
+
+  const accessSnapshot = await db
+    .collectionGroup("access")
+    .where("organizationId", "==", input.data.organizationId)
+    .where("userId", "==", uid)
+    .where("status", "==", "active")
+    .where("pickupAllowed", "==", true)
+    .limit(50)
+    .get();
+  const now = Date.now();
+  const accessRecords = accessSnapshot.docs.filter((snapshot) => {
+    const segments = snapshot.ref.path.split("/");
+    const expiresAt = snapshot.get("expiresAt") as Timestamp | null | undefined;
+    return (
+      segments.length === 6 &&
+      segments[0] === "organizations" &&
+      segments[1] === input.data.organizationId &&
+      segments[2] === "children" &&
+      segments[4] === "access" &&
+      segments[5] === uid &&
+      (!(expiresAt instanceof Timestamp) || expiresAt.toMillis() > now)
+    );
+  });
+  const childIds = [...new Set(accessRecords.map((snapshot) => String(snapshot.get("childId") ?? snapshot.ref.parent.parent!.id)))];
+  const [childSnapshots, attendanceSnapshots, credentialSnapshots] = await Promise.all([
+    Promise.all(childIds.map((childId) => orgRef.collection("children").doc(childId).get())),
+    Promise.all(childIds.map((childId) => serviceRef.collection("attendance").doc(childId).get())),
+    serviceRef.collection("pickupCredentials").where("issuedTo", "==", uid).where("revokedAt", "==", null).get()
+  ]);
+  const attendanceByChild = new Map(
+    attendanceSnapshots.filter((snapshot) => snapshot.exists).map((snapshot) => [snapshot.id, snapshot])
+  );
+  const authorizedChildIdSet = new Set(childIds);
+  const children = childSnapshots
+    .filter((snapshot) => snapshot.exists && snapshot.get("status") === "active")
+    .map((snapshot) => ({
+      id: snapshot.id,
+      preferredName: String(snapshot.get("preferredName") ?? "Child"),
+      classroomId: snapshot.get("activeClassroomId") ? String(snapshot.get("activeClassroomId")) : null,
+      attendanceState: attendanceByChild.get(snapshot.id)?.get("state") ?? null
+    }));
+  const activeCredentials = credentialSnapshots.docs
+    .filter((snapshot) => {
+      const expiresAt = snapshot.get("expiresAt") as Timestamp | undefined;
+      const authorizedChildIds = snapshot.get("authorizedChildIds") as string[] | undefined;
+      return (
+        expiresAt instanceof Timestamp &&
+        expiresAt.toMillis() > now &&
+        Array.isArray(authorizedChildIds) &&
+        authorizedChildIds.length > 0 &&
+        authorizedChildIds.every((childId) => authorizedChildIdSet.has(childId))
+      );
+    })
+    .map((snapshot) => ({
+      credentialId: snapshot.id,
+      authorizedChildIds: (snapshot.get("authorizedChildIds") as string[] | undefined) ?? [],
+      shortCode: String(snapshot.get("shortCode") ?? ""),
+      expiresAt: (snapshot.get("expiresAt") as Timestamp).toDate().toISOString(),
+      lastVerifiedAt:
+        (snapshot.get("lastVerifiedAt") as Timestamp | null | undefined)?.toDate().toISOString() ?? null
+    }));
+
+  return {
+    service: {
+      id: serviceSnapshot.id,
+      name: String(serviceSnapshot.get("name") ?? serviceSnapshot.id),
+      status: String(serviceSnapshot.get("status") ?? "unknown")
+    },
+    children,
+    activeCredentials
   };
 });
 
@@ -315,6 +516,7 @@ export const replacePickupCredential = onCall(baseOptions, async (request) => {
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) {
       if (
+        existingOperation.get("action") !== "replace" ||
         existingOperation.get("oldCredentialId") !== input.data.credentialId ||
         existingOperation.get("actorId") !== uid
       ) {
@@ -394,6 +596,7 @@ export const replacePickupCredential = onCall(baseOptions, async (request) => {
       replacesCredentialId: input.data.credentialId
     });
     transaction.create(operationRef, {
+      action: "replace",
       actorId: uid,
       oldCredentialId: input.data.credentialId,
       newCredentialId,

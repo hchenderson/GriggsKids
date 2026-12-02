@@ -11,8 +11,8 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Create and push `v0.1.0-foundation`.
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
-- [x] Verify pull requests #10–#15 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
-- [x] Create and push verified milestone tags through `v0.5.0-incident-reporting`.
+- [x] Verify pull requests #10–#16 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
+- [x] Create and push verified milestone tags through `v0.6.0-emergency-operations`.
 
 ## Infrastructure
 
@@ -33,9 +33,10 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Require receiving-adult and verification method on every checkout.
 - [x] Recheck pickup restrictions during issue, verification, replacement and final checkout.
 - [x] Implement idempotent lost-credential replacement that revokes the old credential.
+- [x] Implement retry-safe non-overlapping pickup-pass issuance, parent-scoped context, partial-sibling QR passes, rate-threshold denial and concurrent replacement/replay integration coverage.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.
-- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (29 passing on the current emergency branch).
+- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (29 passing on the current branch).
 - [x] Add callable emulator integration harness for Auth + Functions + Firestore with synthetic-only secret override.
 - [x] Build registration review UI and live Firebase adapter with an explicit synthetic disabled state.
 - [ ] Wire parent pre-check-in, on-site check-in, handoff and release UI to callable commands.
@@ -47,7 +48,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Implement incident create/amend/review/parent-notice workflow with resolution gates, neutral inbox payloads and audit evidence.
 - [ ] Implement inspected incident attachment ingestion, retention/legal-hold controls and restricted attachment viewer.
 - [x] Implement emergency activation from physical attendance, room-scoped child/staff rosters, revisioned headcounts, resolution gates and two-administrator offline reconciliation.
-- [ ] Complete concurrency coverage: room capacity, pickup checkout, stale correction/assistance/incident updates and emergency headcount now pass; check-in and lost-credential replacement remain.
+- [ ] Complete concurrency coverage: room capacity, pickup checkout/replacement, stale correction/assistance/incident updates and emergency headcount now pass; check-in remains.
 - [ ] Implement genuine emergency parent-notification fan-out/delivery tracking and partitioned activation above 440 snapshot subjects; verify reconnect behavior and complete a physical tabletop.
 
 ## Priority 2 — volunteers and schedules

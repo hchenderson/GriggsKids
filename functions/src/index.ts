@@ -12,6 +12,7 @@ setGlobalOptions({
 export { submitParentRegistration } from "./callable/parent-registration.js";
 export { reviewParentRegistration } from "./callable/review-registration.js";
 export {
+  getPickupContext,
   issuePickupCredential,
   replacePickupCredential,
   verifyPickupCredential

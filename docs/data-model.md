@@ -30,7 +30,9 @@ organizations/{orgId}/
     attendanceOperations/{idempotencyKey}
     attendanceCorrectionRequests/{correctionId}
     pickupCredentials/{credentialId}
+    pickupCredentialOperations/{idempotencyKey}
     pickupVerifications/{idempotencyKey}
+    pickupReleases/{releaseId}
   volunteers/{uid}
   schedules/{scheduleId}
     assignments/{assignmentId}

@@ -13,6 +13,7 @@ import {
   FileWarning,
   HeartHandshake,
   Home,
+  KeyRound,
   LogOut,
   Menu,
   MessageSquareWarning,
@@ -43,6 +44,7 @@ type NavItem = {
 const navigation: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: Home },
   { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in" },
+  { label: "Pickup pass", href: "/pickup", icon: KeyRound, feature: "check_in" },
   { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms" },
   {
     label: "Parent assistance",

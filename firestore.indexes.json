@@ -18,6 +18,14 @@
       ]
     },
     {
+      "collectionGroup": "pickupCredentials",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "issuedTo", "order": "ASCENDING" },
+        { "fieldPath": "revokedAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "communityPosts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -32,6 +40,16 @@
       "fields": [
         { "fieldPath": "volunteerId", "order": "ASCENDING" },
         { "fieldPath": "startsAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "access",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "organizationId", "order": "ASCENDING" },
+        { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "pickupAllowed", "order": "ASCENDING" }
       ]
     }
   ],
