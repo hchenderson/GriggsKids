@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-12-01. This handoff includes the in-progress incident-reporting milestone on `phase-ii/incident-reporting`. It is not a production-readiness declaration.
+Last updated: 2026-12-01. This handoff includes the in-progress emergency-operations milestone on `phase-ii/emergency-operations`. It is not a production-readiness declaration.
 
 ## Repository
 
@@ -11,10 +11,10 @@ Last updated: 2026-12-01. This handoff includes the in-progress incident-reporti
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Active milestone branch | `phase-ii/incident-reporting` |
-| Current verified main | `448bca5bd5560697e6578d3d9a9c55a0944bd075` |
-| Latest release | `v0.4.0-parent-assistance` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#14](https://github.com/hchenderson/GriggsKids/pull/14) are merged; the incident-reporting branch must remain unmerged until every required check passes |
+| Active milestone branch | `phase-ii/emergency-operations` |
+| Current verified main | `46de74ee75d436d94687747ab682aa783e2a936e` |
+| Latest release | `v0.5.0-incident-reporting` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#15](https://github.com/hchenderson/GriggsKids/pull/15) are merged; the emergency-operations branch must remain unmerged until every required check passes |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -49,8 +49,12 @@ Implemented in this branch:
 - Restricted administrator-only incident content, one-time review initiation, optimistic revisions, retry-safe operations, append-only amendments and direct-write denial.
 - Category-driven guardian-notification requirements, current active-recipient resolution, neutral inbox payloads, explicit no-recipient state and resolution gates.
 - Live-config-aware incident reporter/reviewer interface with synthetic-disabled controls; direct incident evidence uploads are closed until inspected ingestion exists.
+- Emergency activation over an open service that snapshots only `present` and `pickup_requested` children, excludes pre-check-ins, and records expected assigned staff separately.
+- Assigned-room child/staff reconciliation, independent numerical headcounts, optimistic revisions, idempotency records, direct-write denial and organization audit history.
+- Resolution blocked until every snapshotted person is reconciled; use of paper/offline records requires a different active organization administrator to complete review.
+- Live-config-aware emergency center with physical-attendance/stale-data warnings, disabled synthetic mutations, mobile/desktop production screenshots, and an explicit statement that parent broadcast is not yet implemented or simulated.
 
-The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency operations, inspected incident attachments, volunteer scheduling, community mutation/media processing, general communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
+The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency notification delivery/large-snapshot partitioning, inspected incident attachments, volunteer scheduling, community mutation/media processing, general communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
 
 ## Verification evidence
 
@@ -59,13 +63,13 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Formatting/diff integrity | `git diff --check` passed |
 | ESLint | Passed with zero warnings |
 | Strict TypeScript | Passed |
-| Unit tests | 21 passed |
-| Callable integration | 6 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
+| Unit tests | 24 passed |
+| Callable integration | 7 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
 | Firebase Functions build | Passed |
-| Production Next.js build | Passed; 21 static routes generated |
-| Firestore rules | 21 passed |
+| Production Next.js build | Passed; 22 static routes generated |
+| Firestore rules | 23 passed |
 | Storage rules | 6 passed |
-| Browser/accessibility | 32 passed across Chromium desktop and iPhone-sized Chromium emulation |
+| Browser/accessibility | 36 passed across Chromium desktop and iPhone-sized Chromium emulation |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
 | CodeQL | Latest verified `main` artifact-only security-extended analysis passed; downloaded SARIF contained 0 results. The active branch still requires its PR analysis. |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or committed pickup pepper found |
@@ -93,9 +97,10 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 
 ### Software implementation
 
-- Extend callable coverage to check-in, credential replacement/replay and emergency reconciliation before treating the complete safeguarding workflow as operationally verified.
+- Extend callable coverage to check-in and credential replacement/replay before treating the complete safeguarding workflow as operationally verified.
 - Build incident attachment inspection, audit, retention/legal-hold controls and a restricted viewer before enabling evidence uploads.
 - Exercise parent assistance against staging roles and devices; define automatic escalation/no-recipient policy and verify actual neutral FCM/email delivery before claiming external notification delivery.
+- Implement genuine emergency parent notification fan-out/delivery tracking, a partitioned snapshot path above 440 subjects, and staging reconnect/failure verification before operational use.
 - Complete every remaining item in [`development-checklist.md`](development-checklist.md), preserving the status classifications in the traceability matrix.
 - Continue inspecting artifact-only CodeQL SARIF on every milestone; PR #12's final artifact contained zero results after its file-race finding was corrected.
 

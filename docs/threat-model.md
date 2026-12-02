@@ -1,7 +1,7 @@
 # Threat model
 
-Last reviewed: 2026-11-30  
-Scope: local baseline plus the Phase II safeguarding branch  
+Last reviewed: 2026-12-01
+Scope: local baseline plus Phase II safeguarding, incident and emergency-operation milestones
 Method: asset/trust-boundary abuse-case review informed by [OWASP ASVS 5.0.0](https://asvs.owasp.org/) and the current [Firebase security checklist](https://firebase.google.com/support/guides/security-checklist). This is not a claim of ASVS certification or an independent penetration test.
 
 ## Security objectives
@@ -98,6 +98,7 @@ Additional boundaries exist between Firebase projects, organizations within a pr
 | T-29 | Administrator rewrites attendance to conceal an error or bypass release | Critical integrity/safeguarding | Correction requires `attendance.override`, a separate reviewer, expected revision, immutable before/after history and audit; corrected state cannot be `checked_out` | Domain, Rules, callable and browser tests cover self-review, stale proposal and direct-write denial | Approve church dual-control policy, add live staging UI/rejection variants and monitor correction volume |
 | T-30 | Unauthorized or stale guardian receives a sensitive assistance notice, or a staff member acts outside their room | High safeguarding/privacy | Creation rechecks physical presence and assigned room, resolves current active grants and memberships, stores neutral preview text, and uses revision/idempotency controls for lifecycle updates | Domain, Rules, callable and browser tests cover room denial, payload minimization, revocation, stale update and retry | Test staging FCM/device revocation, approve escalation/no-recipient policy and add delivery monitoring |
 | T-31 | Incident reporter acts outside an assigned room, record is silently overwritten, sensitive notice leaks, or incident closes without review/contact decision | High safeguarding/legal/privacy | Callable rechecks assigned room and physical-attendance evidence; admin-only reads; one-time review; optimistic revision; append-only amendments; neutral active-recipient notice; no-recipient and resolution gates; all direct writes denied | Domain, Rules, callable and browser tests cover room denial, cross-org denial, stale amendment, reviewer overwrite prevention, payload minimization, notification-before-resolution and audit history | Verify staging roles/device revocation, approve notification/not-required policy, build inspected attachments and conduct safeguarding/legal review |
+| T-32 | Emergency roster includes a pre-check-in, unrelated room is exposed, concurrent updates hide a missing person, or one administrator self-approves offline reconciliation | Critical safeguarding/privacy/integrity | Activation queries only `present`/`pickup_requested`; nested reads and callable reconciliation are assigned-room scoped; person/headcount revisions are transactional and idempotent; resolution scans every snapshot subject; offline use requires a distinct active administrator | Domain, Rules, callable and browser tests cover physical-only snapshot counts, cross-room denial, stale subject revision, simultaneous headcount, early-resolution denial, self-review denial and direct-write denial | Verify deployed latency/reconnect behavior; support partitioned activation above 440 subjects; approve printed procedure and run a physical tabletop; genuine parent delivery remains unimplemented |
 
 ## Findings addressed in this milestone
 
@@ -116,13 +117,14 @@ Additional boundaries exist between Firebase projects, organizations within a pr
 - Parent-assistance creation now requires physical presence and assigned-room authority, resolves only active authorized recipients, keeps inbox previews neutral, and records idempotent acknowledgment, escalation, resolution and audit evidence.
 - Operational inbox reads now recheck active membership, so a revoked guardian cannot continue reading assistance notices with an existing Auth token; rejected applicants retain access only to their own neutral registration decision.
 - Assigned volunteers may read only their assigned basic roster and attendance records; medical/private child records remain outside volunteer scope.
+- Emergency activation now snapshots only physically present attendance, limits child/staff/headcount reads and changes by assigned room, separates numerical headcounts from named reconciliation, rejects stale/concurrent updates, blocks resolution while anyone remains unresolved and requires a different active administrator after paper/offline use.
 
 ## Open critical/high risks
 
-1. The Auth/Functions/Firestore callable harness covers registration approval, pickup restriction/revocation, correction and assistance staleness, and checkout/transfer races, but check-in, lost-pass replacement and emergency reconciliation concurrency remain unverified.
-2. Parent-assistance and attendance-correction interfaces are live-config-aware, but they have not been exercised against a deployed staging environment; most other portal modules remain synthetic.
+1. The Auth/Functions/Firestore callable harness covers registration approval, pickup restriction/revocation, correction, assistance/incident lifecycles, emergency reconciliation and checkout/transfer/headcount races, but check-in and lost-pass replacement concurrency remain unverified.
+2. Parent-assistance, incident, emergency and attendance-correction interfaces are live-config-aware, but they have not been exercised against a deployed staging environment; most other portal modules remain synthetic.
 3. Kiosk and printer device enrollment/revocation are not implemented.
-4. Emergency commands and inspected incident attachment ingestion are not implemented; incident/parent-assistance notification delivery and attendance corrections still require staging and church-policy verification.
+4. Emergency parent fan-out and inspected incident attachment ingestion are not implemented; emergency/incident/parent-assistance delivery, attendance corrections and reconnect behavior still require staging and church-policy verification.
 5. App Check/MFA/email enumeration protection/quotas/monitoring are not configured in a staging project.
 6. Media processing, photography consent enforcement and signed URL review are incomplete.
 7. Backup/restore, export, migration and retention controls are not implemented or tested.

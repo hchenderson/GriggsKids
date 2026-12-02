@@ -6,7 +6,7 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 
 - Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
 - The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
-- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review, parent assistance and incident reporting at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review, parent assistance, incident reporting and emergency operations at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
 - Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
 
 ## Evidence
@@ -25,6 +25,8 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 | Parent assistance | 1440 × 1000 | [`parent-assistance-1440.png`](screenshots/parent-assistance-1440.png) |
 | Incident reporting | 390 × 844 | [`incident-reporting-390.png`](screenshots/incident-reporting-390.png) |
 | Incident reporting | 1440 × 1000 | [`incident-reporting-1440.png`](screenshots/incident-reporting-1440.png) |
+| Emergency operations | 390 × 844 | [`emergency-operations-390.png`](screenshots/emergency-operations-390.png) |
+| Emergency operations | 1440 × 1000 | [`emergency-operations-1440.png`](screenshots/emergency-operations-1440.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
@@ -76,9 +78,17 @@ The circular `N` control visible in local captures is the Next.js development in
 - Synthetic mode exposes the complete reviewer layout but disables every mutation. The interface states that attachments are unavailable until inspection, audit and retention controls exist rather than implying an unsafe upload path works.
 - Resolution gating and neutral-notification behavior are explained before action. Physical-device and real-role usability testing remain required.
 
+### Emergency operations
+
+- The opening safeguard explains the authoritative boundary before any control: only physical attendance enters the snapshot, pre-check-ins are excluded, and stale/printed records remain visibly non-authoritative.
+- The live summary separates snapshot totals from unresolved child and expected-staff counts. Named reconciliation and room headcounts remain separate, so a numeric match is not presented as proof that a person is accounted for.
+- Assigned-room work is arranged as a phone-friendly roster with explicit status text and labeled actions; the desktop layout keeps expected staff and current headcount alongside the child roster without reducing it to a dense grid.
+- The administrative resolution section exposes the offline-record declaration and independent-review requirement before submission. Synthetic preview disables every mutation.
+- The interface explicitly says emergency parent broadcast is not simulated and directs operators to the approved church procedure until genuine backend delivery is verified. This avoids a false sense of delivery during a safety event.
+
 ## Accessibility status
 
-Thirty-two browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the seven critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+Thirty-six browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the eight critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
 
 Automated scanning cannot establish full conformance. Required manual evidence remains:
 

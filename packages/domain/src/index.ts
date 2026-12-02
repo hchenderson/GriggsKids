@@ -57,6 +57,8 @@ export const permissions = [
   "incidents.manage",
   "emergency.activate",
   "emergency.read",
+  "emergency.reconcile",
+  "emergency.manage",
   "kiosk.checkin",
   "print_jobs.read",
   "print_jobs.update"
@@ -88,7 +90,8 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "assistance.read",
     "assistance.manage",
     "incidents.create",
-    "emergency.read"
+    "emergency.read",
+    "emergency.reconcile"
   ],
   volunteer: [
     "children.read",
@@ -99,7 +102,8 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "assistance.create",
     "assistance.read",
     "incidents.create",
-    "emergency.read"
+    "emergency.read",
+    "emergency.reconcile"
   ],
   parent: [
     "attendance.read",
@@ -720,6 +724,122 @@ export const IncidentRecordSchema = z.object({
 });
 
 export type IncidentRecord = z.infer<typeof IncidentRecordSchema>;
+
+export const emergencyKinds = [
+  "evacuation",
+  "shelter_in_place",
+  "lockdown",
+  "medical",
+  "other"
+] as const;
+export type EmergencyKind = (typeof emergencyKinds)[number];
+
+export const emergencyStatuses = ["active", "reconciliation_pending", "resolved"] as const;
+export type EmergencyStatus = (typeof emergencyStatuses)[number];
+
+export const emergencyChildStatuses = [
+  "unreconciled",
+  "accounted",
+  "unaccounted",
+  "evacuated"
+] as const;
+export type EmergencyChildStatus = (typeof emergencyChildStatuses)[number];
+
+export const emergencyStaffStatuses = ["unconfirmed", "present", "unaccounted", "evacuated"] as const;
+export type EmergencyStaffStatus = (typeof emergencyStaffStatuses)[number];
+
+export const ActivateEmergencyInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceInstanceId: z.string().min(1).max(128),
+  kind: z.enum(emergencyKinds),
+  instructions: z.string().trim().min(10).max(2000),
+  idempotencyKey: z.string().uuid()
+});
+export type ActivateEmergencyInput = z.infer<typeof ActivateEmergencyInputSchema>;
+
+const ReconcileEmergencySubjectBaseSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  emergencyId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+  note: z.string().trim().min(3).max(1000)
+});
+
+export const ReconcileEmergencySubjectInputSchema = z.discriminatedUnion("subjectType", [
+  ReconcileEmergencySubjectBaseSchema.extend({
+    subjectType: z.literal("child"),
+    subjectId: z.string().min(1).max(128),
+    classroomId: z.string().min(1).max(128),
+    status: z.enum(emergencyChildStatuses).exclude(["unreconciled"])
+  }),
+  ReconcileEmergencySubjectBaseSchema.extend({
+    subjectType: z.literal("staff"),
+    subjectId: z.string().min(1).max(128),
+    classroomId: z.string().min(1).max(128),
+    status: z.enum(emergencyStaffStatuses).exclude(["unconfirmed"])
+  })
+]);
+export type ReconcileEmergencySubjectInput = z.infer<
+  typeof ReconcileEmergencySubjectInputSchema
+>;
+
+export const RecordEmergencyHeadcountInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  emergencyId: z.string().uuid(),
+  classroomId: z.string().min(1).max(128),
+  expectedRevision: z.number().int().nonnegative(),
+  childCount: z.number().int().nonnegative().max(500),
+  staffCount: z.number().int().nonnegative().max(200),
+  note: z.string().trim().min(3).max(1000),
+  idempotencyKey: z.string().uuid()
+});
+export type RecordEmergencyHeadcountInput = z.infer<
+  typeof RecordEmergencyHeadcountInputSchema
+>;
+
+const UpdateEmergencyBaseSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  emergencyId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+  summary: z.string().trim().min(10).max(2000)
+});
+
+export const UpdateEmergencyInputSchema = z.discriminatedUnion("action", [
+  UpdateEmergencyBaseSchema.extend({
+    action: z.literal("resolve"),
+    offlineRecordsUsed: z.boolean()
+  }),
+  UpdateEmergencyBaseSchema.extend({
+    action: z.literal("complete_offline_reconciliation")
+  })
+]);
+export type UpdateEmergencyInput = z.infer<typeof UpdateEmergencyInputSchema>;
+
+export const EmergencyRecordSchema = z.object({
+  organizationId: z.string().min(1),
+  serviceInstanceId: z.string().min(1),
+  serviceNameSnapshot: z.string().min(1),
+  kind: z.enum(emergencyKinds),
+  instructions: z.string().min(10),
+  status: z.enum(emergencyStatuses),
+  revision: z.number().int().positive(),
+  childCountSnapshot: z.number().int().nonnegative(),
+  staffCountSnapshot: z.number().int().nonnegative(),
+  activatedBy: z.string().min(1),
+  activatedAt: z.unknown(),
+  snapshotAt: z.unknown(),
+  offlineRecordsUsed: z.boolean(),
+  offlineReconciliationSubmittedBy: z.string().nullable(),
+  resolutionSummary: z.string().nullable(),
+  resolvedBy: z.string().nullable(),
+  resolvedAt: z.unknown().nullable(),
+  reconciliationReviewedBy: z.string().nullable(),
+  reconciliationReviewedAt: z.unknown().nullable(),
+  updatedBy: z.string().min(1),
+  updatedAt: z.unknown()
+});
+export type EmergencyRecord = z.infer<typeof EmergencyRecordSchema>;
 
 export const AttendanceRecordSchema = z.object({
   organizationId: z.string(),

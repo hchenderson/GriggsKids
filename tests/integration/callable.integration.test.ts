@@ -991,6 +991,289 @@ describe("callable safeguarding workflows", () => {
     ).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
 
+  it("snapshots physical attendance and requires room-scoped emergency reconciliation", async () => {
+    const organizationId = `org-emergency-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const roomA = "room-a";
+    const roomB = "room-b";
+    const emergencyId = randomUUID();
+    const administrator = await createVerifiedClient("emergency-administrator");
+    const secondAdministrator = await createVerifiedClient("emergency-second-administrator");
+    const teacher = await createVerifiedClient("emergency-teacher");
+    const volunteer = await createVerifiedClient("emergency-volunteer");
+    const unrelatedVolunteer = await createVerifiedClient("emergency-unrelated");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef
+      .collection("members")
+      .doc(administrator.uid)
+      .set(membership({ organizationId, userId: administrator.uid, roles: ["ministry_admin"] }));
+    await organizationRef
+      .collection("members")
+      .doc(secondAdministrator.uid)
+      .set(
+        membership({
+          organizationId,
+          userId: secondAdministrator.uid,
+          roles: ["organization_owner"]
+        })
+      );
+    await organizationRef.collection("members").doc(teacher.uid).set(
+      membership({
+        organizationId,
+        userId: teacher.uid,
+        roles: ["teacher"],
+        assignedClassroomIds: [roomA]
+      })
+    );
+    await organizationRef.collection("members").doc(volunteer.uid).set(
+      membership({
+        organizationId,
+        userId: volunteer.uid,
+        roles: ["volunteer"],
+        assignedClassroomIds: [roomB]
+      })
+    );
+    await organizationRef.collection("members").doc(unrelatedVolunteer.uid).set(
+      membership({
+        organizationId,
+        userId: unrelatedVolunteer.uid,
+        roles: ["volunteer"],
+        assignedClassroomIds: ["room-unrelated"]
+      })
+    );
+    for (const [classroomId, name] of [
+      [roomA, "Synthetic Preschool"],
+      [roomB, "Synthetic Elementary"]
+    ] as const) {
+      await organizationRef.collection("classrooms").doc(classroomId).set({
+        name,
+        status: "active",
+        maximumCapacity: 20
+      });
+    }
+    for (const [childId, classroomId] of [
+      ["child-a", roomA],
+      ["child-b", roomB]
+    ] as const) {
+      await organizationRef.collection("children").doc(childId).set({
+        organizationId,
+        preferredName: `Synthetic ${childId}`,
+        activeClassroomId: classroomId,
+        status: "active"
+      });
+      await serviceRef
+        .collection("attendance")
+        .doc(childId)
+        .set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }));
+    }
+    await serviceRef.set({ name: "Synthetic Emergency Service", status: "open" }, { merge: true });
+
+    const activation = {
+      organizationId,
+      serviceInstanceId,
+      kind: "evacuation",
+      instructions: "Move to the documented synthetic outdoor assembly area.",
+      idempotencyKey: emergencyId
+    };
+    await expect(teacher.call("activateEmergency", activation)).rejects.toMatchObject({
+      code: "functions/permission-denied"
+    });
+    await expect(administrator.call("activateEmergency", activation)).resolves.toEqual({
+      emergencyId,
+      status: "active",
+      revision: 1,
+      childCount: 2,
+      staffCount: 2,
+      alreadyActivated: false
+    });
+    await expect(administrator.call("activateEmergency", activation)).resolves.toMatchObject({
+      emergencyId,
+      alreadyActivated: true
+    });
+    await expect(
+      administrator.call("activateEmergency", {
+        ...activation,
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+
+    await expect(
+      unrelatedVolunteer.call("reconcileEmergencySubject", {
+        organizationId,
+        emergencyId,
+        subjectType: "child",
+        subjectId: "child-a",
+        classroomId: roomA,
+        expectedRevision: 1,
+        status: "accounted",
+        note: "Unrelated room attempt must fail.",
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const childAOperation = randomUUID();
+    const childAInput = {
+      organizationId,
+      emergencyId,
+      subjectType: "child",
+      subjectId: "child-a",
+      classroomId: roomA,
+      expectedRevision: 1,
+      status: "accounted",
+      note: "Teacher visually confirmed the child at the assembly area.",
+      idempotencyKey: childAOperation
+    };
+    await expect(teacher.call("reconcileEmergencySubject", childAInput)).resolves.toMatchObject({
+      subjectId: "child-a",
+      status: "accounted",
+      revision: 2,
+      alreadyCompleted: false
+    });
+    await expect(teacher.call("reconcileEmergencySubject", childAInput)).resolves.toMatchObject({
+      revision: 2,
+      alreadyCompleted: true
+    });
+    await expect(
+      teacher.call("reconcileEmergencySubject", {
+        ...childAInput,
+        status: "evacuated"
+      })
+    ).rejects.toMatchObject({ code: "functions/already-exists" });
+    await expect(
+      teacher.call("reconcileEmergencySubject", {
+        ...childAInput,
+        idempotencyKey: randomUUID(),
+        status: "evacuated"
+      })
+    ).rejects.toMatchObject({ code: "functions/aborted" });
+    await volunteer.call("reconcileEmergencySubject", {
+      organizationId,
+      emergencyId,
+      subjectType: "child",
+      subjectId: "child-b",
+      classroomId: roomB,
+      expectedRevision: 1,
+      status: "evacuated",
+      note: "Volunteer confirmed evacuation at the assembly area.",
+      idempotencyKey: randomUUID()
+    });
+
+    const initialHeadcount = await teacher.call<{ revision: number }>("recordEmergencyHeadcount", {
+      organizationId,
+      emergencyId,
+      classroomId: roomA,
+      expectedRevision: 0,
+      childCount: 1,
+      staffCount: 1,
+      note: "Initial room A assembly count.",
+      idempotencyKey: randomUUID()
+    });
+    expect(initialHeadcount.revision).toBe(1);
+    const simultaneousHeadcounts = await Promise.allSettled([
+      teacher.call("recordEmergencyHeadcount", {
+        organizationId,
+        emergencyId,
+        classroomId: roomA,
+        expectedRevision: 1,
+        childCount: 1,
+        staffCount: 1,
+        note: "First concurrent recount.",
+        idempotencyKey: randomUUID()
+      }),
+      teacher.call("recordEmergencyHeadcount", {
+        organizationId,
+        emergencyId,
+        classroomId: roomA,
+        expectedRevision: 1,
+        childCount: 1,
+        staffCount: 1,
+        note: "Second concurrent recount.",
+        idempotencyKey: randomUUID()
+      })
+    ]);
+    expect(simultaneousHeadcounts.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(simultaneousHeadcounts.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+
+    await expect(
+      administrator.call("updateEmergency", {
+        organizationId,
+        emergencyId,
+        expectedRevision: 1,
+        action: "resolve",
+        offlineRecordsUsed: false,
+        summary: "Attempted resolution before expected staff reconciliation.",
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await teacher.call("reconcileEmergencySubject", {
+      organizationId,
+      emergencyId,
+      subjectType: "staff",
+      subjectId: teacher.uid,
+      classroomId: roomA,
+      expectedRevision: 1,
+      status: "evacuated",
+      note: "Teacher confirmed at the assembly area.",
+      idempotencyKey: randomUUID()
+    });
+    await volunteer.call("reconcileEmergencySubject", {
+      organizationId,
+      emergencyId,
+      subjectType: "staff",
+      subjectId: volunteer.uid,
+      classroomId: roomB,
+      expectedRevision: 1,
+      status: "evacuated",
+      note: "Volunteer confirmed at the assembly area.",
+      idempotencyKey: randomUUID()
+    });
+
+    await expect(
+      administrator.call("updateEmergency", {
+        organizationId,
+        emergencyId,
+        expectedRevision: 1,
+        action: "resolve",
+        offlineRecordsUsed: true,
+        summary: "Live roster reconciled; synthetic paper records also require second review.",
+        idempotencyKey: randomUUID()
+      })
+    ).resolves.toMatchObject({ status: "reconciliation_pending", revision: 2 });
+    await expect(
+      administrator.call("updateEmergency", {
+        organizationId,
+        emergencyId,
+        expectedRevision: 2,
+        action: "complete_offline_reconciliation",
+        summary: "Self-review must remain prohibited.",
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(
+      secondAdministrator.call("updateEmergency", {
+        organizationId,
+        emergencyId,
+        expectedRevision: 2,
+        action: "complete_offline_reconciliation",
+        summary: "Two administrators reconciled the paper log against the live snapshot.",
+        idempotencyKey: randomUUID()
+      })
+    ).resolves.toMatchObject({ status: "resolved", revision: 3 });
+    const resolvedEmergency = await organizationRef.collection("emergencies").doc(emergencyId).get();
+    expect(resolvedEmergency.get("offlineReconciliationSubmittedBy")).toBe(administrator.uid);
+    expect(resolvedEmergency.get("reconciliationReviewedBy")).toBe(secondAdministrator.uid);
+    await expect(
+      teacher.call("reconcileEmergencySubject", {
+        ...childAInput,
+        expectedRevision: 2,
+        idempotencyKey: randomUUID(),
+        status: "evacuated"
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    expect((await organizationRef.collection("auditLogs").get()).size).toBe(9);
+  });
+
   it("requires independent review and rejects a stale attendance correction", async () => {
     const organizationId = `org-correction-${randomUUID()}`;
     const serviceInstanceId = "service-1";

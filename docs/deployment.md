@@ -1,6 +1,6 @@
 # Deployment runbook
 
-Repository delivery is connected; Firebase staging is deliberately not deployed. The private repository is `https://github.com/hchenderson/GriggsKids`, `origin/main` contains verified baseline `7dd9801`, and tag `v0.1.0-foundation` is published. GitHub Actions and Dependabot are active. CodeQL analysis can run, but GitHub rejects SARIF uploads because GitHub Code Security is not enabled for the private repository's current plan. The workflow therefore retains its SARIF as a private seven-day artifact; GitHub's code-scanning alert interface remains unavailable. GitHub also returned HTTP 403 when configuring private-repository branch protection/rules because that feature requires GitHub Pro for this repository; it must not be made public as a workaround. GitHub documents that [private SARIF upload requires GitHub Code Security](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads#upload-fails-because-github-code-security-is-disabled).
+Repository delivery is connected; Firebase staging is deliberately not deployed. The private repository is `https://github.com/hchenderson/GriggsKids`; verified `main` is `46de74ee75d436d94687747ab682aa783e2a936e`, the baseline tag is `v0.1.0-foundation`, and the latest verified release is `v0.5.0-incident-reporting`. GitHub Actions and Dependabot are active. CodeQL analysis can run, but GitHub rejects SARIF uploads because GitHub Code Security is not enabled for the private repository's current plan. The workflow therefore retains its SARIF as a private seven-day artifact; GitHub's code-scanning alert interface remains unavailable. GitHub also returned HTTP 403 when configuring private-repository branch protection/rules because that feature requires GitHub Pro for this repository; it must not be made public as a workaround. GitHub documents that [private SARIF upload requires GitHub Code Security](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads#upload-fails-because-github-code-security-is-disabled).
 
 ## Verified infrastructure inventory
 
@@ -125,7 +125,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 ## Current deployment status
 
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
-- Emulator Firestore and Storage rules: verified; 27 tests pass.
+- Emulator Firestore and Storage rules: verified on the active emergency milestone; 29 tests pass.
 - Firebase rules/functions/index deployment: not performed.
 - App Hosting backend/rollout: not created.
 - Staging URL: none.

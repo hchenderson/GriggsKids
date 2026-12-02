@@ -8,6 +8,7 @@ const criticalRoutes = [
   { path: "/classrooms", name: "classroom operations" },
   { path: "/classrooms/assistance", name: "parent assistance operations" },
   { path: "/classrooms/incidents", name: "incident reporting operations" },
+  { path: "/emergency", name: "emergency operations" },
   { path: "/attendance/corrections", name: "attendance correction review" }
 ];
 

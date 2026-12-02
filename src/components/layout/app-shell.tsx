@@ -56,6 +56,7 @@ const navigation: NavItem[] = [
     icon: FileWarning,
     feature: "classrooms"
   },
+  { label: "Emergency mode", href: "/emergency", icon: ShieldAlert, feature: "emergency" },
   { label: "Families", href: "/families", icon: Users, feature: "families" },
   { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers" },
   { label: "Community", href: "/community", icon: MessageSquareText, feature: "community" },
@@ -133,10 +134,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           Emergency tools
         </div>
         <p className="mb-4 text-xs leading-5 text-slate-300">
-          Live rosters, reconciliation, and parent notices.
+          Live rosters, headcounts, and reconciliation.
         </p>
-        <Button className="w-full bg-white text-ink hover:bg-slate-100" size="sm">
-          Open emergency mode
+        <Button asChild className="w-full bg-white text-ink hover:bg-slate-100" size="sm">
+          <Link href="/emergency" {...(onNavigate ? { onClick: onNavigate } : {})}>Open emergency mode</Link>
         </Button>
       </div>
     </>

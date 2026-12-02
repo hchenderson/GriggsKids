@@ -87,6 +87,14 @@ Administrative review, amendments, parent-notification decisions and resolution 
 
 In-app guardian notices are resolved from current active child-access grants and current active memberships. Their stored preview contains no child name, category, severity, description, classroom or medical/custody context. A missing authorized recipient is recorded explicitly and cannot satisfy the resolution gate. Incident attachments remain closed to all direct client writes until an inspection, audit and retention pipeline is implemented.
 
+## Emergency operations
+
+Emergency activation is an administrator-only callable transaction over an open service. It snapshots only attendance records in `present` or `pickup_requested`; a pre-check-in, awaiting-handoff record, cancellation or no-show is never represented as a child under ministry supervision. The snapshot also records expected teachers and volunteers assigned to rooms that contain physically present children. Expected staff is a reconciliation prompt, not proof that a person is physically present.
+
+Child and staff reconciliation is room-scoped for teachers and volunteers and organization-scoped for administrators. Every update supplies the current revision, a note and an idempotency key. Room headcounts are observations stored separately from the per-person roster, so a numerical match cannot silently resolve an unknown person. Direct client writes to the emergency root, roster, headcount and operation records are denied; callable transactions append organization audit evidence.
+
+Resolution is blocked while any snapshotted child is unreconciled/unaccounted or any expected staff member is unconfirmed/unaccounted. If paper or offline records were used, the first administrator can only move the operation to `reconciliation_pending`; a different active organization administrator must complete the review. The browser never treats disconnected work as successful. Emergency parent fan-out remains outside this milestone and is explicitly described as unavailable until genuine delivery and tracking are implemented.
+
 ## Services and time zones
 
 Recurring definitions and generated service instances are separate. Every generated instance must snapshot capacity, classroom, label, and check-in configuration so later edits cannot rewrite history. Recurrence expansion must use the organization IANA time zone and store final instants as Firestore timestamps. Generate a bounded window ahead and make generation idempotent by definition ID plus local occurrence.
