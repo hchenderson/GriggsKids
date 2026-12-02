@@ -296,7 +296,12 @@ describe("callable safeguarding workflows", () => {
       credential: string;
       shortCode: string;
       expiresAt: string;
-    }>("issuePickupCredential", { organizationId, serviceInstanceId, childIds: [childId] });
+    }>("issuePickupCredential", {
+      organizationId,
+      serviceInstanceId,
+      childIds: [childId],
+      idempotencyKey: randomUUID()
+    });
     const [credentialId, secret] = issued.credential.split(".");
     expect(credentialId).toBeTruthy();
     expect(secret).toBeTruthy();
@@ -367,6 +372,25 @@ describe("callable safeguarding workflows", () => {
     );
     expect((await serviceRef.collection("pickupReleases").get()).size).toBe(1);
 
+    const currentRateWindow = Math.floor(Date.now() / 60_000);
+    await Promise.all(
+      [currentRateWindow, currentRateWindow + 1].map((window) =>
+        organizationRef
+          .collection("securityRateLimits")
+          .doc(`pickup-${teacher.uid}-${window}`)
+          .set({ attempts: 20 })
+      )
+    );
+    await expect(
+      teacher.call("verifyPickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        childId,
+        credential: issued.credential,
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/resource-exhausted" });
+
     await organizationRef.collection("members").doc(teacher.uid).update({ status: "revoked" });
     await expect(
       teacher.call("verifyPickupCredential", {
@@ -377,6 +401,196 @@ describe("callable safeguarding workflows", () => {
         idempotencyKey: randomUUID()
       })
     ).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("supports partial sibling pickup and revokes a lost pass under concurrent replacement", async () => {
+    const organizationId = `org-pickup-lifecycle-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const classroomId = "room-1";
+    const childIds = ["child-a", "child-b"];
+    const parent = await createVerifiedClient("pickup-parent");
+    const teacher = await createVerifiedClient("pickup-teacher");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef
+      .collection("members")
+      .doc(parent.uid)
+      .set(membership({ organizationId, userId: parent.uid, roles: ["parent"] }));
+    await organizationRef.collection("members").doc(teacher.uid).set(
+      membership({
+        organizationId,
+        userId: teacher.uid,
+        roles: ["teacher"],
+        assignedClassroomIds: [classroomId]
+      })
+    );
+    await serviceRef.set({ name: "Synthetic Service", status: "open" });
+    for (const childId of childIds) {
+      await organizationRef.collection("children").doc(childId).set({
+        organizationId,
+        preferredName: `Synthetic ${childId}`,
+        activeClassroomId: classroomId,
+        status: "active"
+      });
+      await organizationRef
+        .collection("children")
+        .doc(childId)
+        .collection("access")
+        .doc(parent.uid)
+        .set({
+          organizationId,
+          userId: parent.uid,
+          childId,
+          status: "active",
+          pickupAllowed: true,
+          recordViewAllowed: true,
+          checkInAllowed: true,
+          expiresAt: null
+        });
+      await serviceRef
+        .collection("attendance")
+        .doc(childId)
+        .set(
+          attendanceRecord({
+            organizationId,
+            serviceInstanceId,
+            childId,
+            classroomId,
+            state: "pickup_requested"
+          })
+        );
+    }
+
+    const context = await parent.call<{
+      children: Array<{ id: string }>;
+      activeCredentials: unknown[];
+    }>("getPickupContext", { organizationId, serviceInstanceId });
+    expect(context.children.map((child) => child.id).sort()).toEqual([...childIds].sort());
+    expect(context.activeCredentials).toHaveLength(0);
+    await expect(
+      parent.call("getPickupContext", {
+        organizationId: `unrelated-${organizationId}`,
+        serviceInstanceId
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+
+    const issueKey = randomUUID();
+    const issueInput = {
+      organizationId,
+      serviceInstanceId,
+      childIds,
+      idempotencyKey: issueKey
+    };
+    const issued = await parent.call<{
+      credential: string;
+      shortCode: string;
+      expiresAt: string;
+      authorizedChildIds: string[];
+    }>("issuePickupCredential", issueInput);
+    await expect(parent.call("issuePickupCredential", issueInput)).resolves.toEqual(issued);
+    expect((await serviceRef.collection("pickupCredentials").get()).size).toBe(1);
+    await expect(
+      parent.call("issuePickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        childIds: [childIds[0]],
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+
+    const oldCredentialId = issued.credential.split(".")[0]!;
+    const replacementKeys = [randomUUID(), randomUUID()];
+    const replacements = await Promise.allSettled(
+      replacementKeys.map((idempotencyKey) =>
+        parent.call<{
+          credential: string;
+          shortCode: string;
+          expiresAt: string;
+          authorizedChildIds: string[];
+        }>("replacePickupCredential", {
+          organizationId,
+          serviceInstanceId,
+          credentialId: oldCredentialId,
+          idempotencyKey,
+          reason: "Synthetic concurrent lost-pass replacement"
+        })
+      )
+    );
+    expect(replacements.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(replacements.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+    const winningIndex = replacements.findIndex((outcome) => outcome.status === "fulfilled");
+    const replacement = (replacements[winningIndex] as PromiseFulfilledResult<{
+      credential: string;
+      shortCode: string;
+      expiresAt: string;
+      authorizedChildIds: string[];
+    }>).value;
+    await expect(
+      parent.call("replacePickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        credentialId: oldCredentialId,
+        idempotencyKey: replacementKeys[winningIndex],
+        reason: "Synthetic concurrent lost-pass replacement"
+      })
+    ).resolves.toEqual(replacement);
+    expect(
+      (await serviceRef.collection("pickupCredentials").doc(oldCredentialId).get()).get("revokedAt")
+    ).not.toBeNull();
+
+    await expect(
+      teacher.call("verifyPickupCredential", {
+        organizationId,
+        serviceInstanceId,
+        childId: childIds[0],
+        credential: issued.credential,
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/permission-denied" });
+
+    for (const childId of childIds) {
+      const verification = await teacher.call<{ verificationId: string }>(
+        "verifyPickupCredential",
+        {
+          organizationId,
+          serviceInstanceId,
+          childId,
+          credential: replacement.credential,
+          idempotencyKey: randomUUID()
+        }
+      );
+      await expect(
+        teacher.call("transitionAttendance", {
+          organizationId,
+          serviceInstanceId,
+          childId,
+          action: "complete_checkout",
+          idempotencyKey: randomUUID(),
+          pickupVerificationId: verification.verificationId,
+          pickupRelease: {
+            verificationMethod: "digital_credential",
+            receivingAdultName: "Synthetic Receiving Adult",
+            receivingAdultRelationship: "Guardian"
+          }
+        })
+      ).resolves.toMatchObject({ state: "checked_out" });
+    }
+    expect((await serviceRef.collection("pickupReleases").get()).size).toBe(2);
+    expect((await serviceRef.collection("pickupCredentials").get()).size).toBe(2);
+
+    await organizationRef
+      .collection("children")
+      .doc(childIds[0]!)
+      .collection("access")
+      .doc(parent.uid)
+      .update({ status: "revoked" });
+    const contextAfterGrantRevocation = await parent.call<{
+      children: Array<{ id: string }>;
+      activeCredentials: unknown[];
+    }>("getPickupContext", { organizationId, serviceInstanceId });
+    expect(contextAfterGrantRevocation.children.map((child) => child.id)).toEqual([childIds[1]]);
+    expect(contextAfterGrantRevocation.activeCredentials).toHaveLength(0);
   });
 
   it("allows only one simultaneous claim of the final classroom space", async () => {

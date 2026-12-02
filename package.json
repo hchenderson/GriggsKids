@@ -38,6 +38,7 @@
     "lucide-react": "1.84.0",
     "luxon": "3.7.2",
     "next": "15.5.29",
+    "qrcode.react": "^4.2.0",
     "react": "19.0.9",
     "react-dom": "19.0.9",
     "react-hook-form": "7.92.0",

@@ -16,6 +16,18 @@ test("staff can switch a check-in method and confirm a synthetic handoff", async
   await expect(page.getByRole("button", { name: "Confirmed" })).toBeDisabled();
 });
 
+test("pickup pass preview supports partial siblings without simulating authorization", async ({ page }) => {
+  await page.goto("/pickup");
+  await expect(page.getByText("Synthetic preview · actions disabled")).toBeVisible();
+  await expect(page.getByText("A matching short code alone never authorizes release.")).toBeVisible();
+  await expect(page.getByLabel("Secure scannable pickup credential")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await expect(page.getByRole("checkbox").nth(1)).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Issue selected pickup pass" })).toBeDisabled();
+  await expect(page.getByText("The QR below is not a valid release credential.")).toBeVisible();
+});
+
 test("classroom confirmation changes physical attendance", async ({ page }) => {
   await page.goto("/classrooms");
   const childRow = page.getByRole("article").filter({ hasText: "Demo Child B" });

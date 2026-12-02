@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-12-01. This handoff includes the in-progress emergency-operations milestone on `phase-ii/emergency-operations`. It is not a production-readiness declaration.
+Last updated: 2026-12-01. This handoff includes the in-progress pickup-credential-lifecycle milestone on `phase-ii/pickup-credential-lifecycle`. It is not a production-readiness declaration.
 
 ## Repository
 
@@ -11,10 +11,10 @@ Last updated: 2026-12-01. This handoff includes the in-progress emergency-operat
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Active milestone branch | `phase-ii/emergency-operations` |
-| Current verified main | `46de74ee75d436d94687747ab682aa783e2a936e` |
-| Latest release | `v0.5.0-incident-reporting` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#15](https://github.com/hchenderson/GriggsKids/pull/15) are merged; the emergency-operations branch must remain unmerged until every required check passes |
+| Active milestone branch | `phase-ii/pickup-credential-lifecycle` |
+| Current verified main | `4daf739a945db3c507127bf34748593fc356ca48` |
+| Latest release | `v0.6.0-emergency-operations` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#16](https://github.com/hchenderson/GriggsKids/pull/16) are merged; the pickup-credential branch must remain unmerged until every required check passes |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -53,6 +53,10 @@ Implemented in this branch:
 - Assigned-room child/staff reconciliation, independent numerical headcounts, optimistic revisions, idempotency records, direct-write denial and organization audit history.
 - Resolution blocked until every snapshotted person is reconciled; use of paper/offline records requires a different active organization administrator to complete review.
 - Live-config-aware emergency center with physical-attendance/stale-data warnings, disabled synthetic mutations, mobile/desktop production screenshots, and an explicit statement that parent broadcast is not yet implemented or simulated.
+- Parent-scoped pickup context that resolves only current explicit pickup grants and authoritative attendance states without allowing client directory enumeration.
+- Retry-safe credential issuance with atomic overlap prevention, typed operation records, audit evidence and a secure pepper-derived opaque secret that is never persisted in plaintext.
+- Genuine QR pickup-pass interface with service context, partial-sibling selection, explicit short-code limitations and disabled synthetic mutations.
+- Concurrent lost-pass replacement verification proving exactly one winner, safe retry, old-token replay denial and independent release of both siblings.
 
 The authoritative completion matrix is [`requirements-traceability.md`](requirements-traceability.md); module summaries are in [`module-status.md`](module-status.md). Major unfinished modules include live attendance UI integration, kiosk/device identity, emergency notification delivery/large-snapshot partitioning, inspected incident attachments, volunteer scheduling, community mutation/media processing, general communications delivery, events, curriculum, forms, authoritative reporting, branding administration, Planning Center migration, printing agent and system health.
 
@@ -64,15 +68,15 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | ESLint | Passed with zero warnings |
 | Strict TypeScript | Passed |
 | Unit tests | 24 passed |
-| Callable integration | 7 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
+| Callable integration | 8 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
 | Firebase Functions build | Passed |
-| Production Next.js build | Passed; 22 static routes generated |
+| Production Next.js build | Passed; 23 static routes generated |
 | Firestore rules | 23 passed |
 | Storage rules | 6 passed |
-| Browser/accessibility | 36 passed across Chromium desktop and iPhone-sized Chromium emulation |
+| Browser/accessibility | 40 passed across Chromium desktop and iPhone-sized Chromium emulation |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
-| CodeQL | Latest verified `main` artifact-only security-extended analysis passed; downloaded SARIF contained 0 results. The active branch still requires its PR analysis. |
-| Secret/source scan | No matching private key, GitHub token, Firebase Admin key or committed pickup pepper found |
+| CodeQL | Verified emergency-release `main` artifact-only security-extended analysis passed; downloaded SARIF contained 0 results. The active pickup branch still requires its PR analysis. |
+| Secret/source scan | No matching private key, GitHub token, Firebase Admin key or deployable pickup pepper found; the harness contains only its explicitly labeled synthetic emulator value |
 | Safari / physical devices | Not performed |
 
 Responsive synthetic-data screenshots and review evidence are in [`ui-ux-review.md`](ui-ux-review.md). The structured security analysis and unresolved launch risks are in [`threat-model.md`](threat-model.md).
@@ -97,7 +101,7 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 
 ### Software implementation
 
-- Extend callable coverage to check-in and credential replacement/replay before treating the complete safeguarding workflow as operationally verified.
+- Extend callable coverage to two-client check-in; pickup issuance, replacement, replay, rate threshold and partial-sibling release now pass locally but still require staging/physical-device verification.
 - Build incident attachment inspection, audit, retention/legal-hold controls and a restricted viewer before enabling evidence uploads.
 - Exercise parent assistance against staging roles and devices; define automatic escalation/no-recipient policy and verify actual neutral FCM/email delivery before claiming external notification delivery.
 - Implement genuine emergency parent notification fan-out/delivery tracking, a partitioned snapshot path above 440 subjects, and staging reconnect/failure verification before operational use.

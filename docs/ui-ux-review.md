@@ -6,7 +6,7 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 
 - Chromium browser automation exercised 375, 390, 430, 768, 1024 and 1440 pixel viewports. The 1024 × 768 capture also covers a compact landscape layout.
 - The in-product browser preview host was unavailable during this review. Screenshots were therefore captured from the running local application with Playwright Chromium, then inspected at original resolution.
-- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, classroom operations, attendance correction review, parent assistance, incident reporting and emergency operations at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
+- Playwright covers desktop Chrome and iPhone 13-sized Chromium emulation. Automated axe-core checks cover onboarding, registration review, check-in, pickup pass, classroom operations, attendance correction review, parent assistance, incident reporting and emergency operations at WCAG 2 A/AA and WCAG 2.1 A/AA tags.
 - Browser emulation is not Safari or physical-device verification. iPhone, iPad, kiosk and assistive-technology testing remain launch gates.
 
 ## Evidence
@@ -27,6 +27,8 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 | Incident reporting | 1440 × 1000 | [`incident-reporting-1440.png`](screenshots/incident-reporting-1440.png) |
 | Emergency operations | 390 × 844 | [`emergency-operations-390.png`](screenshots/emergency-operations-390.png) |
 | Emergency operations | 1440 × 1000 | [`emergency-operations-1440.png`](screenshots/emergency-operations-1440.png) |
+| Pickup pass | 390 × 844 | [`pickup-pass-390.png`](screenshots/pickup-pass-390.png) |
+| Pickup pass | 1440 × 1000 | [`pickup-pass-1440.png`](screenshots/pickup-pass-1440.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
@@ -86,9 +88,17 @@ The circular `N` control visible in local captures is the Next.js development in
 - The administrative resolution section exposes the offline-record declaration and independent-review requirement before submission. Synthetic preview disables every mutation.
 - The interface explicitly says emergency parent broadcast is not simulated and directs operators to the approved church procedure until genuine backend delivery is verified. This avoids a false sense of delivery during a safety event.
 
+### Pickup pass
+
+- The parent pass leads with the authorization boundary: staff must scan the secure opaque QR and recheck the child, guardian permission and restrictions; the six-digit code is explicitly non-authoritative.
+- Sibling selection is independent and shows current attendance eligibility before issue, supporting a pass for only the children the receiving adult will collect.
+- The genuine QR, short code, selected child names, service and expiration remain together on both phone and desktop. The opaque secret is held only in component memory after issue/replacement and is not persisted to Firestore or browser storage.
+- Lost-pass replacement is presented as a clear revoke-and-replace operation with a required reason. Synthetic mode shows the complete layout while disabling issuance, refresh and replacement.
+- The mobile full-page capture shows the fixed quick-action bar at its viewport position; normal scrolling retains bottom safe-area padding. Physical Safari scanning, outdoor brightness and dynamic-type review remain required.
+
 ## Accessibility status
 
-Thirty-six browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the eight critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
+Forty browser checks pass across Chromium desktop and mobile emulation. Automated checks report no detected WCAG A/AA violations on the nine critical flows or the open mobile drawer. Existing controls use visible labels, semantic headings, status text in addition to color, an always-available skip link, and reduced-motion handling.
 
 Automated scanning cannot establish full conformance. Required manual evidence remains:
 
@@ -103,7 +113,7 @@ Automated scanning cannot establish full conformance. Required manual evidence r
 
 1. Build role-derived shells so parents receive the approved five-item navigation while staff retain the Ministry Desk.
 2. Replace synthetic portal adapters with loading, empty, permission-denied, degraded-connectivity and retry states backed by Firebase.
-3. Complete the parent pickup pass, check-in QR, notification inbox and contextual home screen.
+3. Complete the staff pickup scanner/checkout confirmation, check-in QR, notification inbox and contextual parent home screen; verify the parent pass on physical devices.
 4. Complete volunteer mobile assignments and the keyboard-equivalent desktop scheduling editor.
 5. Complete kiosk idle-reset, privacy curtain and printer feedback states on the selected church hardware.
 6. Add interactive branding preview and verify contrast for every allowed brand combination.
