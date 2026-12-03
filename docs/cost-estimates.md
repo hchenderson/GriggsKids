@@ -1,73 +1,96 @@
-# Cost estimates and controls
+# Hosting and operating cost estimates
 
-Last reviewed: 2026-11-30. Currency: USD. These are planning ranges, not a vendor quote. Google Cloud prices vary by region, usage shape and future pricing changes; validate the selected region in the calculator before enabling billing.
+Reviewed 2026-12-03 against official pricing. USD, before tax. These are planning models, not a quote, a spending cap, measured production usage, or billing authorization. No staging deployment exists. Several modeled features, including media processing, notifications and backups, are not operational yet; see [module status](module-status.md).
 
-Firebase App Hosting requires the Blaze pay-as-you-go plan, even when actual usage remains inside no-cost allowances. The current official [App Hosting cost guide](https://firebase.google.com/docs/app-hosting/costs) lists monthly no-cost allowances including 10 GiB App Hosting outgoing bandwidth, 2 million Cloud Run requests, 180,000 vCPU-seconds, 360,000 GiB-seconds and 2,500 Cloud Build minutes. It recommends budgets and Cloud Run spend caps. The [Firestore pricing page](https://cloud.google.com/firestore/pricing) lists one free default database per project with 50,000 reads, 20,000 writes, 20,000 deletes per day, 1 GiB storage and 10 GiB monthly outbound transfer; paid operations and storage apply beyond those quotas. FCM itself is [no-cost](https://firebase.google.com/products/cloud-messaging), but the functions/database work that prepares notifications is billable usage.
+## Approval and minimum cost
 
-## Assumptions
+App Hosting requires Blaze even when usage fits no-cost allowances. Scale-to-zero can make idle compute inexpensive, but image storage, secrets, jobs, recovery data and other services can still incur charges. There is no defensible guaranteed $0 monthly operating cost for this platform. Do not link a billing account or enable paid infrastructure until the owner approves the project, billing account, region and budget. [Firebase App Hosting costs](https://firebase.google.com/docs/app-hosting/costs)
 
-| Scenario | Active users | Monthly pattern | Approximate application usage |
-| --- | ---: | --- | --- |
-| Griggs — normal month | 250–500 | 8–10 ministry gatherings/week, 100–175 children, moderate parent app use | 1–3M Firestore reads, 100–350k writes, <10 GiB App Hosting transfer, 2–8 GiB private media |
-| Griggs — increased community engagement | 400–700 | Daily feed/inbox use and weekly image posts | 4–10M reads, 250–700k writes, 10–40 GiB transfer, 10–30 GiB media |
-| Special-event month | 500–1,200 | VBS/retreat registration, forms, daily check-in and notifications | 3–8M reads, 300k–1M writes, 10–35 GiB transfer, bursty Functions workload |
-| Multi-church — 10 similar organizations | 2,500–6,000 | Independent services, community, events and reports | 25–80M reads, 2–8M writes, 75–300 GiB transfer, 75–300 GiB media |
+The existing candidate `griggskids-abe36` was inspected on Spark. Development and CI remain local/emulator-only. Staging and eventual production must be separate projects, even if they share a billing account. Do not assume each project gets another allowance for services whose free tier is account-wide.
 
-The read assumptions deliberately include real-time roster/feed listener churn. Efficient pagination and narrow listeners can reduce them materially. Printed label traffic is not a cloud cost by itself, but queue polling can become read-heavy if implemented poorly.
+## Rate assumptions
 
-## Monthly planning ranges
+The model uses **regional Standard Firestore and Standard flat-namespace Storage in `us-central1`**, request-based compute, North American delivery and a 730-hour reference month. This is a calculation assumption, not approval of data location. Reprice for the chosen region, multi-region resilience, currency, negotiated discounts and actual SKUs before deployment.
 
-| Scenario | Google/Firebase planning range | Likely external services | Main uncertainty |
-| --- | ---: | --- | --- |
-| Griggs — normal month | **$0–$10** after a billing account is attached | **$0–$25** email, depending on provider/free tier; printer supplies/hardware excluded | App Hosting transfer, media storage and whether Firestore reads stay near daily free quotas |
-| Increased engagement | **$5–$35** | **$5–$40** email/image scanning if selected | Image egress and inefficient feed listeners dominate more than database writes |
-| Special-event month | **$5–$40** | **$5–$50** email; SMS only if explicitly adopted | Short-lived request/notification spikes, image uploads and form/report exports |
-| Ten churches | **$40–$250** | **$25–$250+** email/media scanning/support | App Hosting/media egress, per-tenant engagement, backup retention and operational tooling |
-
-These ranges assume `minInstances: 0`, moderate SSR caching, North American traffic, no paid SMS for routine notifications and no large video hosting. A single badly scoped real-time listener, uncompressed photo feed, runaway scheduled job or abusive request source can exceed the ranges.
-
-## Illustrative operation math
-
-The current Firestore Standard price shown for many US regions is $0.03 per 100,000 reads and $0.09 per 100,000 writes beyond free quota. Examples, before location/storage/network adjustments:
-
-- 5 million monthly reads with an illustrative 1.5 million monthly free-read equivalent: roughly 3.5 million billable reads, or about **$1.05**.
-- 800,000 monthly writes with an illustrative 600,000 monthly free-write equivalent: roughly 200,000 billable writes, or about **$0.18**.
-- 30 million reads and 4 million writes: approximately **$8.55 reads + $3.06 writes** beyond the same illustrative free equivalents.
-
-Daily quotas reset daily, so monthly multiplication is only a planning simplification: an event spike may exceed a daily allowance even when a monthly average appears below it. Index entry reads, aggregation/query shape, storage, backups and network transfer add cost.
-
-For App Hosting, the official example shows negligible hosting cost around 10,000 visits under its assumptions, while bandwidth becomes the dominant line item at very high visit volume. Griggs Kids should cache only public/static application assets—never authenticated child or medical content—so privacy limits how aggressively application responses can be cached.
-
-## Potential paid services
-
-| Service | Cost trigger | Decision/control |
+| Component | Rate used before free allowances | Official reference |
 | --- | --- | --- |
-| Firebase App Hosting / Cloud Run | Blaze required; bandwidth/compute/requests beyond allowances | Keep `minInstances: 0`, conservative maximums, CDN static assets, budgets and spend cap |
-| Firestore | Operations, index reads, storage, network, PITR/backups | Paginate, project minimal data, bound listeners, aggregate asynchronously, review indexes |
-| Cloud Functions v2 | Invocations/CPU/memory/network beyond allowance | Idempotent bounded jobs, max instances, batch work and retry caps |
-| Cloud Storage | Media/backup bytes, operations and egress | Compress images, strip metadata, thumbnails, lifecycle/retention policy, no video at launch |
-| Secret Manager | Active versions/access beyond allowance | Small secret set, intentional rotation and runtime caching consistent with guidance |
-| Cloud Logging/Monitoring | Ingest/retention beyond allowance | Structured redacted logs, sampling for routine success, short default retention unless policy requires more |
-| Identity Platform | Tier 1 above 50,000 MAU; MFA SMS per message | Griggs scale is below MAU charge; restrict SMS regions and budget MFA messages |
-| Email provider | Message volume/dedicated domain/features | Adapter supports provider choice; select after deliverability/privacy/cost review |
-| Media safety scanning | Provider/Function processing | Decide policy before parent photo uploads; budget per image if an external scanner is selected |
-| Backups/restore | Backup storage and restore GiB | Required for production despite cost; define retention and test restore |
+| App Hosting outgoing traffic | $0.20/GiB, treating all modeled traffic as uncached; cached rate is $0.15/GiB | [App Hosting](https://firebase.google.com/docs/app-hosting/costs) |
+| Request-based compute | $0.000024/vCPU-second; $0.0000025/GiB-second; $0.40/million requests | [Cloud Run](https://cloud.google.com/run/pricing) |
+| Firestore operations | $0.03/100,000 reads; $0.09/100,000 writes; $0.01/100,000 deletes | [Firestore regional pricing](https://cloud.google.com/firestore/pricing) |
+| Firestore storage and recovery | About $0.15/GiB-month for database/indexes or PITR; $0.03/GiB-month for backup storage; restore $0.20/GiB | [Firestore regional pricing](https://cloud.google.com/firestore/pricing) |
+| Private object storage and delivery | About $0.02/GiB-month stored; $0.12/GiB internet delivery at the modeled tier; $0.005/1,000 Class A and $0.0004/1,000 Class B operations | [Cloud Storage](https://cloud.google.com/storage/pricing) |
+| Build, artifacts, logging | $0.006/build-minute; $0.10/GB-month artifacts; $0.50/GiB log ingestion; longer log retention extra | [App Hosting underlying services](https://firebase.google.com/docs/app-hosting/costs) |
+| Scheduled jobs | $0.10/job per 31 days; paused jobs still count | [Cloud Scheduler](https://cloud.google.com/scheduler/pricing) |
+| Secrets | About $0.06/active version-month at one location and $0.03/10,000 accesses; disabled versions still count | [Secret Manager](https://cloud.google.com/secret-manager/pricing) |
 
-The official [Identity Platform pricing](https://cloud.google.com/identity-platform/pricing) currently provides 50,000 Tier 1 monthly active users at no charge, then per-MAU pricing; phone/MFA messages are region-priced. Email/social sign-in at anticipated church scale should remain inside that MAU tier, but administrator SMS MFA can still create message charges.
+Free allowances can materially reduce the estimates below. Firestore's 50,000 reads, 20,000 writes and 20,000 deletes reset **daily**, not monthly, and apply to one database per project; backup/PITR/restore and TTL deletion are not covered by its free quota. A busy Sunday can exceed the daily quota despite low monthly totals. [Firestore billing](https://firebase.google.com/docs/firestore/pricing)
 
-## Cost controls required before staging
+App Hosting provides 10 GiB/month of outgoing bandwidth allowance. Scheduler's three free jobs and Secret Manager's six versions/10,000 accesses are shared at billing-account scope. The model deliberately subtracts **none** of these allowances, avoiding promises about unused quota on a shared account. [App Hosting](https://firebase.google.com/docs/app-hosting/costs), [Scheduler](https://cloud.google.com/scheduler/pricing), [Secret Manager](https://cloud.google.com/secret-manager/pricing)
 
-1. Attach billing only after explicit approval and set a small staging budget with alerts at 50%, 80%, 100% and forecasted overage.
-2. Apply an App Hosting/Cloud Run spend cap where available, plus conservative instance maximums.
-3. Keep staging synthetic and scale-test with bounded fixtures; never copy production data.
-4. Add monitoring for Firestore reads/writes, Storage egress, Functions invocations/errors/retries, App Hosting bandwidth and logging volume.
-5. Use cursor pagination and bounded real-time listeners; unsubscribe on organization switch/background/navigation.
-6. Store thumbnails for feeds; fetch original private media only on explicit view.
-7. Batch/dedupe notifications and weekly digests; never poll printers or inboxes at high frequency.
-8. Put hard per-run limits and idempotency on Scheduler, migration, export and retention jobs.
-9. Review indexes quarterly; remove unused composite indexes after evidence and backup.
-10. Export billing data or monthly SKU reports and reconcile actual cost against these scenarios.
+## Illustrative monthly workload
 
-## Minimum infrastructure cost
+These synthetic assumptions describe possible future usage, not church records. Ten churches means ten isolated organizations within one application/database deployment, not ten separately deployed stacks. The event column is a complete event-month scenario, not a surcharge on the single-church column. Counts include a provisional allowance for authorization reads, audit writes, retries, listeners and maintenance, but must be replaced with measured staging usage. No large video hosting is included. This revision replaces the earlier broad ranges and monthly free-quota approximation with reproducible pre-allowance inputs; its smaller routine scenario is not a new claim about actual Griggs attendance or a reduction in supported product scope.
 
-There is no fixed Firebase App Hosting subscription fee described in the current pricing guide, but a billing account is mandatory and pay-as-you-go charges are possible. A lightly used Griggs deployment can plausibly remain near no-cost allowances, yet the approved operating budget must not be **$0**: set a practical alert/spend policy that allows critical Sunday operations while detecting runaway usage. External email, hardware, labels, domain registration, policy/legal review and staff time are outside Firebase estimates.
+| Input | Griggs, routine | More community activity | Special-event month | Ten churches |
+| --- | ---: | ---: | ---: | ---: |
+| Active adult accounts / children | 150 / 100 | 500 / 200 | 450 / 400 | 1,500 / 1,000 |
+| Document reads / writes / deletes | 300k / 60k / 10k | 1.5m / 300k / 30k | 1m / 300k / 30k | 4m / 800k / 80k |
+| Server requests, including callable functions | 50k | 250k | 150k | 750k |
+| App Hosting traffic, GiB | 10 | 50 | 25 | 150 |
+| Private media delivered / stored, GiB | 5 / 5 | 80 / 40 | 20 / 10 | 200 / 100 |
+| Media Class A / Class B operations | 1k / 20k | 5k / 160k | 2k / 40k | 10k / 400k |
+| Firestore database plus indexes, GiB | 1 | 3 | 2 | 10 |
+
+For compute, assume each request consumes one second at one vCPU and 0.5 GiB, with no concurrency discount. This is not a latency measurement. Each scenario additionally reserves 100 build minutes, 5 GB of artifact storage, four scheduled jobs, four active secret versions, 10,000 secret accesses and 1 GiB of logs. These common inputs cost $2.27 before allowances. Actual deployment-image sizes, cold starts and processing durations remain unmeasured.
+
+The recovery model reserves seven full database-sized backup copies plus one database-sized PITR allocation. Actual billed incremental/retained bytes must be measured. This is a cost provision, not an implemented or tested backup policy.
+
+| Modeled subtotal, before allowances | Griggs, routine | More community activity | Special-event month | Ten churches |
+| --- | ---: | ---: | ---: | ---: |
+| Compute | $1.28 | $6.41 | $3.85 | $19.24 |
+| Firestore operations and live data | $0.30 | $1.17 | $0.87 | $3.43 |
+| App Hosting bandwidth | $2.00 | $10.00 | $5.00 | $30.00 |
+| Private storage, operations and delivery | $0.71 | $10.49 | $2.63 | $26.21 |
+| Backup/PITR provision | $0.36 | $1.08 | $0.72 | $3.60 |
+| Common build/operations inputs | $2.27 | $2.27 | $2.27 | $2.27 |
+| **Modeled total** | **$6.92** | **$31.42** | **$15.34** | **$84.75** |
+| Proposed monthly planning reserve, not a cap | $20–40 | $60–100 | $40–75 | $150–250 |
+
+Totals use unrounded intermediate values. The reserves are engineering estimates for uncertainty and excluded services, not provider prices or reliable upper bounds. Budget staging separately; an initial $10–25 monthly reserve is a proposal only. Sustained abuse, an expensive job or large media traffic can exceed these ranges.
+
+Preserve the earlier high-engagement envelope as a stress case: ten churches with 6,000 active adults, 80 million reads, eight million writes, 800,000 deletes, three million server requests, 300 GiB each of App Hosting traffic/media delivery/media storage, 30 GiB database/indexes, 50,000 Class A and one million Class B operations. The same model produces **$228.45/month before allowances**, excluding the services below; a provisional $400–700 reserve provides headroom but is not a ceiling. This is why pilot measurements matter more than a single low-traffic estimate.
+
+To reproduce the arithmetic, for each scenario use:
+
+```text
+compute = requests * (0.000024 + 0.5 * 0.0000025 + 0.40 / 1_000_000)
+firestore = reads/100_000*0.03 + writes/100_000*0.09
+          + deletes/100_000*0.01 + databaseGiB*0.15
+media = storedGiB*0.02 + deliveredGiB*0.12
+      + classA/1_000*0.005 + classB/1_000*0.0004
+recovery = databaseGiB * (7*0.03 + 0.15)
+total = compute + firestore + appGiB*0.20 + media + recovery + 2.27
+```
+
+## Additional services and exclusions
+
+- FCM itself has no usage charge, but delivery workers, recipient reads, retries and status writes consume backend resources. Standard email/password authentication is supported without an additional product charge; Identity Platform and SMS have separate pricing. No external email provider is configured or included in the model. [Firebase pricing](https://firebase.google.com/pricing)
+- App Check's chosen reCAPTCHA provider has its own assessment pricing. The published PAYG tier has 10,000 free assessments, then $8 for 10,001–100,000; larger usage has additional charges. The free threshold is shared across the provider's organization, not each Griggs application organization. Confirm the exact provider/tier and token refresh traffic before budgeting; this is excluded from the subtotal. [reCAPTCHA pricing](https://cloud.google.com/security/products/recaptcha)
+- Email plan/minimums, a custom domain, GitHub paid-plan/security features and CI overages, Apple program requirements if selected, monitoring extras, taxes and professional support require separate quotes. Printers, labels, tablets, local-agent electricity and internet are not hosting costs.
+- Database/network egress beyond allowances, cross-region transfer, extra image-processing time, SMS MFA, retained/quarantined originals, soft-deleted objects, restore drills and extended audit retention can add costs. Do not remove safeguarding records or weaken authorization to fit a budget.
+
+## Repository review and cost controls
+
+Observed settings, not deployed guarantees:
+
+- `apphosting.yaml`: 512 MiB, concurrency 40, minimum zero and maximum ten instances. `functions/src/index.ts`: `us-central1`, 512 MiB, concurrency 40 and maximum 20 instances **per function**, not a platform-wide cap.
+- `functions/src/scheduled/maintenance.ts`: one 15-minute expiry job, maximum one instance and at most 400 records per run. Backlog/age alerts and catch-up testing are still needed.
+- Pickup context bounds child-grant reads at 50, while the service listener is not yet paginated. Broader operation screens also need bounded service/date queries and complete pagination; do not silently omit authorized records to save reads.
+- Keep realtime listeners scoped to the current service and assigned rooms, detach on navigation/logout, and use cursors for history. Reconnects, changed results, index reads and security-rule document lookups can add billed reads. [Firestore query billing](https://cloud.google.com/firestore/pricing)
+- Public versioned assets can use CDN caching. Do not cache private child/medical records or raw pickup credentials to reduce bandwidth. Media needs consent-aware compression, metadata removal and a retention policy before uploads open.
+- Use feed thumbnails, explicit original-media loading, bounded/deduplicated notification jobs and backoff for printers/inboxes. Set per-run limits and retry budgets for migration, export and retention work; retain immutable audit evidence. Review unused indexes and artifact cleanup with recovery requirements before removing anything. Intentional secret rotation must account for retained disabled versions.
+- Measure read/write counts per successful workflow, transaction retries, p95 duration, image sizes, reconnects and deployment artifacts using synthetic staging data. Reconcile against the actual billing report after the first week, Sunday peak and special event.
+
+After authorization, propose separate staging/production alerts at 50%, 80%, 100% and forecasted 100%, with at least two responsible recipients. **Alerts-only budgets do not stop spending.** Supported spend caps are a separate configuration and can interrupt operations; do not enable automatic shutdown of live safeguarding workflows without an approved contingency. No budget, cap or alert has been configured by this work. [Cloud Billing budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)
+
+Before staging: approve the billing account, region, environment IDs, reserve and recipients; verify currently applicable quotas/SKUs; configure monitoring; then run a synthetic workload and revise this estimate. Do not buy commitments or disable security checks based on this preliminary model.

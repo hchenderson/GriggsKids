@@ -11,8 +11,8 @@ The interface uses synthetic records only. Never import or enter real child info
 - Parent account creation that grants no record access before administrative approval.
 - Transactional attendance lifecycle with authoritative timestamps, idempotency, state validation, and audit history.
 - Distinct pre-check, on-site check-in, physical handoff, pickup request, and checkout states.
-- Short-lived, high-entropy pickup credentials with rate-limited verification, partial-child authorization, revocation, restriction override, and single-use checkout verification.
-- Live check-in, classroom, family, volunteer, community, calendar, and reporting experiences using synthetic preview data.
+- Short-lived, high-entropy pickup credentials with rate-limited verification, partial-child authorization, revocation, restrictions that override credential possession, and single-use checkout verification.
+- Check-in, classroom, family, volunteer, community, calendar, and reporting previews using synthetic data; these are not complete live operational workflows.
 - Per-request organization membership checks and prompt revocation through Firestore membership documents.
 - Firestore and Storage rules that default-deny, isolate organizations, and split medical/pickup details from ordinary child records.
 - Offline contingency page that never claims cached child records are authoritative.
@@ -57,9 +57,20 @@ npm run test:e2e:live
 
 ## Firebase environments
 
-Use four separate Firebase/Google Cloud projects—development, testing, staging, and production. Copy `.firebaserc.example` to `.firebaserc` and replace the placeholder project IDs. Do not reuse databases, buckets, Auth tenants, service accounts, App Check registrations, Scheduler jobs, or secrets between environments.
+Use four isolated environments: development and testing must use local emulators with non-production synthetic identities; the live callable/browser harness forces a `demo-` project identity. Staging and production require two distinct authorized Firebase/Google Cloud projects. Do not point development/test aliases at either cloud environment. Do not reuse databases, buckets, Auth users, service accounts, App Check registrations, Scheduler jobs, or secrets between staging and production. Project creation and billing still require explicit approval.
 
 Detailed setup and release steps are in [deployment.md](docs/deployment.md). Architecture, trust boundaries, and the organization-scoped data model are documented in [architecture.md](docs/architecture.md) and [data-model.md](docs/data-model.md).
+
+## Continuation and operational planning
+
+- [Current handoff and blockers](docs/handoff.md)
+- [Requirements completion matrix](docs/requirements-traceability.md)
+- [Persistent development checklist](docs/development-checklist.md)
+- [Cost assumptions and controls](docs/cost-estimates.md)
+- [Sunday rehearsal checklists](docs/sunday-operations.md)
+- [Planning Center transition gates](docs/planning-center-transition.md)
+
+The operating guides are preparation documents, not approval for live child supervision, real-data imports or production activation.
 
 ## Security reporting
 
