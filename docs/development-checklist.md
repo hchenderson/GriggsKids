@@ -36,7 +36,8 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Implement retry-safe non-overlapping pickup-pass issuance, parent-scoped context, partial-sibling QR passes, rate-threshold denial and concurrent replacement/replay integration coverage.
 - [x] Revalidate current credential and versioned guardian authority at final checkout; bind staff, actual room, attendance revision and idempotent release evidence; preserve guardian identity on staff replacement.
 - [x] Clear parent pickup state at session/service/connectivity boundaries and wire genuine Firebase sign-out.
-- [ ] Verify the pickup-release-hardening branch through all local gates, new production-build live-emulator browser workflows, CI and artifact-only CodeQL before merge/tag.
+- [x] Verify pickup-release-hardening implementation `72c8721` through all local gates, new production-build live-emulator browser workflows, PR CI `47064384172` and zero-result CodeQL `47064384115`.
+- [ ] Merge PR #18 only after final documentation checks; verify post-merge CI/SARIF and create `v0.7.0-pickup-release-hardening`.
 - [x] Pass local hardening gates: lint, strict types, 25 unit tests, 22 callable workflows, 31 rule tests, 40 preview browser tests, 4 production-build live-emulator browser/axe tests, builds and zero-vulnerability audit.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.

@@ -16,6 +16,7 @@ Last updated: 2026-12-03. This handoff covers pickup-release hardening on `phase
 | Last published release before this milestone | `v0.6.0-emergency-operations` |
 | Candidate release | `v0.7.0-pickup-release-hardening`; resolve its eventual commit with `git rev-parse v0.7.0-pickup-release-hardening^{commit}` |
 | Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#17](https://github.com/hchenderson/GriggsKids/pull/17) are merged; hardening must not merge until every required check, including the new live-browser gate, passes |
+| Hardening review | [PR #18](https://github.com/hchenderson/GriggsKids/pull/18), implementation commit `72c872173d884922145f7b840595574e4e04cdcf`; final merge/release identity is recorded by the candidate tag after post-merge verification |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -82,7 +83,8 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Storage rules | 7 passed, including future/expired/revoked guardian photo grants |
 | Browser/accessibility | 40 preview tests plus 4 production-build live-emulator tests passed across desktop and iPhone-sized Chromium; axe reported no violations in the tested flows |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
-| CodeQL | Verified pickup-base `main` run `46794303563` passed; downloaded SARIF contained 0 results. Hardening still requires PR and post-merge analysis before tagging. |
+| GitHub CI | Hardening implementation run `47064384172` passed quality, security-rules, callable-integration, browser and live-browser on Node 22; documentation refresh and post-merge runs must also pass |
+| CodeQL | Hardening implementation run `47064384115` passed; downloaded SARIF contained 0 results. Inspect the final documentation/merge artifacts again before tagging. |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or deployable pickup pepper found; the harness contains only its explicitly labeled synthetic emulator value |
 | Safari / physical devices | Not performed |
 
