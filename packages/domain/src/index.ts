@@ -339,16 +339,21 @@ export function getNextAttendanceState(
   return transitionByAction[action][currentState] ?? null;
 }
 
+export const DocumentIdSchema = z.string().min(1).max(128).refine(
+  (value) => !value.includes("/") && value !== "." && value !== "..",
+  { message: "A single document identifier is required." }
+);
+
 export const TransitionAttendanceInputSchema = z
   .object({
-    organizationId: z.string().min(1).max(128),
-    serviceInstanceId: z.string().min(1).max(128),
-    childId: z.string().min(1).max(128),
+    organizationId: DocumentIdSchema,
+    serviceInstanceId: DocumentIdSchema,
+    childId: DocumentIdSchema,
     action: z.enum(attendanceActions),
     idempotencyKey: z.string().uuid(),
-    classroomId: z.string().min(1).max(128).optional(),
+    classroomId: DocumentIdSchema.optional(),
     reason: z.string().trim().min(3).max(500).optional(),
-    pickupVerificationId: z.string().min(1).max(128).optional(),
+    pickupVerificationId: z.string().uuid().optional(),
     pickupRelease: z
       .object({
         verificationMethod: z.enum([

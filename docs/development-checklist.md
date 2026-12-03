@@ -11,7 +11,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Create and push `v0.1.0-foundation`.
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
-- [x] Verify pull requests #10–#16 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
+- [x] Verify pull requests #10–#17 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
 - [x] Create and push verified milestone tags through `v0.6.0-emergency-operations`.
 
 ## Infrastructure
@@ -34,9 +34,14 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Recheck pickup restrictions during issue, verification, replacement and final checkout.
 - [x] Implement idempotent lost-credential replacement that revokes the old credential.
 - [x] Implement retry-safe non-overlapping pickup-pass issuance, parent-scoped context, partial-sibling QR passes, rate-threshold denial and concurrent replacement/replay integration coverage.
+- [x] Revalidate current credential and versioned guardian authority at final checkout; bind staff, actual room, attendance revision and idempotent release evidence; preserve guardian identity on staff replacement.
+- [x] Clear parent pickup state at session/service/connectivity boundaries and wire genuine Firebase sign-out.
+- [x] Verify pickup-release-hardening implementation `72c8721` through all local gates, new production-build live-emulator browser workflows, PR CI `47064384172` and zero-result CodeQL `47064384115`.
+- [ ] Merge PR #18 only after final documentation checks; verify post-merge CI/SARIF and create `v0.7.0-pickup-release-hardening`.
+- [x] Pass local hardening gates: lint, strict types, 25 unit tests, 22 callable workflows, 31 rule tests, 40 preview browser tests, 4 production-build live-emulator browser/axe tests, builds and zero-vulnerability audit.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.
-- [x] Add Firestore critical-boundary tests and Storage private-media/revocation tests (29 passing on the current branch).
+- [x] Add Firestore critical-boundary tests and Storage private-media/revocation/effective-date tests (31 passing on the current branch).
 - [x] Add callable emulator integration harness for Auth + Functions + Firestore with synthetic-only secret override.
 - [x] Build registration review UI and live Firebase adapter with an explicit synthetic disabled state.
 - [ ] Wire parent pre-check-in, on-site check-in, handoff and release UI to callable commands.

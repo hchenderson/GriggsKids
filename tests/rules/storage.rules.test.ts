@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { getBytes, ref, uploadBytes } from "firebase/storage";
 import { afterAll, afterEach, beforeAll, describe, it } from "vitest";
 
@@ -141,6 +141,31 @@ describe("private media storage rules", () => {
         { contentType: "image/jpeg" }
       )
     );
+  });
+
+  it("requires an effective, unexpired guardian grant for private child photographs", async () => {
+    await seed();
+    const path = "organizations/org-a/children/child-1/profile/photo.jpg";
+    const grantPath = "organizations/org-a/children/child-1/access/parent-1";
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await uploadBytes(ref(context.storage(), path), new Uint8Array([255, 216, 255]), { contentType: "image/jpeg" });
+      await setDoc(doc(context.firestore(), grantPath), {
+        status: "active", recordViewAllowed: true,
+        effectiveAt: Timestamp.fromMillis(Date.now() - 60_000), expiresAt: null
+      });
+    });
+    const storage = environment.authenticatedContext("parent-1", { email_verified: true }).storage();
+    await assertSucceeds(getBytes(ref(storage, path)));
+    for (const change of [
+      { effectiveAt: Timestamp.fromMillis(Date.now() + 3600_000), expiresAt: null },
+      { effectiveAt: null, expiresAt: Timestamp.fromMillis(Date.now() - 60_000) },
+      { effectiveAt: null, expiresAt: null, status: "revoked" }
+    ]) {
+      await environment.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), grantPath), change, { merge: true });
+      });
+      await assertFails(getBytes(ref(storage, path)));
+    }
   });
 
   it("keeps incident evidence uploads closed until the inspection pipeline exists", async () => {

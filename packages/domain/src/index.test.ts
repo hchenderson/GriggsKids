@@ -56,6 +56,15 @@ describe("attendance lifecycle", () => {
     expect(result.success).toBe(false);
   });
 
+  it("rejects document paths and traversal markers in attendance scope", () => {
+    const base = { organizationId: "org", serviceInstanceId: "service", childId: "child", classroomId: "room", action: "precheck", idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083" };
+    for (const key of ["organizationId", "serviceInstanceId", "childId", "classroomId"]) {
+      for (const value of ["../child", "one/two/three", ".", ".."]) {
+        expect(TransitionAttendanceInputSchema.safeParse({ ...base, [key]: value }).success).toBe(false);
+      }
+    }
+  });
+
   it("requires receiving-adult and verification details for checkout", () => {
     const base = {
       organizationId: "org-1",
@@ -63,7 +72,7 @@ describe("attendance lifecycle", () => {
       childId: "child-1",
       action: "complete_checkout" as const,
       idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083",
-      pickupVerificationId: "verification-1"
+      pickupVerificationId: "c16cb9f7-069d-4a8e-8737-722433ff78da"
     };
 
     expect(TransitionAttendanceInputSchema.safeParse(base).success).toBe(false);

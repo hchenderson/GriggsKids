@@ -1,6 +1,6 @@
 # Deployment runbook
 
-Repository delivery is connected; Firebase staging is deliberately not deployed. The private repository is `https://github.com/hchenderson/GriggsKids`; verified `main` is `4daf739a945db3c507127bf34748593fc356ca48`, the baseline tag is `v0.1.0-foundation`, and the latest verified release is `v0.6.0-emergency-operations`. GitHub Actions and Dependabot are active. CodeQL analysis can run, but GitHub rejects SARIF uploads because GitHub Code Security is not enabled for the private repository's current plan. The workflow therefore retains its SARIF as a private seven-day artifact; GitHub's code-scanning alert interface remains unavailable. GitHub also returned HTTP 403 when configuring private-repository branch protection/rules because that feature requires GitHub Pro for this repository; it must not be made public as a workaround. GitHub documents that [private SARIF upload requires GitHub Code Security](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads#upload-fails-because-github-code-security-is-disabled).
+Repository delivery is connected; Firebase staging is deliberately not deployed. The private repository is `https://github.com/hchenderson/GriggsKids`; the verified base for pickup-release hardening is `111feee223a60b1d793dcc41f22e0fb4a14e027e` (PR #17), the baseline tag is `v0.1.0-foundation`, and the last published release before this milestone is `v0.6.0-emergency-operations`. The next candidate tag is `v0.7.0-pickup-release-hardening`, only after its PR and post-merge checks pass. GitHub Actions and Dependabot are active. CodeQL analysis can run, but GitHub rejects SARIF uploads because GitHub Code Security is not enabled for the private repository's current plan. The workflow therefore retains its SARIF as a private seven-day artifact; GitHub's code-scanning alert interface remains unavailable. GitHub also returned HTTP 403 when configuring private-repository branch protection/rules because that feature requires GitHub Pro for this repository; it must not be made public as a workaround. GitHub documents that [private SARIF upload requires GitHub Code Security](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads#upload-fails-because-github-code-security-is-disabled).
 
 ## Verified infrastructure inventory
 
@@ -85,9 +85,14 @@ npm run test:integration
 npm run functions:build
 npm run build
 npm run test:e2e
+npm run test:e2e:live
 ```
 
 Do not deploy a commit with skipped/failing checks. Rule tests must exercise the exact checked-in `firestore.rules` and `storage.rules`.
+
+Run emulator suites sequentially: they share local ports and clear only their explicit synthetic test project. The callable and live-browser harness uses the Firebase `demo-` project prefix, which disables access to non-emulated resources for that project. Live browser tests force every Firebase public config value, refuse a missing local emulator harness, never reuse an existing server and build the production application before testing. CI has a separate required `live-browser` job. Traces contain only synthetic records and are retained privately for seven days on failure.
+
+Pickup hardening changes credential evidence: old credentials/verifications without membership/grant/staff/attendance versions must not authorize release. There is no deployed database to migrate at present. In any future pre-release rehearsal, revoke old synthetic passes, issue replacements with current grants and rescan. Do not backfill versions to make old release evidence valid. Staff-assisted replacement preserves the authorized guardian. The staff scanner UI remains incomplete; backend verification alone is not an operational release station.
 
 ## Deploy backend resources
 
@@ -125,7 +130,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 ## Current deployment status
 
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
-- Emulator Firestore and Storage rules: verified on the active emergency milestone; 29 tests pass.
+- Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
 - Firebase rules/functions/index deployment: not performed.
 - App Hosting backend/rollout: not created.
 - Staging URL: none.

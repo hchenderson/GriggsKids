@@ -74,6 +74,7 @@ export type PickupContext = {
   }>;
   activeCredentials: Array<{
     credentialId: string;
+    requiresReplacement: boolean;
     authorizedChildIds: string[];
     shortCode: string;
     expiresAt: string;

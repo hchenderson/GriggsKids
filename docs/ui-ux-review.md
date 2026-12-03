@@ -1,6 +1,6 @@
 # UI/UX review
 
-Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic preview records. This is an implementation review, not evidence of physical-device approval.
+Reviewed through 2026-12-03 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic records; the newest pickup captures use real local emulator workflows. This is not evidence of physical-device approval.
 
 ## Verification method
 
@@ -29,10 +29,21 @@ Reviewed 2026-12-01 against the approved hybrid direction: **Ministry Companion*
 | Emergency operations | 1440 × 1000 | [`emergency-operations-1440.png`](screenshots/emergency-operations-1440.png) |
 | Pickup pass | 390 × 844 | [`pickup-pass-390.png`](screenshots/pickup-pass-390.png) |
 | Pickup pass | 1440 × 1000 | [`pickup-pass-1440.png`](screenshots/pickup-pass-1440.png) |
+| Live-emulator parent pickup | 1280 × 720 | [`pickup-live-desktop.png`](screenshots/pickup-live-desktop.png) |
+| Live-emulator parent pickup | 390 × 664 | [`pickup-live-mobile.png`](screenshots/pickup-live-mobile.png) |
 
 The circular `N` control visible in local captures is the Next.js development indicator. It is not rendered by a production build.
 
 ## Findings and changes made
+
+### Pickup-release hardening and live sessions
+
+- New production-build tests sign in through the real UI, issue and replace a pass through callable Functions, verify persisted credential evidence, go offline/reconnect, sign out and check that no child/pass remains. A separate delayed-response test revokes membership after backend issuance and proves the response cannot restore private UI state.
+- A displayable pass now precedes selection/replacement controls on narrow screens, reducing the scroll to the QR. The desktop two-column layout is preserved.
+- Sign-out is functional rather than decorative; configured accounts are no longer labeled “Demo Admin.” The account trigger's visible and accessible names match, and navigation/pass landmarks have distinct accessible names.
+- Enabled controls no longer animate through low-opacity disabled colors; hover color transitions remain. Full axe checks pass in both live desktop/mobile flows without suppressing rules.
+- Screenshots were recaptured after returning to the top and clearing axe-induced focus, at CSS pixel scale. They were visually inspected. Fixed mobile navigation appears at the viewport boundary in the full-page image; normal scrolling keeps the QR and controls reachable. Physical browser chrome and assistive technology still need testing.
+- The QR in these captures belongs only to a disposable synthetic emulator record. No cloud child records, account credentials or production secrets are pictured.
 
 ### Parent registration
 

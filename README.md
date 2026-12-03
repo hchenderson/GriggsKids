@@ -50,7 +50,10 @@ npm run build
 npm run test:rules
 npm run test:integration
 npm run test:e2e
+npm run test:e2e:live
 ```
+
+`test:e2e:live` builds the production application with forced local-only configuration, then exercises genuine Firebase Auth, Firestore and callable workflows in the `demo-griggs-kids-integration-test` project. It must not run alongside other emulator suites on the same ports. It verifies parent pickup issuance/replacement, offline clearing, sign-out and late-response revocation on desktop and mobile Chromium. These are synthetic emulator tests, not staging, Safari or physical-device evidence.
 
 ## Firebase environments
 

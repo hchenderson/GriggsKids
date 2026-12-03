@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { deleteApp as deleteAdminApp, getApps as getAdminApps, initializeApp as initializeAdminApp } from "firebase-admin/app";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
-import { FieldValue, getFirestore as getAdminFirestore } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, getFirestore as getAdminFirestore } from "firebase-admin/firestore";
 import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   connectAuthEmulator,
@@ -14,7 +14,7 @@ import {
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-const projectId = "griggs-kids-integration-test";
+const projectId = "demo-griggs-kids-integration-test";
 const adminAppName = "griggs-kids-callable-integration-admin";
 const clientApps: FirebaseApp[] = [];
 
@@ -131,6 +131,151 @@ describe("callable safeguarding workflows", () => {
 
   afterAll(async () => {
     await deleteAdminApp(adminApp);
+  });
+
+  async function pickupFixture() {
+    const organizationId = `org-release-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const childId = "child-1";
+    const classroomId = "room-1";
+    const parent = await createVerifiedClient("guardian");
+    const teacher = await createVerifiedClient("teacher");
+    const orgRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = orgRef.collection("serviceInstances").doc(serviceInstanceId);
+    const childRef = orgRef.collection("children").doc(childId);
+    const accessRef = childRef.collection("access").doc(parent.uid);
+    const attendanceRef = serviceRef.collection("attendance").doc(childId);
+    await Promise.all([
+      orgRef.set({ status: "active" }),
+      orgRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      orgRef.collection("members").doc(teacher.uid).set(membership({ organizationId, userId: teacher.uid, roles: ["teacher", "parent"], assignedClassroomIds: [classroomId] })),
+      serviceRef.set({ name: "Synthetic service", status: "open" }),
+      childRef.set({ status: "active", preferredName: "Synthetic Child" }),
+      accessRef.set({ organizationId, userId: parent.uid, childId, status: "active", pickupAllowed: true, permissionVersion: 1, effectiveAt: null, expiresAt: null }),
+      attendanceRef.set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }))
+    ]);
+    const scope = { organizationId, serviceInstanceId, childId };
+    const issueInput = { organizationId, serviceInstanceId, childIds: [childId], idempotencyKey: randomUUID() };
+    const issue = () => parent.call<{ credential: string }>("issuePickupCredential", issueInput);
+    const verify = (credential: string, idempotencyKey: string = randomUUID()) => teacher.call<{ verificationId: string }>("verifyPickupCredential", { ...scope, credential, idempotencyKey });
+    const checkoutInput = (verificationId: string) => ({
+      ...scope, action: "complete_checkout", idempotencyKey: randomUUID(), pickupVerificationId: verificationId,
+      pickupRelease: { verificationMethod: "digital_credential", receivingAdultName: "Synthetic Guardian" }
+    });
+    return { ...scope, classroomId, parent, teacher, orgRef, serviceRef, childRef, accessRef, attendanceRef, issueInput, issue, verify, checkoutInput };
+  }
+
+  it.each([
+    "pass replacement", "grant revocation", "membership revocation", "future grant", "expired grant",
+    "grant version", "membership version", "credential expiry", "verification expiry", "inactive child", "closed service"
+  ])("denies final release after post-scan %s without consuming verification", async (change) => {
+    const f = await pickupFixture();
+    const issued = await f.issue();
+    const credentialId = issued.credential.split(".")[0]!;
+    const verification = await f.verify(issued.credential);
+    const verificationRef = f.serviceRef.collection("pickupVerifications").doc(verification.verificationId);
+    if (change === "pass replacement") await f.parent.call("replacePickupCredential", {
+      organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId,
+      credentialId, idempotencyKey: randomUUID(), reason: "Synthetic lost pass"
+    });
+    if (change === "grant revocation") await f.accessRef.update({ status: "revoked" });
+    if (change === "membership revocation") await f.orgRef.collection("members").doc(f.parent.uid).update({ status: "revoked" });
+    if (change === "future grant") await f.accessRef.update({ effectiveAt: Timestamp.fromMillis(Date.now() + 3600_000) });
+    if (change === "expired grant") await f.accessRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    if (change === "grant version") await f.accessRef.update({ permissionVersion: 2 });
+    if (change === "membership version") await f.orgRef.collection("members").doc(f.parent.uid).update({ permissionVersion: 2 });
+    if (change === "credential expiry") await f.serviceRef.collection("pickupCredentials").doc(credentialId).update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    if (change === "verification expiry") await verificationRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    if (change === "inactive child") await f.childRef.update({ status: "archived" });
+    if (change === "closed service") await f.serviceRef.update({ status: "closed" });
+    await expect(f.teacher.call("transitionAttendance", f.checkoutInput(verification.verificationId)))
+      .rejects.toMatchObject({ code: expect.stringMatching(/^functions\/(permission-denied|failed-precondition)$/) });
+    expect((await verificationRef.get()).get("consumedAt")).toBeNull();
+    expect((await f.attendanceRef.get()).get("state")).toBe("present");
+    expect((await f.serviceRef.collection("pickupReleases").get()).empty).toBe(true);
+    // Retrying an already successful scan must not resurrect its authority either.
+    await expect(f.verify(issued.credential, verification.verificationId)).rejects.toBeDefined();
+    if (change !== "verification expiry") await expect(f.issue()).rejects.toBeDefined();
+  });
+
+  it("binds verification and retries to the actual room, releasing staff and unchanged evidence", async () => {
+    const f = await pickupFixture();
+    const otherStaff = await createVerifiedClient("other-staff");
+    const otherStaffRef = f.orgRef.collection("members").doc(otherStaff.uid);
+    await otherStaffRef.set({ ...membership({ organizationId: f.organizationId, userId: otherStaff.uid, roles: ["volunteer"], assignedClassroomIds: ["unrelated-room"] }), additionalPermissions: ["attendance.checkout"] });
+    const issued = await f.issue();
+    const verifyInput = { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, childId: f.childId, credential: issued.credential, idempotencyKey: randomUUID() };
+    await expect(otherStaff.call("verifyPickupCredential", verifyInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const verified = await f.verify(issued.credential);
+    await expect(f.verify(issued.credential, verified.verificationId)).resolves.toEqual(verified);
+    const wrongSecret = `${issued.credential.split(".")[0]}.${"A".repeat(43)}`;
+    await expect(f.verify(wrongSecret, verified.verificationId)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const release = f.checkoutInput(verified.verificationId);
+    await expect(otherStaff.call("transitionAttendance", { ...release, classroomId: "unrelated-room" })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(f.teacher.call("transitionAttendance", { ...release, classroomId: "unrelated-room" })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await otherStaffRef.update({ assignedClassroomIds: [f.classroomId] });
+    await expect(otherStaff.call("transitionAttendance", release)).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ permissionVersion: 2 });
+    await expect(f.teacher.call("transitionAttendance", release)).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    const refreshed = await f.verify(issued.credential);
+    await f.attendanceRef.update({ revision: 2 });
+    await expect(f.teacher.call("transitionAttendance", f.checkoutInput(refreshed.verificationId))).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    const finalVerification = await f.verify(issued.credential);
+    const finalRelease = f.checkoutInput(finalVerification.verificationId);
+    const result = await f.teacher.call("transitionAttendance", finalRelease);
+    await expect(f.teacher.call("transitionAttendance", finalRelease)).resolves.toEqual(result);
+    await expect(otherStaff.call("transitionAttendance", finalRelease)).rejects.toMatchObject({ code: "functions/already-exists" });
+    await expect(f.teacher.call("transitionAttendance", { ...finalRelease, pickupRelease: { ...finalRelease.pickupRelease, receivingAdultName: "Different Adult" } })).rejects.toMatchObject({ code: "functions/already-exists" });
+    await expect(f.verify(issued.credential)).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    expect((await f.serviceRef.collection("pickupReleases").get()).size).toBe(1);
+  });
+
+  it("rejects premature grants and implicit admin guardianship, and serializes first issuance", async () => {
+    const f = await pickupFixture();
+    await f.accessRef.update({ effectiveAt: Timestamp.fromMillis(Date.now() + 3600_000) });
+    await expect(f.issue()).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(f.parent.call("getPickupContext", { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId })).resolves.toMatchObject({ children: [] });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
+    await expect(f.teacher.call("issuePickupCredential", f.issueInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.accessRef.update({ effectiveAt: null });
+    const outcomes = await Promise.allSettled([
+      f.issue(), f.parent.call("issuePickupCredential", { ...f.issueInput, idempotencyKey: randomUUID() })
+    ]);
+    expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect((await f.serviceRef.collection("pickupCredentials").get()).size).toBe(1);
+    const credential = (await f.serviceRef.collection("pickupCredentials").get()).docs[0]!;
+    // A staff-assisted replacement preserves the authorized guardian; it cannot create staff pickup rights.
+    const replacementInput = { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, credentialId: credential.id, idempotencyKey: randomUUID(), reason: "Synthetic staff-assisted replacement" };
+    await f.teacher.call("replacePickupCredential", replacementInput);
+    expect((await f.serviceRef.collection("pickupCredentials").doc(replacementInput.idempotencyKey).get()).get("issuedTo")).toBe(f.parent.uid);
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["parent"] });
+    await expect(f.teacher.call("replacePickupCredential", replacementInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
+    await f.accessRef.update({ status: "revoked" });
+    await expect(f.teacher.call("replacePickupCredential", replacementInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("binds deterministic secrets to the organization and denies scanning before physical handoff", async () => {
+    const f = await pickupFixture();
+    const secondOrgId = `${f.organizationId}-second`;
+    const secondOrg = db.collection("organizations").doc(secondOrgId);
+    const secondService = secondOrg.collection("serviceInstances").doc(f.serviceInstanceId);
+    const secondChild = secondOrg.collection("children").doc(f.childId);
+    for (const person of [f.parent, f.teacher]) {
+      await secondOrg.collection("members").doc(person.uid).set({ ...(await f.orgRef.collection("members").doc(person.uid).get()).data(), organizationId: secondOrgId });
+    }
+    await secondOrg.set({ status: "active" });
+    await secondService.set({ status: "open" });
+    await secondChild.set((await f.childRef.get()).data()!);
+    await secondChild.collection("access").doc(f.parent.uid).set({ ...(await f.accessRef.get()).data(), organizationId: secondOrgId });
+    await secondService.collection("attendance").doc(f.childId).set({ ...(await f.attendanceRef.get()).data(), organizationId: secondOrgId });
+    const first = await f.issue();
+    const second = await f.parent.call<{ credential: string }>("issuePickupCredential", { ...f.issueInput, organizationId: secondOrgId });
+    expect(first.credential).not.toBe(second.credential);
+    await expect(f.teacher.call("verifyPickupCredential", { organizationId: secondOrgId, serviceInstanceId: f.serviceInstanceId, childId: f.childId, credential: first.credential, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.attendanceRef.update({ state: "checked_in" });
+    await expect(f.verify(first.credential)).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await expect(f.parent.call("issuePickupCredential", { ...f.issueInput, childIds: ["nested/child/path"] })).rejects.toMatchObject({ code: "functions/invalid-argument" });
   });
 
   it("submits and explicitly approves a non-enumerating parent registration", async () => {
@@ -276,6 +421,8 @@ describe("callable safeguarding workflows", () => {
         recordViewAllowed: true,
         checkInAllowed: true,
         pickupAllowed: true,
+        permissionVersion: 1,
+        effectiveAt: null,
         expiresAt: null
       });
     await serviceRef.set({ status: "open" });
@@ -444,6 +591,8 @@ describe("callable safeguarding workflows", () => {
           childId,
           status: "active",
           pickupAllowed: true,
+          permissionVersion: 1,
+          effectiveAt: null,
           recordViewAllowed: true,
           checkInAllowed: true,
           expiresAt: null
