@@ -3,6 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { FeatureKey } from "@griggs-kids/domain";
+import { signOut } from "firebase/auth";
 import {
   Bell,
   CalendarDays,
@@ -32,6 +33,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { demoOrganization } from "@/lib/demo-data";
+import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -149,10 +151,22 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+
+  async function endSession() {
+    setSessionError(null);
+    try {
+      if (isFirebaseConfigured()) await signOut(getFirebaseServices().auth);
+      // A full navigation discards every mounted module's in-memory private state.
+      window.location.replace("/sign-in");
+    } catch {
+      setSessionError("Sign-out did not complete. Keep this device with you and try again.");
+    }
+  }
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
+      <aside aria-label="Ministry navigation" className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
         <SidebarContent />
       </aside>
 
@@ -219,11 +233,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
-                <Button className="pl-2" variant="ghost">
-                  <span className="grid size-8 place-items-center rounded-full bg-ocean-100 text-xs font-extrabold text-ocean-700">
-                    DA
+                <Button aria-label={isFirebaseConfigured() ? "Your account menu" : "Demo Admin account menu"} className="pl-2" variant="ghost">
+                  <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-ocean-100 text-xs font-extrabold text-ocean-700">
+                    <UsersRound aria-hidden="true" className="size-4" />
                   </span>
-                  <span className="hidden sm:inline">Demo Admin</span>
+                  <span className="hidden sm:inline">{isFirebaseConfigured() ? "Your account" : "Demo Admin"}</span>
                   <ChevronDown aria-hidden="true" className="size-4" />
                 </Button>
               </DropdownMenu.Trigger>
@@ -234,10 +248,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   sideOffset={8}
                 >
                   <DropdownMenu.Label className="px-3 py-2 text-xs text-slate-500">
-                    Ministry administrator · Demo
+                    {isFirebaseConfigured() ? "Organization account" : "Ministry administrator · Demo"}
                   </DropdownMenu.Label>
                   <DropdownMenu.Separator className="my-2 h-px bg-slate-100" />
-                  <DropdownMenu.Item className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50">
+                  <DropdownMenu.Item onSelect={() => { void endSession(); }} className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 outline-none hover:bg-slate-50 focus:bg-slate-50">
                     <LogOut aria-hidden="true" className="size-4" /> Sign out
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
@@ -249,6 +263,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           id="main-content"
           className="mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
         >
+          {sessionError ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{sessionError}</p> : null}
           {children}
         </main>
       </div>

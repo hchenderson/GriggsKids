@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-12-01. This handoff includes the in-progress pickup-credential-lifecycle milestone on `phase-ii/pickup-credential-lifecycle`. It is not a production-readiness declaration.
+Last updated: 2026-12-03. This handoff covers pickup-release hardening on `phase-ii/pickup-release-hardening`, following merged PR #17. It is not a production-readiness declaration.
 
 ## Repository
 
@@ -11,18 +11,25 @@ Last updated: 2026-12-01. This handoff includes the in-progress pickup-credentia
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Active milestone branch | `phase-ii/pickup-credential-lifecycle` |
-| Current verified main | `4daf739a945db3c507127bf34748593fc356ca48` |
-| Latest release | `v0.6.0-emergency-operations` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#16](https://github.com/hchenderson/GriggsKids/pull/16) are merged; the pickup-credential branch must remain unmerged until every required check passes |
+| Milestone branch | `phase-ii/pickup-release-hardening` |
+| Verified base main | `111feee223a60b1d793dcc41f22e0fb4a14e027e` |
+| Last published release before this milestone | `v0.6.0-emergency-operations` |
+| Candidate release | `v0.7.0-pickup-release-hardening`; resolve its eventual commit with `git rev-parse v0.7.0-pickup-release-hardening^{commit}` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#17](https://github.com/hchenderson/GriggsKids/pull/17) are merged; hardening must not merge until every required check, including the new live-browser gate, passes |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
-Do not merge a milestone until quality, security-rules, callable-integration, browser and artifact-only CodeQL pass. Dependabot pull requests are independent and must not be merged without changelog, compatibility and full-suite review.
+Do not merge a milestone until quality, security-rules, callable-integration, browser, live-browser and artifact-only CodeQL pass. Inspect SARIF rather than assuming a successful analysis means no findings. Dependabot pull requests are independent and must not be merged without changelog, compatibility and full-suite review.
 
 ## Application milestone
 
 Implemented in this branch:
+
+- Final checkout transaction revalidates the credential, current guardian membership, explicit effective/unexpired grant, permission versions and child status; a replaced pass or revoked guardian cannot reuse an earlier scan.
+- Verification binds actual assigned room, physical attendance, staff identity/version and attendance revision. Room changes require a dedicated transfer; attendance retries bind actor and full release evidence.
+- Organization-bound structured secret derivation, fixed per-guardian overlap lock, no implicit admin guardianship, and staff replacement that preserves the original guardian.
+- Genuine Firebase sign-out, full-navigation state disposal, pickup session/service/offline/expiry clearing, and rejection of stale responses after revocation.
+- A production-build browser harness against local Auth/Firestore/Functions emulators with forced demo-only configuration, real callable mutations and a dedicated CI gate.
 
 - Non-enumerating parent family registration with a safe unconfigured preview and verified-Auth submission path.
 - Live authorized registration queue and explicit child-by-child administrative grant review.
@@ -67,15 +74,15 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Formatting/diff integrity | `git diff --check` passed |
 | ESLint | Passed with zero warnings |
 | Strict TypeScript | Passed |
-| Unit tests | 24 passed |
-| Callable integration | 8 synthetic end-to-end workflows passed against Auth, Functions and Firestore emulators |
+| Unit tests | 25 passed |
+| Callable integration | 22 synthetic workflows passed against Auth, Functions and Firestore emulators, including 11 post-scan authorization changes |
 | Firebase Functions build | Passed |
 | Production Next.js build | Passed; 23 static routes generated |
-| Firestore rules | 23 passed |
-| Storage rules | 6 passed |
-| Browser/accessibility | 40 passed across Chromium desktop and iPhone-sized Chromium emulation |
+| Firestore rules | 24 passed, including server-only credential/lock/verification boundaries and authorized read-only release evidence |
+| Storage rules | 7 passed, including future/expired/revoked guardian photo grants |
+| Browser/accessibility | 40 preview tests plus 4 production-build live-emulator tests passed across desktop and iPhone-sized Chromium; axe reported no violations in the tested flows |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
-| CodeQL | Verified emergency-release `main` artifact-only security-extended analysis passed; downloaded SARIF contained 0 results. The active pickup branch still requires its PR analysis. |
+| CodeQL | Verified pickup-base `main` run `46794303563` passed; downloaded SARIF contained 0 results. Hardening still requires PR and post-merge analysis before tagging. |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or deployable pickup pepper found; the harness contains only its explicitly labeled synthetic emulator value |
 | Safari / physical devices | Not performed |
 
@@ -100,6 +107,9 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 ## External dependency checklist
 
 ### Software implementation
+
+- The parent pass now has real-emulator frontend/backend evidence, but the staff scanner, live checkout confirmation, printed credentials and receiving-adult verification UI remain unfinished. Do not use a backend-only release command as a production release station.
+- Legacy test passes lacking version evidence fail closed; replace and rescan instead of backfilling authority.
 
 - Extend callable coverage to two-client check-in; pickup issuance, replacement, replay, rate threshold and partial-sibling release now pass locally but still require staging/physical-device verification.
 - Build incident attachment inspection, audit, retention/legal-hold controls and a restricted viewer before enabling evidence uploads.

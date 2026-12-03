@@ -25,7 +25,7 @@ Applicants submit a free-form household reference for staff reconciliation. The 
 
 ### Unauthorized child release
 
-Digital tokens use 256 bits of randomness and are stored as HMAC digests. Short codes do not authorize release. Staff verification is rate-limited and creates a two-minute, single-use verification. Checkout rechecks child restrictions and records releasing staff, method, time, receiving adult when applicable, and any approved exception.
+Digital tokens use a 256-bit HMAC-derived secret over an organization-bound, operation-tagged tuple and are stored only as HMAC digests. Short codes do not authorize release. Staff verification is rate-limited and creates a two-minute, single-use verification bound to the staff identity, permission version and attendance revision. Checkout transactionally rechecks credential expiry/revocation, current guardian membership/grant versions, effective/expiry times, child status, actual assigned classroom and pickup restrictions. It records the credential, authorized guardian, releasing staff, method, time, receiving adult and any approved exception. Possession of an old scan cannot outlive a replaced pass or revoked guardian grant.
 
 ### Stale roles
 

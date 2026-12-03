@@ -30,6 +30,9 @@ service firebase.storage {
         && firestore.exists(path)
         && firestore.get(path).data.status == 'active'
         && firestore.get(path).data.recordViewAllowed == true
+        && (!('effectiveAt' in firestore.get(path).data)
+          || firestore.get(path).data.effectiveAt == null
+          || firestore.get(path).data.effectiveAt <= request.time)
         && (!('expiresAt' in firestore.get(path).data)
           || firestore.get(path).data.expiresAt == null
           || firestore.get(path).data.expiresAt > request.time);

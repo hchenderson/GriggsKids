@@ -31,6 +31,7 @@ organizations/{orgId}/
     attendanceCorrectionRequests/{correctionId}
     pickupCredentials/{credentialId}
     pickupCredentialOperations/{idempotencyKey}
+    pickupCredentialOwners/{guardianId}
     pickupVerifications/{idempotencyKey}
     pickupReleases/{releaseId}
   volunteers/{uid}
@@ -87,6 +88,8 @@ The ordinary child document contains minimum operational identity data: legal/pr
 List screens should use a deliberately minimal projection collection if Firestore query patterns would otherwise expose unnecessary fields. Never put secrets, raw pickup tokens, complete background-check reports, or legal documents on a child profile.
 
 ## Historical immutability
+
+Pickup credentials snapshot `membershipVersion` and a `grantVersions` child-ID map. A positive grant version and valid effective/expiry timestamps are mandatory for release authority. `pickupCredentialOwners` is a server-only contention lock, not an access grant. Verifications bind the verifying staff member, staff permission version, attendance revision and credential ID. Releases preserve both the credential and authorized guardian IDs alongside the physical receiving-adult evidence. Credential, lock, operation and verification documents deny direct client reads/writes for every role. Release evidence is client-read-only for active organization administrators or an explicit `attendance.read` grant; ordinary parents, teachers, volunteers and devices cannot read it. Legacy credentials/verifications without version evidence fail closed; replace passes and rescan rather than backfilling release authority.
 
 Service instances, published schedules, consent form versions, attendance transitions, incident amendments, pickup releases, exports, and audit records retain historical snapshots. Corrections append amendments; they do not erase the original actor, time, or value.
 

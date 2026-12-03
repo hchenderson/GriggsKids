@@ -1,7 +1,7 @@
 # Threat model
 
-Last reviewed: 2026-12-01
-Scope: local baseline plus Phase II safeguarding, incident and emergency-operation milestones
+Last reviewed: 2026-12-03
+Scope: local baseline plus Phase II safeguarding, incident, emergency and pickup-release-hardening milestones
 Method: asset/trust-boundary abuse-case review informed by [OWASP ASVS 5.0.0](https://asvs.owasp.org/) and the current [Firebase security checklist](https://firebase.google.com/support/guides/security-checklist). This is not a claim of ASVS certification or an independent penetration test.
 
 ## Security objectives
@@ -101,6 +101,15 @@ Additional boundaries exist between Firebase projects, organizations within a pr
 | T-32 | Emergency roster includes a pre-check-in, unrelated room is exposed, concurrent updates hide a missing person, or one administrator self-approves offline reconciliation | Critical safeguarding/privacy/integrity | Activation queries only `present`/`pickup_requested`; nested reads and callable reconciliation are assigned-room scoped; person/headcount revisions are transactional and idempotent; resolution scans every snapshot subject; offline use requires a distinct active administrator | Domain, Rules, callable and browser tests cover physical-only snapshot counts, cross-room denial, stale subject revision, simultaneous headcount, early-resolution denial, self-review denial and direct-write denial | Verify deployed latency/reconnect behavior; support partitioned activation above 440 subjects; approve printed procedure and run a physical tabletop; genuine parent delivery remains unimplemented |
 
 ## Findings addressed in this milestone
+
+- Review of the merged pickup milestone found that final checkout consumed a verification without re-reading its source credential or guardian grant. The final transaction now rechecks both, including permission versions, effective times and expiry. The earlier restriction-only check was not sufficient to close the entire scan-to-release authorization gap.
+- Direct-API tests cover post-scan pass replacement, guardian grant/membership revocation, future/expired grants, changed permission versions, credential/verification expiry, inactive children and closed services without consuming the verification or creating a release.
+- Verification is limited to physical attendance in the staff member's actual room. Final release binds the same staff identity, staff permission version and attendance revision. Caller-supplied rooms cannot redirect ordinary attendance transitions.
+- Secret derivation now binds the organization with structured encoding; overlapping first issuance uses a fixed transactional lock. Scan retries validate the secret and current authority again, and checkout retries bind the actor and full release evidence.
+- The former inert sign-out menu now performs Firebase sign-out and full navigation. Pickup state is cleared on sign-out, revoked membership, service switch, expiry and disconnection; late results cannot repopulate a cleared session.
+- Storage child-photo reads now enforce grant effective dates as well as expiry and revocation. The new test verifies allowed current access followed by denial for each changed authorization condition. Release evidence remains read-only for authorized administrators; tests preserve that intended policy while denying every client mutation.
+
+These changes follow [OWASP's per-request authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) and use [Firestore serializable transactions](https://firebase.google.com/docs/firestore/transaction-data-contention) to make authorization reads and the release write part of the same operation. Staging latency, deployed App Check and physical handoff procedures still need verification.
 
 - Registration approval now requires an active reviewer with `registration.review`, denies self-review, resolves every proposed child exactly once and creates explicit independent grants. Imported/existing records still grant no access automatically.
 - Registration approval increments existing membership, household and child permission versions instead of resetting them, preserving revocation/change ordering for re-approved accounts.

@@ -64,6 +64,9 @@ async function seed(): Promise<void> {
       userId: "kiosk-1",
       roles: ["kiosk"]
     });
+    for (const [userId, role] of [["printer-1", "printing_agent"], ["owner-1", "organization_owner"], ["platform-1", "platform_admin"]]) {
+      await setDoc(doc(db, `organizations/org-a/members/${userId}`), { ...member, userId, roles: [role] });
+    }
     await setDoc(doc(db, "organizations/org-a/children/child-1"), {
       preferredName: "Sample Child",
       activeClassroomId: "room-a"
@@ -253,6 +256,29 @@ describe("organization isolation rules", () => {
         state: "checked_out"
       })
     );
+  });
+
+  it("protects server-only pickup records and preserves authorized read-only release evidence", async () => {
+    await seed();
+    const paths = ["pickupCredentials", "pickupCredentialOwners", "pickupCredentialOperations", "pickupVerifications", "pickupReleases", "attendanceOperations"];
+    await environment.withSecurityRulesDisabled(async (context) => {
+      for (const path of paths) {
+        await setDoc(doc(context.firestore(), `organizations/org-a/serviceInstances/service-1/${path}/synthetic-record`), { synthetic: true });
+      }
+    });
+    for (const uid of ["parent-1", "teacher-1", "volunteer-1", "admin-1", "owner-1", "platform-1", "kiosk-1", "printer-1"]) {
+      const db = environment.authenticatedContext(uid, { email_verified: true }).firestore();
+      for (const path of paths) {
+        const ref = doc(db, `organizations/org-a/serviceInstances/service-1/${path}/synthetic-record`);
+        if (path === "pickupReleases" && ["admin-1", "owner-1"].includes(uid)) {
+          await assertSucceeds(getDoc(ref));
+        } else {
+          await assertFails(getDoc(ref));
+        }
+        await assertFails(setDoc(ref, { consumedAt: null }));
+        await assertFails(getDocs(collection(db, `organizations/org-b/serviceInstances/service-1/${path}`)));
+      }
+    }
   });
 
   it("restricts attendance-correction review records to administrators", async () => {

@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 const secretPath = resolve("functions/.secret.local");
 const syntheticSecret =
   "PICKUP_TOKEN_PEPPER=integration-only-never-deploy-synthetic-pepper\n";
+const browserMode = process.argv.includes("--browser");
 
 let createdSecretFile = false;
 try {
@@ -34,8 +35,8 @@ try {
       "--only",
       "auth,firestore,functions",
       "--project",
-      "griggs-kids-integration-test",
-      "vitest run --config vitest.integration.config.ts"
+      "demo-griggs-kids-integration-test",
+      browserMode ? "playwright test --config playwright.live.config.ts" : "vitest run --config vitest.integration.config.ts"
     ],
     { env: process.env, stdio: "inherit" }
   );

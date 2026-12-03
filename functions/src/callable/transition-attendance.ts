@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import {
   AttendanceRecordSchema,
   getNextAttendanceState,
@@ -11,6 +13,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireCurrentPickupCredential, requirePickupRoom } from "../core/pickup-authorization.js";
 
 const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecord>> = {
   pre_checked_in: "preCheckedInAt",
@@ -34,6 +37,7 @@ export const transitionAttendance = onCall(
 
     const input = parsed.data;
     const uid = request.auth!.uid;
+    const requestHash = createHash("sha256").update(JSON.stringify([uid, input])).digest("hex");
     const db = getFirestore();
     const organizationRef = db.collection("organizations").doc(input.organizationId);
     const membershipRef = organizationRef.collection("members").doc(uid);
@@ -54,19 +58,23 @@ export const transitionAttendance = onCall(
       if (existingOperation.exists) {
         if (
           existingOperation.get("childId") !== input.childId ||
-          existingOperation.get("action") !== input.action
+          existingOperation.get("action") !== input.action ||
+          existingOperation.get("actorId") !== uid ||
+          existingOperation.get("requestHash") !== requestHash
         ) {
           throw new HttpsError(
             "already-exists",
             "This idempotency key was already used for a different attendance operation."
           );
         }
-        return existingOperation.get("result") as { state: AttendanceState; revision: number };
       }
 
       const serviceSnapshot = await transaction.get(serviceRef);
       if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
         throw new HttpsError("failed-precondition", "The selected service is unavailable.");
+      }
+      if (input.action === "complete_checkout" && serviceSnapshot.get("status") !== "open") {
+        throw new HttpsError("failed-precondition", "The selected service is not open for pickup.");
       }
 
       const attendanceSnapshot = await transaction.get(attendanceRef);
@@ -79,9 +87,9 @@ export const transitionAttendance = onCall(
         current = currentResult.data;
       }
 
-      const isParentOnly = membership.roles.includes("parent") &&
-        !membership.roles.some((role) => role === "organization_owner" || role === "ministry_admin");
-      if (isParentOnly) {
+      const isOrganizationAdmin = membership.roles.some((role) => role === "organization_owner" || role === "ministry_admin");
+      const isGuardianAction = ["precheck", "arrive_on_site", "cancel"].includes(input.action);
+      if (isGuardianAction && !isOrganizationAdmin) {
         const accessRef = organizationRef
           .collection("children")
           .doc(input.childId)
@@ -89,37 +97,39 @@ export const transitionAttendance = onCall(
           .doc(uid);
         const accessSnapshot = await transaction.get(accessRef);
         const accessExpiresAt = accessSnapshot.get("expiresAt") as Timestamp | null | undefined;
+        const accessEffectiveAt = accessSnapshot.get("effectiveAt") as Timestamp | null | undefined;
         if (
           !accessSnapshot.exists ||
           accessSnapshot.get("status") !== "active" ||
           accessSnapshot.get("checkInAllowed") !== true ||
-          (accessExpiresAt instanceof Timestamp && accessExpiresAt.toMillis() <= Date.now())
+          (accessExpiresAt != null && (!(accessExpiresAt instanceof Timestamp) || accessExpiresAt.toMillis() <= Date.now())) ||
+          (accessEffectiveAt != null && (!(accessEffectiveAt instanceof Timestamp) || accessEffectiveAt.toMillis() > Date.now()))
         ) {
           throw new HttpsError("permission-denied", "You are not authorized to check in this child.");
         }
       }
 
+      // Never let an attendance transition silently become a room transfer.
+      const classroomId = current ? current.classroomId : input.classroomId ?? null;
+      if (!isGuardianAction) requirePickupRoom(membership, classroomId);
+      if (current && input.classroomId !== undefined && input.classroomId !== current.classroomId) {
+        throw new HttpsError("failed-precondition", "Use the authorized classroom transfer workflow to change rooms.");
+      }
+      if (existingOperation.exists) {
+        // A retry acknowledges an already committed result; it never releases again.
+        return existingOperation.get("result") as { state: AttendanceState; revision: number };
+      }
+
       const nextState = getNextAttendanceState(current?.state ?? null, input.action);
       if (!nextState) {
-        throw new HttpsError(
-          "failed-precondition",
-          `The ${input.action} action is not allowed from ${current?.state ?? "no attendance record"}.`
-        );
+        throw new HttpsError("failed-precondition", `The ${input.action} action is not allowed from ${current?.state ?? "no attendance record"}.`);
+      }
+      if (["present", "pickup_requested", "checked_out"].includes(nextState) && !classroomId) {
+        throw new HttpsError("failed-precondition", "A classroom is required for physical attendance.");
       }
 
-      const classroomId = input.classroomId ?? current?.classroomId ?? null;
-      const isAssignedClassroomStaff =
-        membership.roles.includes("teacher") &&
-        !membership.roles.includes("ministry_admin") &&
-        !membership.roles.includes("organization_owner");
-      if (
-        isAssignedClassroomStaff &&
-        classroomId !== null &&
-        !membership.assignedClassroomIds.includes(classroomId)
-      ) {
-        throw new HttpsError("permission-denied", "This classroom is not assigned to you.");
-      }
-
+      let verifiedGuardianId: string | null = null;
+      let verifiedCredentialId: string | null = null;
       if (input.action === "complete_checkout") {
         const canOverride = hasPermission(
           membership.roles,
@@ -175,12 +185,22 @@ export const transitionAttendance = onCall(
           if (
             !verificationSnapshot.exists ||
             verificationSnapshot.get("childId") !== input.childId ||
+            verificationSnapshot.get("verifiedBy") !== uid ||
+            verificationSnapshot.get("staffPermissionVersion") !== membership.permissionVersion ||
+            verificationSnapshot.get("attendanceRevision") !== current?.revision ||
             verificationSnapshot.get("consumedAt") !== null ||
-            !expiresAt ||
+            !(expiresAt instanceof Timestamp) ||
             expiresAt.toMillis() <= Date.now()
           ) {
             throw new HttpsError("failed-precondition", "Pickup verification is invalid or expired.");
           }
+          const credentialId: unknown = verificationSnapshot.get("credentialId");
+          if (typeof credentialId !== "string" || !credentialId || credentialId.includes("/")) {
+            throw new HttpsError("failed-precondition", "Pickup verification has no valid credential.");
+          }
+          const credential = await transaction.get(serviceRef.collection("pickupCredentials").doc(credentialId));
+          verifiedGuardianId = await requireCurrentPickupCredential(transaction, organizationRef, credential, input.childId, Date.now());
+          verifiedCredentialId = credentialId;
           transaction.update(verificationRef, {
             consumedAt: FieldValue.serverTimestamp(),
             consumedBy: uid
@@ -236,6 +256,8 @@ export const transitionAttendance = onCall(
             childId: input.childId,
             releasedBy: uid,
             verificationId: input.pickupVerificationId ?? null,
+            credentialId: verifiedCredentialId,
+            authorizedGuardianId: verifiedGuardianId,
             verificationMethod: input.pickupRelease!.verificationMethod,
             receivingAdultName: input.pickupRelease!.receivingAdultName,
             receivingAdultRelationship:
@@ -249,6 +271,7 @@ export const transitionAttendance = onCall(
       const result = { state: nextState, revision };
       transaction.create(operationRef, {
         actorId: uid,
+        requestHash,
         childId: input.childId,
         action: input.action,
         result,

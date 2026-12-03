@@ -22,6 +22,7 @@
     "test:rules": "firebase emulators:exec --only firestore,storage --project griggs-kids-rules-test 'vitest run --config vitest.rules.config.ts'",
     "test:integration": "npm run functions:build && node scripts/run-callable-integration.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:live": "npm run functions:build && node scripts/run-callable-integration.mjs --browser",
     "functions:build": "npm run build -w @griggs-kids/domain && npm run build -w @griggs-kids/functions",
     "emulators": "firebase emulators:start",
     "validate": "npm run typecheck && npm run test && npm run functions:build && npm run build"
