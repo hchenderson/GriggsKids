@@ -1,6 +1,6 @@
 # Phase II handoff
 
-Last updated: 2026-12-03. This handoff covers pickup-release hardening on `phase-ii/pickup-release-hardening`, following merged PR #17. It is not a production-readiness declaration.
+Last updated: 2026-12-03. This handoff covers pickup-release hardening merged through PR #18. It is not a production-readiness declaration. Subsequent documentation-only commits do not change the application release identity below.
 
 ## Repository
 
@@ -11,12 +11,12 @@ Last updated: 2026-12-03. This handoff covers pickup-release hardening on `phase
 | Default branch | `main` |
 | Verified baseline | `7dd9801fae6f150f0977f2f0dfe2f1cb29a492b9` |
 | Baseline release | `v0.1.0-foundation` |
-| Milestone branch | `phase-ii/pickup-release-hardening` |
-| Verified base main | `111feee223a60b1d793dcc41f22e0fb4a14e027e` |
-| Last published release before this milestone | `v0.6.0-emergency-operations` |
-| Candidate release | `v0.7.0-pickup-release-hardening`; resolve its eventual commit with `git rev-parse v0.7.0-pickup-release-hardening^{commit}` |
-| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#17](https://github.com/hchenderson/GriggsKids/pull/17) are merged; hardening must not merge until every required check, including the new live-browser gate, passes |
-| Hardening review | [PR #18](https://github.com/hchenderson/GriggsKids/pull/18), implementation commit `72c872173d884922145f7b840595574e4e04cdcf`; final merge/release identity is recorded by the candidate tag after post-merge verification |
+| Application branch | `main` |
+| Application milestone commit | `ad72b547c75b6170c9c207cf5323ee4b493f966c` |
+| Previous release | `v0.6.0-emergency-operations` |
+| Release tag | `v0.7.0-pickup-release-hardening`; resolve its application commit with `git rev-parse v0.7.0-pickup-release-hardening^{commit}` |
+| Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#18](https://github.com/hchenderson/GriggsKids/pull/18) are merged |
+| Hardening review | [PR #18](https://github.com/hchenderson/GriggsKids/pull/18) merged only after all six final-head checks passed; its final-head CodeQL artifact contained 0 results |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
 | CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
 
@@ -24,7 +24,7 @@ Do not merge a milestone until quality, security-rules, callable-integration, br
 
 ## Application milestone
 
-Implemented in this branch:
+Implemented in this application milestone:
 
 - Final checkout transaction revalidates the credential, current guardian membership, explicit effective/unexpired grant, permission versions and child status; a replaced pass or revoked guardian cannot reuse an earlier scan.
 - Verification binds actual assigned room, physical attendance, staff identity/version and attendance revision. Room changes require a dedicated transfer; attendance retries bind actor and full release evidence.
@@ -83,12 +83,14 @@ The authoritative completion matrix is [`requirements-traceability.md`](requirem
 | Storage rules | 7 passed, including future/expired/revoked guardian photo grants |
 | Browser/accessibility | 40 preview tests plus 4 production-build live-emulator tests passed across desktop and iPhone-sized Chromium; axe reported no violations in the tested flows |
 | Dependency audit | 0 known vulnerabilities at `high` threshold and above; npm reported 0 total |
-| GitHub CI | Hardening implementation run `47064384172` passed quality, security-rules, callable-integration, browser and live-browser on Node 22; documentation refresh and post-merge runs must also pass |
-| CodeQL | Hardening implementation run `47064384115` passed; downloaded SARIF contained 0 results. Inspect the final documentation/merge artifacts again before tagging. |
+| GitHub CI | Final PR-head run [47065105089](https://github.com/hchenderson/GriggsKids/actions/runs/47065105089) and post-merge run [47206412432](https://github.com/hchenderson/GriggsKids/actions/runs/47206412432) passed quality, security-rules, callable-integration, browser and live-browser on Node 22 |
+| CodeQL | Final PR-head run [47065105001](https://github.com/hchenderson/GriggsKids/actions/runs/47065105001) and post-merge run [47206412134](https://github.com/hchenderson/GriggsKids/actions/runs/47206412134) passed; both downloaded SARIF artifacts contained 0 results |
 | Secret/source scan | No matching private key, GitHub token, Firebase Admin key or deployable pickup pepper found; the harness contains only its explicitly labeled synthetic emulator value |
 | Safari / physical devices | Not performed |
 
 Responsive synthetic-data screenshots and review evidence are in [`ui-ux-review.md`](ui-ux-review.md). The structured security analysis and unresolved launch risks are in [`threat-model.md`](threat-model.md).
+
+The documentation follow-up refreshes [cost estimates](cost-estimates.md) with explicit pre-allowance arithmetic, a high-engagement stress case, current official prices and unconfigured cost controls. It adds five [Sunday rehearsal checklists](sunday-operations.md) and a [Planning Center transition guide](planning-center-transition.md). Neither guide authorizes real-data imports, live child operations, billing changes or production activation. The application tag remains at the tested PR #18 commit; subsequent documentation commits run the same CI gates without moving that tag.
 
 ## Firebase
 
@@ -119,6 +121,7 @@ No unrelated Firebase project was modified. No cloud API, project, billing link,
 - Implement genuine emergency parent notification fan-out/delivery tracking, a partitioned snapshot path above 440 subjects, and staging reconnect/failure verification before operational use.
 - Complete every remaining item in [`development-checklist.md`](development-checklist.md), preserving the status classifications in the traceability matrix.
 - Continue inspecting artifact-only CodeQL SARIF on every milestone; PR #12's final artifact contained zero results after its file-race finding was corrected.
+- Review the outstanding Dependabot Actions upgrades against official compatibility guidance: the current green workflows emit Node 20 action-runtime/setup-java v4 deprecation warnings. No dependency upgrade or test bypass was included in this release.
 
 ### Firebase configuration
 

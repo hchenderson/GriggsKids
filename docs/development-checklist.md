@@ -11,8 +11,9 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Create and push `v0.1.0-foundation`.
 - [x] Enable CI, CodeQL and Dependabot workflows.
 - [x] Record GitHub private branch-rule limitation (GitHub Pro required; repository must remain private).
-- [x] Verify pull requests #10–#17 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
-- [x] Create and push verified milestone tags through `v0.6.0-emergency-operations`.
+- [x] Verify pull requests #10–#18 and each post-merge main run; the latest downloaded CodeQL SARIF contained 0 results. Dependabot pull requests remain independent and unmerged.
+- [x] Create and push verified milestone tags through `v0.7.0-pickup-release-hardening`.
+- [ ] Review Dependabot Actions upgrades and resolve runtime/setup-java deprecations through the full existing CI gate.
 
 ## Infrastructure
 
@@ -37,7 +38,7 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [x] Revalidate current credential and versioned guardian authority at final checkout; bind staff, actual room, attendance revision and idempotent release evidence; preserve guardian identity on staff replacement.
 - [x] Clear parent pickup state at session/service/connectivity boundaries and wire genuine Firebase sign-out.
 - [x] Verify pickup-release-hardening implementation `72c8721` through all local gates, new production-build live-emulator browser workflows, PR CI `47064384172` and zero-result CodeQL `47064384115`.
-- [ ] Merge PR #18 only after final documentation checks; verify post-merge CI/SARIF and create `v0.7.0-pickup-release-hardening`.
+- [x] Merge PR #18 after final checks, verify post-merge CI `47206412432` and zero-result CodeQL `47206412134`, and push `v0.7.0-pickup-release-hardening` at `ad72b547c75b6170c9c207cf5323ee4b493f966c`.
 - [x] Pass local hardening gates: lint, strict types, 25 unit tests, 22 callable workflows, 31 rule tests, 40 preview browser tests, 4 production-build live-emulator browser/axe tests, builds and zero-vulnerability audit.
 - [x] Implement revision- and capacity-aware room transfer without changing lifecycle state.
 - [x] Tighten assigned-classroom child/attendance rules.
@@ -107,7 +108,9 @@ Update this file at every verified milestone. A checked item means the stated ev
 - [ ] Complete PWA cache/update/push/shared-device tests.
 - [ ] Complete Chromium/Safari-compatible emulation and label it accurately.
 - [ ] Complete physical iPhone/iPad and church kiosk/printer testing.
-- [ ] Create cost estimates, operating guides, Sunday checklists and Planning Center dual-run guide.
+- [x] Refresh sourced cost estimates with reproducible pre-allowance scenarios and a high-engagement stress case; no billing configuration is implied.
+- [x] Create five Sunday rehearsal checklists and a controlled Planning Center transition guide that explicitly prohibit unapproved live use/imports.
+- [ ] Complete module-specific operational guides as their software is implemented; obtain policy approval and verify the live editions during a controlled pilot.
 - [ ] Test backup export and restore.
 - [ ] Complete safeguarding tabletop exercise and leadership/legal policy approvals.
 - [ ] Run full final verification suite and dependency audit.
