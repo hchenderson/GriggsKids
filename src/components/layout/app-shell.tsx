@@ -150,6 +150,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const connected = isFirebaseConfigured();
+  const liveRoutes = ["/pickup", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections"];
+  const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
 
@@ -225,10 +228,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Button aria-label="Notifications, 3 unread" size="icon" variant="ghost">
+            <Button aria-label={connected ? "Notifications not yet available" : "Notifications, 3 unread"} disabled={connected} size="icon" variant="ghost">
               <span className="relative">
                 <Bell aria-hidden="true" className="size-5" />
-                <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-white bg-coral-500" />
+                {!connected ? <span className="absolute -right-1 -top-1 size-2.5 rounded-full border-2 border-white bg-coral-500" /> : null}
               </span>
             </Button>
             <DropdownMenu.Root>
@@ -264,7 +267,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
         >
           {sessionError ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{sessionError}</p> : null}
-          {children}
+          {unfinished ? (
+            <section aria-labelledby="integration-status" className="max-w-2xl space-y-4 border-y border-slate-200 py-8">
+              <h1 id="integration-status" className="text-2xl font-bold">Staging integration in progress</h1>
+              <p>This module is not connected to authoritative operations yet. Demonstration controls are unavailable here; no check-in, arrival, checkout, notification, or printing action has been completed.</p>
+              <p className="text-slate-600">Existing connected workflows require an approved synthetic account and current permissions. Staging is not authorized for live ministry use.</p>
+              <div className="flex flex-wrap gap-3">
+                <Button asChild variant="secondary"><Link href="/pickup">Pickup passes</Link></Button>
+                <Button asChild variant="secondary"><Link href="/families/registrations">Registration review</Link></Button>
+                <Button asChild variant="secondary"><Link href="/sign-in">Sign in</Link></Button>
+              </div>
+            </section>
+          ) : children}
         </main>
       </div>
 

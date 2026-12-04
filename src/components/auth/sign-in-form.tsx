@@ -164,7 +164,7 @@ export function SignInForm() {
       <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />Or continue with<span className="h-px flex-1 bg-slate-200" /></div>
       <div className="grid grid-cols-2 gap-3">
         <Button disabled={!configured} onClick={() => signInWith("google")} type="button" variant="secondary">G Google</Button>
-        <Button disabled={!configured} onClick={() => signInWith("apple")} type="button" variant="secondary"><Apple aria-hidden="true" className="size-4" /> Apple</Button>
+        <Button disabled title="Apple sign-in is not configured" type="button" variant="secondary"><Apple aria-hidden="true" className="size-4" /> Apple (unavailable)</Button>
       </div>
       <p className="text-center text-sm text-slate-600">New parent or guardian? <Link className="font-bold text-ocean-700 hover:underline" href="/register">Request access</Link></p>
       {!configured && process.env.NODE_ENV !== "production" ? (

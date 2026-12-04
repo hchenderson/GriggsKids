@@ -1,5 +1,30 @@
 # Deployment runbook
 
+## Current staging configuration — 2026-12-04
+
+This section supersedes historical Spark/billing blockers below. Blaze is active. Existing project `griggskids-abe36`, web app `1:189913408056:web:fd4f675a64819cb18efccd`, backend `griggskids` in `us-east4`, URL https://griggskids--griggskids-abe36.us-east4.hosted.app. Synthetic staging only.
+
+GitHub connection: private `hchenderson/GriggsKids`, root `/`, branch `main`; automatic rollouts disabled. Runtime Node 22, backend environment `staging`, loading `apphosting.staging.yaml` over the base configuration. Firebase web identifiers, public VAPID (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`) and reCAPTCHA site key are public client configuration, not server credentials. Pickup pepper belongs in Secret Manager and only credential Functions need access; the hosting runtime does not.
+
+Firestore `default` in `nam5` is a named database, not `(default)`. The existing SDK and Storage authorization require `(default)`; owner decision pending. Storage bucket `griggskids-abe36.firebasestorage.app` is `us-east1`. No database/bucket recreated or location changed. Measure cross-region latency/transfer costs. Auth and database were empty on inspection.
+
+Missing supporting APIs enabled; Enterprise App Check provider connected with one-hour TTL, score threshold 0.5 and only staging domains. Email/password and Google enabled; hosting Auth domain added. Successful attestation, enforcement and provider flows remain deployment smoke-test gates.
+
+After all required CI checks on the exact merged commit pass:
+
+```sh
+git status --short
+gh repo view hchenderson/GriggsKids --json isPrivate,defaultBranchRef
+gh run list --branch main --limit 20
+firebase apphosting:rollouts:create griggskids --project griggskids-abe36 --git-commit VERIFIED_FULL_SHA
+```
+
+Never substitute an unchecked branch tip. Deploy rules/indexes/functions from the same verified source only after database/secret/IAM prerequisites pass. CI has no cloud deployment credentials. Do not enable automatic rollouts to bypass private-plan branch-rule limitations. Proposed hosting limit is three instances, minimum zero, 512 MiB, concurrency 40; this is not a spending cap or measured capacity guarantee.
+
+Current remote build `build-2026-12-04-000` serves `89fc33c`. See [handoff](handoff.md) for current status. CodeQL artifact-only analysis is being replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+
+## Historical pre-staging deployment evidence
+
 Repository delivery is connected; Firebase staging is deliberately not deployed. The private repository is `https://github.com/hchenderson/GriggsKids`; the released application commit is `ad72b547c75b6170c9c207cf5323ee4b493f966c` (PR #18), tagged `v0.7.0-pickup-release-hardening` after green final-head and post-merge checks and zero-result CodeQL artifacts. The baseline remains `v0.1.0-foundation`. Documentation-only follow-ups do not move the application tag. GitHub Actions and Dependabot are active. CodeQL analysis can run, but GitHub rejects SARIF uploads because GitHub Code Security is not enabled for the private repository's current plan. The workflow therefore retains its SARIF as a private seven-day artifact; GitHub's code-scanning alert interface remains unavailable. GitHub also returned HTTP 403 when configuring private-repository branch protection/rules because that feature requires GitHub Pro for this repository; it must not be made public as a workaround. GitHub documents that [private SARIF upload requires GitHub Code Security](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/troubleshoot-sarif-uploads#upload-fails-because-github-code-security-is-disabled).
 
 ## Verified infrastructure inventory

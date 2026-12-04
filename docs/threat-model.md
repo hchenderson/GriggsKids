@@ -1,5 +1,14 @@
 # Threat model
 
+## Staging boundary additions — 2026-12-04
+
+- Unverified main push → automatic cloud rollout: mitigated by disabled rollout policy and procedural exact-commit CI gate; platform-enforced private branch protection remains unavailable.
+- Public Firebase identifier reused against unrelated paid APIs: narrowed browser key APIs and staging origins; enforce App Check/rules independently, since API keys are not user authorization.
+- Real-project credentials in emulators or missing deployed App Check: build/client validation rejects unsafe combinations; local harness pins test environment and demo project.
+- Mock UI mistaken for physical supervision: connected unfinished modules now withhold simulated actions; staging banner forbids live use. Full operational frontend remains backlog.
+- Wrong database selected: actual named `default` differs from `(default)`; no silent fallback/migration. Owner decision and rules deployment required before seeding.
+- Supply-chain/license exposure: replace unlicensed private CodeQL execution with permitted pinned scanners; six authored source rules plus full-history secret detection do not substitute for dynamic authorization tests. Remote artifact/public-release audit incomplete.
+
 Last reviewed: 2026-12-03
 Scope: local baseline plus Phase II safeguarding, incident, emergency and pickup-release-hardening milestones
 Method: asset/trust-boundary abuse-case review informed by [OWASP ASVS 5.0.0](https://asvs.owasp.org/) and the current [Firebase security checklist](https://firebase.google.com/support/guides/security-checklist). This is not a claim of ASVS certification or an independent penetration test.

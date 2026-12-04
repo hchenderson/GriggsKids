@@ -1,5 +1,7 @@
 # Module status
 
+2026-12-04 staging integration update: existing hosting foundation reachable (see [handoff](handoff.md)); Blaze active, Auth providers/web app/bucket reused, Node 22/manual rollouts configured, App Check provider connected, $20 alerts verified. Required `(default)` database and deployed role verification pending. Environment validation and staging-only unavailable-module guards are under verification; no additional product module is classified complete. FCM public configuration is present but delivery/enrollment not implemented. Permitted source/secret scanning replaces unlicensed private CodeQL use. Earlier billing blockers below are historical, not current.
+
 Last audited: 2026-12-03 against the original master prompt and Phase II requirements. The requirement-level source of truth is [`requirements-traceability.md`](requirements-traceability.md). “Core” does not mean production-ready: live UI integration, the remaining callable/concurrency matrix, staging verification, policy approvals, and physical operations remain launch gates.
 
 | Module | Verified status | Implemented boundary | Next completion gate |

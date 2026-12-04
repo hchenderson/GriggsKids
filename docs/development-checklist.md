@@ -1,5 +1,20 @@
 # Phase II development checklist
 
+## Phase III checkpoint — 2026-12-04
+
+- [x] Reinspect clean main `89fc33c`, preserve release and private repository.
+- [x] Verify active Blaze, existing backend/web app/providers/database/bucket and empty Auth/database inventory.
+- [x] Configure Node 22, staging environment, manual verified-commit rollouts and Auth domain.
+- [x] Enable missing App Check/reCAPTCHA supporting APIs and connect domain-restricted Enterprise provider.
+- [x] Update existing project budget to $20 with 25/50/75/100% and forecast alerts; no shutdown.
+- [x] Restrict public browser API key to staging origins/required client APIs.
+- [ ] Resolve named `default` versus required `(default)` database (owner question pending).
+- [ ] Merge/deploy verified staging configuration; create Secret Manager pepper and least-privilege runtime identity, deploy rules/indexes/functions, seed synthetic roles and verify remotely.
+- [ ] Verify VAPID project association and implement FCM FID registration/delivery using installed SDK APIs and one PWA worker.
+- [ ] Finish public-release audit including remote logs/artifacts/PRs and licensing/asset decisions; remain private.
+
+Historical billing-authorization blockers below are superseded: authorization received and Blaze verified. No production approval is implied.
+
 Update this file at every verified milestone. A checked item means the stated evidence exists; it does not broaden the production-readiness claim in `requirements-traceability.md`.
 
 ## Repository and baseline

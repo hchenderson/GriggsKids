@@ -1,4 +1,26 @@
-# Phase II handoff
+# Phase III handoff
+
+## Current staging checkpoint — 2026-12-04
+
+The existing foundation is accessible at **https://griggskids--griggskids-abe36.us-east4.hosted.app**. HTTPS `/sign-in` returned 200. This is not a verified operational deployment and has no provisioned test accounts yet. Do not enter real family information.
+
+- `griggskids-abe36`: Blaze billing verified active. No new project created.
+- Backend `griggskids`, `us-east4`, connected to private `hchenderson/GriggsKids`, root `/`, branch `main`. READY build `build-2026-12-04-000` serves `89fc33c04a91dc682f5f0fb2ba43c2774e6d6dcd`; app release remains `v0.7.0-pickup-release-hardening` (`ad72b54`).
+- Automatic rollouts disabled; runtime corrected to Node 22; backend environment set to `staging`. Future rollouts must name a verified commit after CI.
+- Firestore is named **`default`**, location `nam5`; **`(default)` does not exist**. Auth has no accounts; the named database has no collections. Owner decision requested to create required `(default)` while preserving the empty named database. Storage authorization cannot read a named database. No records seeded while unresolved.
+- Existing bucket `griggskids-abe36.firebasestorage.app`, `us-east1`; locations preserved.
+- Email/password and Google Auth enabled; App Hosting domain added. Actual sign-in/recovery delivery not yet verified.
+- App Check/reCAPTCHA APIs were disabled and no site key existed. Enabled required APIs and connected a domain-restricted Enterprise score key, one-hour TTL, risk threshold 0.5. Valid-token/enforcement smoke tests pending; no debug credentials deployed.
+- Existing project-scoped budget changed from $1 to authorized **$20/month**, alerts at current 25/50/75/100% and forecasted 100%. Recipients preserved; alerts do not cap charges.
+- Supplied public VAPID key included in staging client configuration; project association and real FCM delivery remain unverified. No external notifications sent.
+- Branch `feat/staging-integration`: environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement. These edits are not yet deployed.
+- CodeQL license review corrects the historical claim below: artifact-only output does not authorize private-source analysis without a qualifying license. Replacement uses Gitleaks MIT and Semgrep CE LGPL with repository-authored rules. See [public release audit](public-release-audit.md).
+
+Next: resolve database identifier; deploy tested rules/indexes/functions with restricted secret access; merge CI-verified integration; roll out its exact commit; securely provision synthetic role accounts; verify deployed boundaries. No production, physical-device, printer or complete check-in-to-checkout verification claimed.
+
+Review access: URL is available for visual inspection only until configured accounts are provisioned. On iPhone use Safari → Share → Add to Home Screen → open installed app. Notification enrollment is not implemented at this checkpoint. See [staging acceptance](staging-acceptance.md).
+
+## Historical Phase II evidence
 
 Last updated: 2026-12-03. This handoff covers pickup-release hardening merged through PR #18. It is not a production-readiness declaration. Subsequent documentation-only commits do not change the application release identity below.
 
@@ -18,9 +40,9 @@ Last updated: 2026-12-03. This handoff covers pickup-release hardening merged th
 | Pull requests | [#10](https://github.com/hchenderson/GriggsKids/pull/10) through [#18](https://github.com/hchenderson/GriggsKids/pull/18) are merged |
 | Hardening review | [PR #18](https://github.com/hchenderson/GriggsKids/pull/18) merged only after all six final-head checks passed; its final-head CodeQL artifact contained 0 results |
 | Branch enforcement | GitHub returned HTTP 403: private-repository rules require a paid plan; procedural PR gates are in use |
-| CodeQL | Analysis supported; native SARIF upload/code-scanning UI blocked by private-plan GitHub Code Security. Workflow retains private seven-day SARIF artifacts. |
+| CodeQL | Historical runs succeeded technically; later license review found ordinary private Free-plan use is not authorized. See current checkpoint. |
 
-Do not merge a milestone until quality, security-rules, callable-integration, browser, live-browser and artifact-only CodeQL pass. Inspect SARIF rather than assuming a successful analysis means no findings. Dependabot pull requests are independent and must not be merged without changelog, compatibility and full-suite review.
+Do not merge a milestone until quality, security-rules, callable-integration, browser, live-browser and the permitted source-and-secret security scan pass. Dependabot pull requests need independent compatibility/full-suite review.
 
 ## Application milestone
 

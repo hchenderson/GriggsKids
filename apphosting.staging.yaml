@@ -1,0 +1,36 @@
+# Public client identifiers, not server credentials. No live ministry data.
+# Selected only by the backend environment named "staging".
+env:
+  - variable: NEXT_PUBLIC_APP_ENV
+    value: staging
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_USE_FIREBASE_EMULATORS
+    value: "false"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: griggskids-abe36
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: "1:189913408056:web:fd4f675a64819cb18efccd"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: "AIzaSyBG8e425enfEuLEwx4aCPMqJa29jlsHLY8"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: griggskids-abe36.firebaseapp.com
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: griggskids-abe36.firebasestorage.app
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "189913408056"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_VAPID_KEY
+    value: "BPZOpj7i2_acKdZAjN0oR92qQu1G26nlYI2JAWdXf64LJ1vs-jZYmztX-rOvdg3nht8H2zs73w2tbsya4CiuUTE"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY
+    value: "6LeuIj8uAAAAAOsJkdHATBMh_YaDUExEMemqiIJ6"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID
+    value: synthetic-griggs-staging
+    availability: [BUILD, RUNTIME]

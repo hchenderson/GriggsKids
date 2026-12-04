@@ -3,6 +3,7 @@ import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
+import { validateFirebaseEnvironment } from "./configuration";
 
 type FirebaseServices = {
   app: FirebaseApp;
@@ -35,6 +36,19 @@ export function getFirebaseServices(): FirebaseServices {
   if (!isFirebaseConfigured()) {
     throw new Error("Firebase client configuration is incomplete.");
   }
+
+  validateFirebaseEnvironment({
+    NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
+    NEXT_PUBLIC_USE_FIREBASE_EMULATORS: process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: config.projectId,
+    NEXT_PUBLIC_FIREBASE_API_KEY: config.apiKey,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: config.authDomain,
+    NEXT_PUBLIC_FIREBASE_APP_ID: config.appId,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: config.messagingSenderId,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: config.storageBucket,
+    NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY: process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY,
+    NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID: process.env.NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID
+  });
 
   const app = getApps()[0] ?? initializeApp(config);
   const auth = getAuth(app);
