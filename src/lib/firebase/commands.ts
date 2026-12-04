@@ -12,9 +12,15 @@ import type {
   UpdateParentAssistanceRequestInput,
   TransitionAttendanceInput
 } from "@griggs-kids/domain";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
 import { getFirebaseServices } from "./client";
+
+function httpsCallable<Input, Output>(functions: Functions, name: string) {
+  return firebaseCallable<Input, Output>(functions, name, {
+    limitedUseAppCheckTokens: process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS !== "true"
+  });
+}
 
 export type ParentRegistrationInput = {
   organizationId: string;

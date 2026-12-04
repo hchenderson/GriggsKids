@@ -2,7 +2,7 @@ import { TransferAttendanceInputSchema } from "@griggs-kids/domain";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 
 export const transferAttendance = onCall(
   {
@@ -10,7 +10,7 @@ export const transferAttendance = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = TransferAttendanceInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError(

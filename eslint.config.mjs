@@ -11,6 +11,8 @@ const config = [
       "next-env.d.ts",
       "node_modules/**",
       "functions/lib/**",
+      "deployment/functions/lib/**",
+      "deployment/functions/domain/dist/**",
       "packages/domain/dist/**",
       "playwright-report/**",
       "test-results/**"

@@ -27,7 +27,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run functions:build
+      - run: npm run test:functions-artifact
       - run: npm run build
 
   security-rules:

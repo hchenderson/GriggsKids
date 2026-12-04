@@ -2,7 +2,7 @@
 
 URL: https://griggskids--griggskids-abe36.us-east4.hosted.app. Foundation reachable; connected role-account verification pending. No live ministry authorization.
 
-- [ ] Confirm visible Staging / Synthetic records warning after the integration rollout.
+- [x] Deployed Chromium confirms the staging/synthetic warning, configured sign-in, invalid-account rejection and disabled unfinished check-in. Recheck these on your device.
 - [ ] Obtain role accounts through private provisioning (not available yet); never put passwords in GitHub.
 - [ ] Verify email/password, Google, email verification/recovery and sign-out using authorized test accounts, never actual families' contacts.
 - [ ] Parent sees only granted children; pending parent cannot view households; restricted parent cannot pick up; teacher cannot view another room; revoked membership denies existing sessions.

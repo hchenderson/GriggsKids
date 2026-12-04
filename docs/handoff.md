@@ -2,10 +2,10 @@
 
 ## Current staging checkpoint — 2026-12-04
 
-The existing foundation is accessible at **https://griggskids--griggskids-abe36.us-east4.hosted.app**. HTTPS `/sign-in` returned 200. This is not a verified operational deployment and has no provisioned test accounts yet. Do not enter real family information.
+The verified staging foundation is accessible at **https://griggskids--griggskids-abe36.us-east4.hosted.app**. HTTPS `/sign-in` returned 200; visible staging warning, live Auth invalid-login rejection, unfinished check-in guard and the two-item nonsensitive service-worker cache were verified in deployed Chromium. This is not a verified operational deployment and has no provisioned test accounts yet. Do not enter real family information.
 
 - `griggskids-abe36`: Blaze billing verified active. No new project created.
-- Backend `griggskids`, `us-east4`, connected to private `hchenderson/GriggsKids`, root `/`, branch `main`. READY build `build-2026-12-04-000` serves `89fc33c04a91dc682f5f0fb2ba43c2774e6d6dcd`; app release remains `v0.7.0-pickup-release-hardening` (`ad72b54`).
+- Backend `griggskids`, `us-east4`, connected to private `hchenderson/GriggsKids`, root `/`, branch `main`. READY build / successful rollout `build-2026-12-04-001` serves **`9144a023bc949357b79aa46ed9bab53faf886a98`**, tagged **`v0.8.0-staging-foundation`**. PR #20 and exact merged-commit CI/Security runs `47396806999` / `47396807066` passed before rollout.
 - Automatic rollouts disabled; runtime corrected to Node 22; backend environment set to `staging`. Future rollouts must name a verified commit after CI.
 - Firestore is named **`default`**, location `nam5`; **`(default)` does not exist**. Auth has no accounts; the named database has no collections. Owner decision requested to create required `(default)` while preserving the empty named database. Storage authorization cannot read a named database. No records seeded while unresolved.
 - Existing bucket `griggskids-abe36.firebasestorage.app`, `us-east1`; locations preserved.
@@ -13,10 +13,20 @@ The existing foundation is accessible at **https://griggskids--griggskids-abe36.
 - App Check/reCAPTCHA APIs were disabled and no site key existed. Enabled required APIs and connected a domain-restricted Enterprise score key, one-hour TTL, risk threshold 0.5. Valid-token/enforcement smoke tests pending; no debug credentials deployed.
 - Existing project-scoped budget changed from $1 to authorized **$20/month**, alerts at current 25/50/75/100% and forecasted 100%. Recipients preserved; alerts do not cap charges.
 - Supplied public VAPID key included in staging client configuration; project association and real FCM delivery remain unverified. No external notifications sent.
-- Branch `feat/staging-integration`: environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement. These edits are not yet deployed.
+- Environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement are deployed. Hosting max 3, minimum 0, concurrency 40, 1 CPU, 512 MiB. Current named Firestore and Storage rules were inspected and are deny-all, not test-mode public access.
 - CodeQL license review corrects the historical claim below: artifact-only output does not authorize private-source analysis without a qualifying license. Replacement uses Gitleaks MIT and Semgrep CE LGPL with repository-authored rules. See [public release audit](public-release-audit.md).
 
 Next: resolve database identifier; deploy tested rules/indexes/functions with restricted secret access; merge CI-verified integration; roll out its exact commit; securely provision synthetic role accounts; verify deployed boundaries. No production, physical-device, printer or complete check-in-to-checkout verification claimed.
+
+### Next verified-source milestone in progress
+
+Local verification: lint, strict TypeScript, 31 unit tests, 22 callable workflows, 31 rules tests, 42 preview browser/axe checks, six production-build live-emulator browser checks, isolated production install/audit and all 19 endpoint policies / 18 attestation boundaries pass. Functions and production Next.js builds pass; root/runtime audits report zero vulnerabilities. The first dev-browser attempt was disrupted by source hot reload; the entire frozen-source rerun passed, with no assertion disabled. Gitleaks staged scan and six Semgrep rules across 80 JS/TS files found zero findings. CI/release checks remain the merge gate.
+
+Hosting IAM narrowed by removing unnecessary Admin SDK administrator access from the hosting compute identity; build/runtime/repository-read roles preserved. Existing default Compute/App Engine Editor grants are not suitable for business Functions; dedicated runtime identity and secret/IAM verification remain required. No cloud Functions or synthetic records deployed in this follow-up yet.
+
+`feat/functions-deployment-artifact` packages compiled Functions and the local domain dependency into `deployment/functions`, with an independent runtime lockfile and clean-install test. The test exposed and fixes ESM initialization order so zero minimum / three maximum instances, concurrency 40, 512 MiB and 60-second timeout actually appear on endpoints (expiry worker maximum one). All 18 callables now explicitly reject already-consumed App Check attestations before any business operation; client commands request limited-use tokens. This is not yet a cloud Functions deployment. Runtime IAM must include the App Check token verifier role plus scoped Firestore access and only required secret access.
+
+Deployed screenshots at `docs/screenshots/staging-v0.8.0/` cover 375/768/1440px. Axe found sign-in separator contrast and staging-banner landmark defects; fixes and sign-in regression coverage are part of this next milestone, not the current deployed version. App Check positive attestation, provider sign-in, recovery, role flows and push are not verified by an invalid-login check.
 
 Review access: URL is available for visual inspection only until configured accounts are provisioned. On iPhone use Safari → Share → Add to Home Screen → open installed app. Notification enrollment is not implemented at this checkpoint. See [staging acceptance](staging-acceptance.md).
 

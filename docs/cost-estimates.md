@@ -4,7 +4,7 @@ Pricing reviewed **2026-12-04**, USD before tax. Projections, not measured billi
 
 ## Actual resources and planning population
 
-App Hosting: us-east4, Node 22, 1 CPU, 512 MiB, concurrency 40, minimum zero; this milestone proposes maximum three instances. Functions source: us-central1, 512 MiB, concurrency 40, maximum 20 per function, no minimum. Per-function limits require review and deployed load testing. Existing Firestore: named database default, nam5; required (default) decision pending. Storage: us-east1. Locations are preserved, not assumed colocated; measure cross-region latency and egress.
+App Hosting: us-east4, Node 22, 1 CPU, 512 MiB, concurrency 40, minimum zero, maximum three verified in deployed build `build-2026-12-04-001`. Functions source now sets us-central1, 512 MiB, concurrency 40, minimum zero, maximum three per function (expiry worker one), timeout 60 seconds. An ESM initialization-order defect previously prevented global settings from reaching endpoints; the standalone artifact test now verifies every manifest. Functions settings are not yet deployed or load-tested. These per-function limits are not a combined platform limit. Existing Firestore: named database default, nam5; required (default) decision pending. Storage: us-east1. Locations are preserved; measure cross-region latency and egress.
 
 Planning congregation: 120 people; 30–40 children, 35–45 families, 50–70 parents, 15–25 volunteers, 3–5 administrators. Monthly assumptions: 120–200 check-ins, 1,000–3,000 sessions, 100k–300k reads, 15k–40k writes, 1k–5k pushes, 50–150 photos at 250–500 KB. These are not application limits or measured attendance. Larger churches and isolated organizations remain supported architectural goals.
 
@@ -75,6 +75,8 @@ No deletion assumed: 50–150 photos/month, 250–500 decimal KB, plus 20% thumb
 High five-year stored photos alone cost about $0.10/month before allowances. Downloads, originals, retention copies and processing often matter more than compact storage. Target ≤1600px longest edge, WebP, feed thumbnails, metadata removal, server validation, consent, quotas and original deletion only after verified processing. Pipeline is unfinished: direct uploads remain denied. Evidence/incident/consent records need distinct retention policies. No direct video uploads.
 
 ## Controls and measurement
+
+Observed infrastructure snapshot, 2026-12-04 (not monthly usage): `firebaseapphosting-images` in us-east4 reports 58,755,340 bytes and no configured repository cleanup policy. Logging `_Default` retains 30 days; locked `_Required` retains 400 days. The media bucket has seven-day soft deletion, no lifecycle deletion rule and no separate retention policy. No artifacts or objects were deleted. Model retained/deleted bytes in future measurements; choose cleanup only after identifying active images and recovery requirements. Hosting and Firebase Admin SDK service accounts each have zero user-managed keys; application secrets have not yet been provisioned.
 
 - Scale-to-zero permits cold starts. Measure p50/p95 and 20–40-device Sunday-like bursts before selecting warm capacity. A warm instance might be justified by failed latency goals/rehearsals, with reviewed cost.
 - Maximum instances constrain concurrent scaling, not total spending; per-function limits are not a platform cap. Rate limits constrain callers, product quotas constrain resource rates, alerts notify, billing measures charges. Never auto-stop check-in/pickup/emergency on a budget alert.

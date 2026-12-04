@@ -14,6 +14,8 @@
 
 ## Outstanding release blockers
 
+PR #20 and its merged commit passed replacement secret/source scans before the controlled staging rollout. The Functions upload follow-up has its own runtime lockfile/audit and excludes source maps and local environment/secret files. This does not resolve the remote-artifact/history completeness or licensing/asset disclosure gates below.
+
 - Reconcile all remote branches/tags/PR refs against scanned history.
 - Inspect every accessible PR/issue/comment, Actions log and retained artifact with redacted secret scanning.
 - Finish dependency/license inventory, unresolved vulnerability triage and asset review.

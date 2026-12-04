@@ -10,7 +10,7 @@ import {
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 
 function isOrganizationAdministrator(membership: Membership): boolean {
   return membership.roles.some(
@@ -34,7 +34,7 @@ export const activateEmergency = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = ActivateEmergencyInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Emergency activation is invalid.", parsed.error.flatten());
@@ -229,7 +229,7 @@ export const reconcileEmergencySubject = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = ReconcileEmergencySubjectInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Emergency reconciliation is invalid.", parsed.error.flatten());
@@ -352,7 +352,7 @@ export const recordEmergencyHeadcount = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = RecordEmergencyHeadcountInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Emergency headcount is invalid.", parsed.error.flatten());
@@ -474,7 +474,7 @@ export const updateEmergency = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = UpdateEmergencyInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Emergency update is invalid.", parsed.error.flatten());

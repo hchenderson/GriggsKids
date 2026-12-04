@@ -23,7 +23,8 @@
     "test:integration": "npm run functions:build && node scripts/run-callable-integration.mjs",
     "test:e2e": "playwright test",
     "test:e2e:live": "npm run functions:build && node scripts/run-callable-integration.mjs --browser",
-    "functions:build": "npm run build -w @griggs-kids/domain && npm run build -w @griggs-kids/functions",
+    "functions:build": "npm run build -w @griggs-kids/domain && npm run build -w @griggs-kids/functions && node scripts/package-functions.mjs",
+    "test:functions-artifact": "npm run functions:build && node scripts/test-functions-artifact.mjs",
     "emulators": "firebase emulators:start",
     "validate": "npm run typecheck && npm run test && npm run functions:build && npm run build"
   },

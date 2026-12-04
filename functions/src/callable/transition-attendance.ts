@@ -12,7 +12,7 @@ import {
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 import { requireCurrentPickupCredential, requirePickupRoom } from "../core/pickup-authorization.js";
 
 const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecord>> = {
@@ -29,7 +29,7 @@ export const transitionAttendance = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = TransitionAttendanceInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Attendance request is invalid.", parsed.error.flatten());

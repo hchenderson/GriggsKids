@@ -1,6 +1,7 @@
 {
   "functions": {
-    "source": "functions",
+    "source": "deployment/functions",
+    "ignore": ["node_modules", ".git", "*.local", ".env*", "firebase-debug*.log"],
     "runtime": "nodejs22",
     "codebase": "default",
     "predeploy": [

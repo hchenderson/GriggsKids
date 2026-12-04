@@ -43,9 +43,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           Skip to main content
         </a>
         {process.env.NEXT_PUBLIC_APP_ENV === "staging" ? (
-          <div className="relative z-40 border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950" role="note">
+          <aside aria-label="Environment notice" className="relative z-40 border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950">
             Staging · Synthetic records only · Not authorized for live ministry operations
-          </div>
+          </aside>
         ) : null}
         {children}
         <PwaRegister />

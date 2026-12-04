@@ -21,7 +21,17 @@ firebase apphosting:rollouts:create griggskids --project griggskids-abe36 --git-
 
 Never substitute an unchecked branch tip. Deploy rules/indexes/functions from the same verified source only after database/secret/IAM prerequisites pass. CI has no cloud deployment credentials. Do not enable automatic rollouts to bypass private-plan branch-rule limitations. Proposed hosting limit is three instances, minimum zero, 512 MiB, concurrency 40; this is not a spending cap or measured capacity guarantee.
 
-Current remote build `build-2026-12-04-000` serves `89fc33c`. See [handoff](handoff.md) for current status. CodeQL artifact-only analysis is being replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+Current successful rollout `build-2026-12-04-001` serves `9144a023bc949357b79aa46ed9bab53faf886a98`, release `v0.8.0-staging-foundation`, after all PR #20 and post-merge checks passed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+
+### Functions upload boundary
+
+Hosting IAM: removed the unnecessary Admin SDK administrator role from `firebase-app-hosting-compute@griggskids-abe36.iam.gserviceaccount.com`, retaining provider build/runtime and repository-read roles. Verify the next build after this narrowing. Default Compute/App Engine identities have pre-existing Editor grants and must not serve as the business Functions runtime; use a dedicated least-privilege identity. No secrets currently exist in the application secret inventory.
+
+`npm run functions:build` compiles the workspaces and prepares `deployment/functions`. Firebase uploads that isolated directory, not the development workspace. Its checked-in `package.json` and lockfile include the private domain package using `file:domain`; only compiler-generated JS/types are copied. No registry publishing, source maps, root dependencies, local secrets or environment files are needed in the upload. The packaging script refuses manifest drift or unexpected generated file types. Update both manifests/lockfiles when runtime dependencies change.
+
+`npm run test:functions-artifact` installs the allowlisted artifact in a fresh temporary directory, audits its production dependencies, verifies all 19 endpoints load without root workspace links, verifies scaling defaults and checks all 18 callable wrappers against missing/invalid App Check plus already-consumed attestation. CI quality requires this check. Emulator tests use this same artifact and a generated local-only secret that is removed afterward.
+
+Cloud deployment still requires the `(default)` database decision, restricted runtime identity, `roles/firebaseappcheck.tokenVerifier`, and Secret Manager `PICKUP_TOKEN_PEPPER` bound only to credential functions. No long-lived service-account key is needed. Positive attestation / consumption must be verified on staging; the local HTTP tests do not prove valid reCAPTCHA tokens. See [Firebase dependency handling](https://firebase.google.com/docs/functions/handle-dependencies) and [App Check callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions).
 
 ## Historical pre-staging deployment evidence
 

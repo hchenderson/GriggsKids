@@ -1,5 +1,13 @@
 # UI/UX review
 
+## Deployed staging follow-up — 2026-12-04
+
+Chromium at 375, 768 and 1440px verified release `v0.8.0-staging-foundation` (`9144a02`) over HTTPS. Screenshots are in `docs/screenshots/staging-v0.8.0/`. Configured sign-in rejects a nonexistent synthetic account through Firebase Auth; unfinished check-in has no simulated operational controls. This is public-page verification, not authenticated role/device verification.
+
+Axe found two defects: sign-in separator text had 2.38:1 contrast, and the staging notice sat outside a landmark. Follow-up changes darken the text and make the notice a named complementary landmark. Sign-in joins automated critical-route accessibility coverage. Physical Safari/iPhone/iPad, VoiceOver, camera and printer evidence remains pending.
+
+Visual inspection also found the fixed desktop sidebar starting behind the staging banner. A two-column grid with a sticky, scrollable sidebar keeps branding below the notice and makes short-height navigation reachable without fixed offset guesses.
+
 ## Staging integration review — 2026-12-04
 
 Connected unfinished modules no longer mount synthetic check-in, classroom, community or other transaction controls. They show a plain integration-state explanation and routes to existing connected workflows, never a false success. Staging build adds a persistent synthetic-only warning. Unconfigured Apple sign-in and placeholder notification counts are disabled/removed from connected mode. All 40 existing preview desktop/mobile tests pass; connected-mode guards receive separate live-emulator browser/axe coverage. Updated deployed screenshots and physical Safari/iPhone/iPad verification remain pending, not inferred from preview checks.

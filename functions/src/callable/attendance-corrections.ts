@@ -9,7 +9,7 @@ import {
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -51,7 +51,7 @@ function lifecycleTimestampCorrection(
 }
 
 export const proposeAttendanceCorrection = onCall(callableOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const parsed = ProposeAttendanceCorrectionInputSchema.safeParse(request.data);
   if (!parsed.success) {
     throw new HttpsError(
@@ -193,7 +193,7 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
 });
 
 export const reviewAttendanceCorrection = onCall(callableOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const parsed = ReviewAttendanceCorrectionInputSchema.safeParse(request.data);
   if (!parsed.success) {
     throw new HttpsError(
