@@ -1,0 +1,44 @@
+# Repository-authored rules; no licensed registry or cloud analysis required.
+rules:
+  - id: no-dynamic-code-evaluation
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Dynamic code evaluation crosses an untrusted input boundary.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: no-raw-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Raw HTML requires a separately reviewed sanitization boundary.
+    pattern: <$TAG ... dangerouslySetInnerHTML={$VALUE} ... />
+  - id: no-client-secret-environment
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Confidential credentials must never be exposed as public configuration.
+    patterns:
+      - pattern: process.env.$KEY
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: '^NEXT_PUBLIC_.*(PRIVATE_KEY|CLIENT_SECRET|PASSWORD|TOKEN_PEPPER|SERVICE_ACCOUNT)'
+  - id: no-sensitive-browser-storage
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Review persistent browser storage; ministry records and credentials must remain in memory.
+    pattern-either:
+      - pattern: localStorage.setItem(...)
+      - pattern: sessionStorage.setItem(...)
+  - id: no-disabled-certificate-validation
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: TLS peer verification must not be disabled.
+    pattern: '{ ..., rejectUnauthorized: false, ... }'
+  - id: no-sensitive-console-logging
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Never log entire callable requests, credentials, or clinical records.
+    patterns:
+      - pattern: console.$METHOD(..., $VALUE, ...)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: '^(request|credential|password|medical|pickupToken|token)$'

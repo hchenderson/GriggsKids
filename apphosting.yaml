@@ -3,4 +3,9 @@ runConfig:
   memoryMiB: 512
   concurrency: 40
   minInstances: 0
-  maxInstances: 10
+  maxInstances: 3
+env:
+  # A backend without a reviewed environment-specific override must fail to build.
+  - variable: NEXT_PUBLIC_APP_ENV
+    value: deployment-not-configured
+    availability: [BUILD, RUNTIME]

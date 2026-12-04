@@ -1,5 +1,9 @@
 # UI/UX review
 
+## Staging integration review — 2026-12-04
+
+Connected unfinished modules no longer mount synthetic check-in, classroom, community or other transaction controls. They show a plain integration-state explanation and routes to existing connected workflows, never a false success. Staging build adds a persistent synthetic-only warning. Unconfigured Apple sign-in and placeholder notification counts are disabled/removed from connected mode. All 40 existing preview desktop/mobile tests pass; connected-mode guards receive separate live-emulator browser/axe coverage. Updated deployed screenshots and physical Safari/iPhone/iPad verification remain pending, not inferred from preview checks.
+
 Reviewed through 2026-12-03 against the approved hybrid direction: **Ministry Companion** for parents, **Ministry Desk** for staff, and **Gathering Place** for community and curriculum. All captures use synthetic records; the newest pickup captures use real local emulator workflows. This is not evidence of physical-device approval.
 
 ## Verification method

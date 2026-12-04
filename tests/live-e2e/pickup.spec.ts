@@ -54,6 +54,17 @@ async function signIn(page: Page) {
 
 const qr = (page: Page) => page.getByLabel("Secure scannable pickup credential", { exact: true });
 
+test("connected unfinished modules never expose simulated operational success", async ({ page }) => {
+  await signIn(page);
+  for (const path of ["/dashboard", "/check-in", "/classrooms", "/community", "/volunteers"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toBeVisible();
+    await expect(page.getByText(/no check-in, arrival, checkout, notification, or printing action has been completed/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /confirm arrival|complete checkout|print label/i })).toHaveCount(0);
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 test("issues and replaces a real emulator pass, hides it offline, and signs out completely", async ({ page, context }, testInfo) => {
   await page.goto("/pickup");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Sign in");

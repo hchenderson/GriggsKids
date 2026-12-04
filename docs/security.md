@@ -1,5 +1,11 @@
 # Security and safeguarding
 
+## Staging configuration review — 2026-12-04
+
+Blaze/staging authorized; no real data or production activation. App Hosting automatic rollouts disabled because private Free-plan branch enforcement is unavailable; deploy exact commits after all CI checks. Public browser API key restricted to staging origins and Auth/token/App Check/installation/FCM registration/Firestore/Storage APIs, excluding unrelated AI/SQL APIs. Enterprise App Check provider uses domain restrictions, one-hour TTL and 0.5 risk threshold; actual positive/negative attestation tests remain pending. No debug token or service-account key deployed.
+
+Build/client environment validation rejects incomplete deployed configuration, real-project emulators, staged production IDs and mismatched sender/app identifiers. Local tests explicitly use demo-only project IDs. Connected unfinished pages withhold demonstration transaction controls. Google popup Auth requires `same-origin-allow-popups`; framing remains denied. CodeQL's private-code license restriction applies even without SARIF upload; Gitleaks and Semgrep CE replace it, without claiming equivalent analysis depth. See [public audit](public-release-audit.md).
+
 ## Baseline controls
 
 - Default-deny Firestore and Storage rules.

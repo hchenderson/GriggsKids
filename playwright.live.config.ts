@@ -21,6 +21,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     env: {
+      NEXT_PUBLIC_APP_ENV: "test",
       NEXT_PUBLIC_FIREBASE_API_KEY: "synthetic-emulator-api-key",
       NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1",
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-griggs-kids-integration-test",

@@ -1,0 +1,17 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic UUID idempotency identifiers in domain tests are not authentication secrets"
+condition = "AND"
+paths = ['''^packages/domain/src/index\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''idempotencyKey\s*[:=]\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"''']
+
+[[allowlists]]
+description = "Verified Firebase PUBLIC browser identifier; API/origin restricted, not an Admin credential"
+condition = "AND"
+ruleIds = ["gcp-api-key"]
+paths = ['''^apphosting\.staging\.yaml$''']
+regexTarget = "secret"
+regexes = ['''^AIzaSyBG8e425enfEuLEwx4aCPMqJa29jlsHLY8$''']
