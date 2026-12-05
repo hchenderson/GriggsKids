@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "engines": { "node": "22" },
+  "engines": { "node": "24" },
   "dependencies": {
     "@griggs-kids/domain": "file:domain",
     "firebase-admin": "14.5.1",
@@ -12,6 +12,7 @@
     "zod": "4.6.7"
   },
   "overrides": {
+    "@typescript-eslint/typescript-estree": { "minimatch": "11.0.10" },
     "@grpc/grpc-js": "1.14.7",
     "@google-cloud/pubsub": { "@opentelemetry/core": "2.8.0" },
     "glob": { ".": "14.0.7", "minimatch": "11.0.10" },

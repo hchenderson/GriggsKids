@@ -1,5 +1,9 @@
 # Module status
 
+2026-12-05: owner-approved `(default)` database created in `nam5`, deletion-protected and deny-all until verified rules deploy; named `default` preserved. Database approval is no longer a blocker. No synthetic accounts/records or cloud business Functions deployed yet.
+
+Release verification update: PR #21 is merged, but post-merge dependency CI blocked its release. The corrective lockfiles remove `websocket-driver` <0.8.3 and nested `minimatch` 11.0.9. Node 24.12+ / strict engines correct an existing Firebase SDK support mismatch. This is infrastructure/security work, not completion of another product module; deployment and full Node 24 regression evidence must be recorded before release.
+
 2026-12-04: `v0.8.0-staging-foundation` / `9144a02` deployed successfully (see [handoff](handoff.md)); Blaze active, Auth/web app/bucket reused, Node 22/manual rollouts configured, App Check provider connected, $20 alerts verified. Deployed Chromium verifies warning, unavailable-module guard, invalid-login handling and nonsensitive cache. Required `(default)` database and deployed role verification pending. Standalone Functions packaging, effective scaling settings and App Check replay rejection are being verified for the next milestone; no additional product module is complete. FCM public configuration is present but enrollment/delivery is not implemented. Permitted scanners replace unlicensed private CodeQL use.
 
 Last audited: 2026-12-03 against the original master prompt and Phase II requirements. The requirement-level source of truth is [`requirements-traceability.md`](requirements-traceability.md). “Core” does not mean production-ready: live UI integration, the remaining callable/concurrency matrix, staging verification, policy approvals, and physical operations remain launch gates.

@@ -2,11 +2,15 @@
 
 ## Current staging configuration — 2026-12-04
 
+Release gate update: PR #21 merged at `d9f3a57`, but merged-commit CI caught newly reported dependency advisories. That commit was **not tagged or deployed**. The corrective branch updates `websocket-driver` to 0.8.3 and the affected nested `minimatch` to 11.0.10. The Functions lockfile already had the fixed WebSocket dependency.
+
+The same check exposed an existing runtime support mismatch: installed Firebase 13.4.0 dependencies require Node >=24.12.0, despite earlier passing Node 22 tests. Source/CI/Functions now target Node 24 with strict installation checks; the hosting backend must be changed to `nodejs24` before the next verified rollout. This is a runtime compatibility correction, not a framework rewrite. [App Hosting supports Node 24](https://firebase.google.com/docs/app-hosting/frameworks-tooling), [Cloud Run lists Node 24](https://docs.cloud.google.com/run/docs/runtimes/nodejs), and installed Firebase CLI 15.37.0 marks `nodejs24` GA. The older Firebase Functions management page still lists only Node 20/22; use the current runtime support matrix and verified CLI rather than that stale list.
+
 This section supersedes historical Spark/billing blockers below. Blaze is active. Existing project `griggskids-abe36`, web app `1:189913408056:web:fd4f675a64819cb18efccd`, backend `griggskids` in `us-east4`, URL https://griggskids--griggskids-abe36.us-east4.hosted.app. Synthetic staging only.
 
 GitHub connection: private `hchenderson/GriggsKids`, root `/`, branch `main`; automatic rollouts disabled. Runtime Node 22, backend environment `staging`, loading `apphosting.staging.yaml` over the base configuration. Firebase web identifiers, public VAPID (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`) and reCAPTCHA site key are public client configuration, not server credentials. Pickup pepper belongs in Secret Manager and only credential Functions need access; the hosting runtime does not.
 
-Firestore `default` in `nam5` is a named database, not `(default)`. The existing SDK and Storage authorization require `(default)`; owner decision pending. Storage bucket `griggskids-abe36.firebasestorage.app` is `us-east1`. No database/bucket recreated or location changed. Measure cross-region latency/transfer costs. Auth and database were empty on inspection.
+On 2026-12-05, following explicit owner approval, created Standard/Native `(default)` in `nam5` with deletion protection, preserving the original empty named `default`. The application SDK and Storage authorization use `(default)`. The new database has the inspected deny-all baseline release `cloud.firestore`; application rules/indexes await verified deployment. API reports `freeTier: false`; do not assume a second free database allowance. Storage bucket `griggskids-abe36.firebasestorage.app` remains `us-east1`. No existing database/bucket recreated or location changed; no records seeded. Measure cross-region latency/transfer costs. See [database management](https://firebase.google.com/docs/firestore/manage-databases).
 
 Missing supporting APIs enabled; Enterprise App Check provider connected with one-hour TTL, score threshold 0.5 and only staging domains. Email/password and Google enabled; hosting Auth domain added. Successful attestation, enforcement and provider flows remain deployment smoke-test gates.
 
@@ -31,7 +35,7 @@ Hosting IAM: removed the unnecessary Admin SDK administrator role from `firebase
 
 `npm run test:functions-artifact` installs the allowlisted artifact in a fresh temporary directory, audits its production dependencies, verifies all 19 endpoints load without root workspace links, verifies scaling defaults and checks all 18 callable wrappers against missing/invalid App Check plus already-consumed attestation. CI quality requires this check. Emulator tests use this same artifact and a generated local-only secret that is removed afterward.
 
-Cloud deployment still requires the `(default)` database decision, restricted runtime identity, `roles/firebaseappcheck.tokenVerifier`, and Secret Manager `PICKUP_TOKEN_PEPPER` bound only to credential functions. No long-lived service-account key is needed. Positive attestation / consumption must be verified on staging; the local HTTP tests do not prove valid reCAPTCHA tokens. See [Firebase dependency handling](https://firebase.google.com/docs/functions/handle-dependencies) and [App Check callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions).
+The database prerequisite is resolved. Cloud deployment still requires a restricted runtime identity, `roles/firebaseappcheck.tokenVerifier`, and Secret Manager `PICKUP_TOKEN_PEPPER` bound only to credential functions. No long-lived service-account key is needed. Positive attestation / consumption must be verified on staging; the local HTTP tests do not prove valid reCAPTCHA tokens. See [Firebase dependency handling](https://firebase.google.com/docs/functions/handle-dependencies) and [App Check callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions).
 
 ## Historical pre-staging deployment evidence
 
@@ -106,7 +110,7 @@ Protection requirements:
 
 ## Validate before deployment
 
-Use Node 22 locally and in CI. The repository's engine, Firebase Functions runtime and App Hosting target are aligned to Node 22.
+Use Node 24.12 or newer in major 24 locally and in CI. The repository's engine, Firebase Functions runtime and next App Hosting target are aligned to Node 24. Current deployed v0.8.0 remains Node 22 until the verified replacement rollout; passing tests alone did not establish dependency support.
 
 ```bash
 nvm use

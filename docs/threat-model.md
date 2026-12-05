@@ -2,6 +2,9 @@
 
 ## Staging boundary additions — 2026-12-04
 
+- Advisory database changes after PR verification: exact merged-commit audit caught a high-severity transitive dependency before deployment. Manual release gate kept the previous rollout; corrected lockfiles and a fresh full CI run are mandatory, not an audit exception.
+- Unsupported runtime accepted as a warning: Firebase 13 dependencies require Node >=24.12, but prior Node 22 installs/tests succeeded. Source/CI/deployment targets now align with Node 24, and strict engine checks in both package roots fail unsupported installation. Actual cloud runtime must still match before rollout.
+
 - Workspace-only dependency unavailable in cloud upload: isolated manifest/lockfile and contained `file:domain` package; clean temporary install, production audit and all 19 endpoint import checks in CI.
 - Scaling policy ignored due to ESM evaluation order: runtime initializer now evaluates before endpoint modules; manifest assertions enforce min 0/max 3 (expiry max 1), concurrency 40, 512 MiB and 60 seconds. Per-function caps do not cap total spending.
 - Replayed App Check attestation: consumption previously reported reuse without rejecting it. All 18 handlers now reject an already-consumed attestation before identity/database/business work; web commands request limited-use tokens. Packaged tests cover consumed/missing/invalid attestations; live provider/IAM consumption remains a staging gate.

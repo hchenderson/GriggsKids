@@ -1,13 +1,19 @@
 # Phase III handoff
 
-## Current staging checkpoint — 2026-12-04
+## Current staging checkpoint — 2026-12-05
+
+Owner-approved database correction completed: created Standard/Native `(default)` in `nam5` at 2026-12-05 12:27 UTC, with deletion protection. The original empty named `default` remains untouched. Bound `(default)` to the inspected deny-all baseline (`cloud.firestore` release); no records seeded. API reports `freeTier: false`, so do not apply free database allowances to this additional database. Application rules/indexes and restricted Functions deployment remain gated by verified source and runtime IAM.
+
+Release follow-up: PR #21 passed all six PR checks and merged as `d9f3a57`. Its post-merge quality gate then failed on newly reported dependency advisories; **no tag or rollout was made for that commit**. Corrective branch `fix/release-dependency-audit` removes the affected WebSocket/matcher versions and aligns all source/CI/runtime targets to Node 24.12+ in major 24, required by the existing Firebase SDK. Strict engine validation replaces the previous unsupported Node 22 install. Root/runtime audits are clean; full Node 24 regression/CI and the subsequent exact-commit rollout remain required. Existing staging below is unchanged until that rollout succeeds.
+
+Corrective-source local verification passed on Node 24.18.0: strict clean install; lint/typecheck; 31 unit, 31 rules, 22 callable, 42 preview browser/axe and six production-build live-emulator browser tests; Functions/Next.js builds; isolated runtime install with no test/map/secret files, all 19 endpoint policies and 54 attestation cases; zero root/runtime audit findings. First rules attempt timed out during emulator setup under concurrent local work; isolated full rerun passed unchanged assertions/timeouts. This is not deployed or physical-device evidence. CI and exact-commit release checks are still pending.
 
 The verified staging foundation is accessible at **https://griggskids--griggskids-abe36.us-east4.hosted.app**. HTTPS `/sign-in` returned 200; visible staging warning, live Auth invalid-login rejection, unfinished check-in guard and the two-item nonsensitive service-worker cache were verified in deployed Chromium. This is not a verified operational deployment and has no provisioned test accounts yet. Do not enter real family information.
 
 - `griggskids-abe36`: Blaze billing verified active. No new project created.
 - Backend `griggskids`, `us-east4`, connected to private `hchenderson/GriggsKids`, root `/`, branch `main`. READY build / successful rollout `build-2026-12-04-001` serves **`9144a023bc949357b79aa46ed9bab53faf886a98`**, tagged **`v0.8.0-staging-foundation`**. PR #20 and exact merged-commit CI/Security runs `47396806999` / `47396807066` passed before rollout.
 - Automatic rollouts disabled; runtime corrected to Node 22; backend environment set to `staging`. Future rollouts must name a verified commit after CI.
-- Firestore is named **`default`**, location `nam5`; **`(default)` does not exist**. Auth has no accounts; the named database has no collections. Owner decision requested to create required `(default)` while preserving the empty named database. Storage authorization cannot read a named database. No records seeded while unresolved.
+- Firestore now has both **`default`** and approved **`(default)`**, location `nam5`. The application and Storage authorization use `(default)`; the original named database is preserved. Both deny client access pending verified application-rule deployment. No synthetic records/accounts provisioned yet.
 - Existing bucket `griggskids-abe36.firebasestorage.app`, `us-east1`; locations preserved.
 - Email/password and Google Auth enabled; App Hosting domain added. Actual sign-in/recovery delivery not yet verified.
 - App Check/reCAPTCHA APIs were disabled and no site key existed. Enabled required APIs and connected a domain-restricted Enterprise score key, one-hour TTL, risk threshold 0.5. Valid-token/enforcement smoke tests pending; no debug credentials deployed.
@@ -16,7 +22,7 @@ The verified staging foundation is accessible at **https://griggskids--griggskid
 - Environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement are deployed. Hosting max 3, minimum 0, concurrency 40, 1 CPU, 512 MiB. Current named Firestore and Storage rules were inspected and are deny-all, not test-mode public access.
 - CodeQL license review corrects the historical claim below: artifact-only output does not authorize private-source analysis without a qualifying license. Replacement uses Gitleaks MIT and Semgrep CE LGPL with repository-authored rules. See [public release audit](public-release-audit.md).
 
-Next: resolve database identifier; deploy tested rules/indexes/functions with restricted secret access; merge CI-verified integration; roll out its exact commit; securely provision synthetic role accounts; verify deployed boundaries. No production, physical-device, printer or complete check-in-to-checkout verification claimed.
+Next: deploy tested rules/indexes/functions with restricted secret access; merge CI-verified integration; roll out its exact commit; securely provision synthetic role accounts; verify deployed boundaries. No production, physical-device, printer or complete check-in-to-checkout verification claimed.
 
 ### Next verified-source milestone in progress
 
