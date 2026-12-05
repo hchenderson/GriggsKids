@@ -14,7 +14,12 @@ const pickupTokenPepper = defineSecret("PICKUP_TOKEN_PEPPER");
 
 const baseOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
-  consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true",
+  consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
+};
+
+const credentialOptions = {
+  ...baseOptions,
+  serviceAccount: "griggs-pickup@",
   secrets: [pickupTokenPepper]
 };
 
@@ -101,7 +106,7 @@ function shortCodeForSecret(secret: string): string {
   return (digest.readUInt32BE(0) % 1_000_000).toString().padStart(6, "0");
 }
 
-export const issuePickupCredential = onCall(baseOptions, async (request) => {
+export const issuePickupCredential = onCall(credentialOptions, async (request) => {
   requireVerifiedRequest(request);
   const input = issueSchema.safeParse(request.data);
   if (!input.success) {
@@ -345,7 +350,7 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
   });
 });
 
-export const verifyPickupCredential = onCall(baseOptions, async (request) => {
+export const verifyPickupCredential = onCall(credentialOptions, async (request) => {
   requireVerifiedRequest(request);
   const input = verifySchema.safeParse(request.data);
   if (!input.success) {
@@ -488,7 +493,7 @@ export const verifyPickupCredential = onCall(baseOptions, async (request) => {
   return outcome.result;
 });
 
-export const replacePickupCredential = onCall(baseOptions, async (request) => {
+export const replacePickupCredential = onCall(credentialOptions, async (request) => {
   requireVerifiedRequest(request);
   const input = replaceSchema.safeParse(request.data);
   if (!input.success) {

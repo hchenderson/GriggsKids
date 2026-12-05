@@ -1,5 +1,7 @@
 # Module status
 
+Restricted runtime milestone: all 19 packaged endpoints now assert explicit runtime identities; only credential issue/verify/replace bind the pepper. Separate cloud identities and Secret Manager version are provisioned without user-managed keys; deployment/remote IAM verification still pending. No product module is promoted by infrastructure preparation.
+
 2026-12-05: owner-approved `(default)` database created in `nam5`, deletion-protected and deny-all until verified rules deploy; named `default` preserved. Database approval is no longer a blocker. No synthetic accounts/records or cloud business Functions deployed yet.
 
 Release verification update: PR #21 is merged, but post-merge dependency CI blocked its release. The corrective lockfiles remove `websocket-driver` <0.8.3 and nested `minimatch` 11.0.9. Node 24.12+ / strict engines correct an existing Firebase SDK support mismatch. This is infrastructure/security work, not completion of another product module; deployment and full Node 24 regression evidence must be recorded before release.

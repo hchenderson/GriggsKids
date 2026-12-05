@@ -1,5 +1,7 @@
 # Security and safeguarding
 
+2026-12-05 staging IAM: dedicated business and pickup runtime identities have only database-conditioned `datastore.user` on `(default)` and App Check token verification. Only pickup identity can read the application pepper, generated directly in Secret Manager; zero user-managed keys. Source pins identities and only three credential callables bind the pepper; context reads do not. Artifact tests assert identity/secret isolation. Runtime/API evidence remains required after deployment; Admin SDK still bypasses client rules, so per-command authorization remains mandatory.
+
 2026-12-04 release gate: post-merge CI blocked `d9f3a57` before rollout on newly reported `websocket-driver` denial-of-service advisories ([crash](https://github.com/advisories/GHSA-mxfr-rg9v-vp3c), [memory exhaustion](https://github.com/advisories/GHSA-pgmr-8h6h-x8vv)) and a [low-severity matcher cache issue](https://github.com/advisories/GHSA-3924-r96c-gp9w). The corrective source locks 0.8.3 / 11.0.10, respectively. The app does not implement a WebSocket server with this transitive dependency, but the affected package is removed rather than exempted from the audit. Strict engine checks also prevent repeating the unsupported Node 22 / Firebase 13 installation. Full Node 24 regression and CI are required before release; no security gate is disabled.
 
 ## Staging configuration review — 2026-12-04

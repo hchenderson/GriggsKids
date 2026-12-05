@@ -1,5 +1,7 @@
 # Threat model
 
+2026-12-05 runtime privilege boundary: prevent implicit default-Editor inheritance with explicit project-scoped business/pickup service accounts and artifact assertions on every endpoint. Both access only `(default)` through conditional IAM; only three credential functions bind the pepper and use its accessor identity. Removed unnecessary secret binding from parent pickup-context reads. No user-managed keys created. Residual: server identities can access all organizations in the application database, so command-level organization/membership checks and deployed negative tests remain essential. Project owners retain administrative access; a secret-level grant does not remove inherited owner privileges.
+
 ## Staging boundary additions — 2026-12-04
 
 - Advisory database changes after PR verification: exact merged-commit audit caught a high-severity transitive dependency before deployment. Manual release gate kept the previous rollout; corrected lockfiles and a fresh full CI run are mandatory, not an audit exception.

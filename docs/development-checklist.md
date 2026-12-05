@@ -2,6 +2,10 @@
 
 ## Deployment follow-up — 2026-12-04
 
+- [x] PR #24 merged as `7ea6caa` after six checks; record post-merge CI before rollout.
+- [x] Provision separate keyless business/pickup identities, database-conditioned IAM and directly generated pickup pepper; assert endpoint identity and secret boundaries.
+- [ ] Merge runtime-identity source after CI; deploy backend and verify actual IAM/App Check behavior.
+
 - [x] Merge PR #21 after six passing checks, then stop release when merged-commit audit reports new advisories.
 - [x] Patch WebSocket/matcher lock entries; establish Node 24.12+ engine requirements and strict install validation.
 - [ ] Complete final Node 24 regression, corrective PR/merged CI, verified tag and manual `nodejs24` hosting rollout; repeat deployed accessibility smoke test.
