@@ -2,7 +2,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
-import { requireVerifiedIdentity } from "../core/authz.js";
+import { requireVerifiedRequest } from "../core/authz.js";
 
 const registrationSchema = z.object({
   organizationId: z.string().min(1).max(128),
@@ -38,7 +38,7 @@ export const submitParentRegistration = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const input = registrationSchema.safeParse(request.data);
     if (!input.success) {
       throw new HttpsError("invalid-argument", "Registration details are incomplete.");

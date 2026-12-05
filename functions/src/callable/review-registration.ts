@@ -9,7 +9,7 @@ import {
 } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 
 type ProposedChild = {
   legalName: string;
@@ -24,7 +24,7 @@ export const reviewParentRegistration = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = ReviewRegistrationInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError(

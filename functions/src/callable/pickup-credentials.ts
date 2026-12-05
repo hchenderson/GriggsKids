@@ -6,7 +6,7 @@ import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 import { hashPickupSecret, safeHashEquals } from "../core/pickup-token.js";
 import { isCurrentPickupGrant, requireCurrentPickupCredential, requireOpenPickupService, requirePickupGuardian, requirePickupRoom } from "../core/pickup-authorization.js";
 
@@ -102,7 +102,7 @@ function shortCodeForSecret(secret: string): string {
 }
 
 export const issuePickupCredential = onCall(baseOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const input = issueSchema.safeParse(request.data);
   if (!input.success) {
     throw new HttpsError("invalid-argument", "Pickup credential request is invalid.");
@@ -247,7 +247,7 @@ export const issuePickupCredential = onCall(baseOptions, async (request) => {
 });
 
 export const getPickupContext = onCall(baseOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const input = contextSchema.safeParse(request.data);
   if (!input.success) {
     throw new HttpsError("invalid-argument", "Pickup context request is invalid.");
@@ -346,7 +346,7 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
 });
 
 export const verifyPickupCredential = onCall(baseOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const input = verifySchema.safeParse(request.data);
   if (!input.success) {
     throw new HttpsError("invalid-argument", "Pickup verification request is invalid.");
@@ -489,7 +489,7 @@ export const verifyPickupCredential = onCall(baseOptions, async (request) => {
 });
 
 export const replacePickupCredential = onCall(baseOptions, async (request) => {
-  requireVerifiedIdentity(request.auth);
+  requireVerifiedRequest(request);
   const input = replaceSchema.safeParse(request.data);
   if (!input.success) {
     throw new HttpsError("invalid-argument", "Pickup replacement request is invalid.");

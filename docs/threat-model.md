@@ -2,6 +2,10 @@
 
 ## Staging boundary additions — 2026-12-04
 
+- Workspace-only dependency unavailable in cloud upload: isolated manifest/lockfile and contained `file:domain` package; clean temporary install, production audit and all 19 endpoint import checks in CI.
+- Scaling policy ignored due to ESM evaluation order: runtime initializer now evaluates before endpoint modules; manifest assertions enforce min 0/max 3 (expiry max 1), concurrency 40, 512 MiB and 60 seconds. Per-function caps do not cap total spending.
+- Replayed App Check attestation: consumption previously reported reuse without rejecting it. All 18 handlers now reject an already-consumed attestation before identity/database/business work; web commands request limited-use tokens. Packaged tests cover consumed/missing/invalid attestations; live provider/IAM consumption remains a staging gate.
+
 - Unverified main push → automatic cloud rollout: mitigated by disabled rollout policy and procedural exact-commit CI gate; platform-enforced private branch protection remains unavailable.
 - Public Firebase identifier reused against unrelated paid APIs: narrowed browser key APIs and staging origins; enforce App Check/rules independently, since API keys are not user authorization.
 - Real-project credentials in emulators or missing deployed App Check: build/client validation rejects unsafe combinations; local harness pins test environment and demo project.

@@ -1,5 +1,16 @@
 # Phase II development checklist
 
+## Deployment follow-up — 2026-12-04
+
+- [x] Merge PR #20 after six passing checks; verify merged CI/Security; tag `v0.8.0-staging-foundation` at `9144a02`.
+- [x] Manual rollout `build-2026-12-04-001`; verify banner, invalid-login rejection, disabled check-in controls and nonsensitive cache.
+- [x] Inspect cloud rules: named database and bucket deny all; no open test mode.
+- [x] Prepare isolated Functions upload/runtime lockfile; clean-install outside workspace; verify all 19 endpoints and effective scaling policy.
+- [x] Reject consumed App Check attestations in all 18 callables; request limited-use client attestations; test missing/invalid/replayed cases.
+- [ ] Merge/release follow-up after full regression and CI; redeploy accessibility/client changes and repeat smoke test.
+- [ ] Owner choice: create `(default)` in existing project/nam5 while preserving empty named `default`; then restricted IAM/pepper/rules/indexes/Functions, synthetic accounts and end-to-end verification.
+- [ ] Genuine FCM FID registration/delivery with one service worker; supplied public VAPID association remains unverified.
+
 ## Phase III checkpoint — 2026-12-04
 
 - [x] Reinspect clean main `89fc33c`, preserve release and private repository.

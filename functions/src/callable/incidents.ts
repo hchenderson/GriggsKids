@@ -18,7 +18,7 @@ import {
 } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedIdentity } from "../core/authz.js";
+import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
 
 const notificationRequiredCategories = new Set([
   "injury",
@@ -90,7 +90,7 @@ export const createIncident = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = CreateIncidentInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Incident details are invalid.", parsed.error.flatten());
@@ -261,7 +261,7 @@ export const updateIncident = onCall(
     consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
   },
   async (request) => {
-    requireVerifiedIdentity(request.auth);
+    requireVerifiedRequest(request);
     const parsed = UpdateIncidentInputSchema.safeParse(request.data);
     if (!parsed.success) {
       throw new HttpsError("invalid-argument", "Incident update is invalid.", parsed.error.flatten());

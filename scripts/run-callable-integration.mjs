@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { closeSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const secretPath = resolve("functions/.secret.local");
+const secretPath = resolve("deployment/functions/.secret.local");
 const syntheticSecret =
   "PICKUP_TOKEN_PEPPER=integration-only-never-deploy-synthetic-pepper\n";
 const browserMode = process.argv.includes("--browser");
@@ -16,7 +16,7 @@ try {
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EEXIST") {
       throw new Error(
-        "Refusing to replace functions/.secret.local; move the existing ignored secret file before running integration tests.",
+        "Refusing to replace deployment/functions/.secret.local; move the existing ignored secret file before running integration tests.",
         { cause: error }
       );
     }

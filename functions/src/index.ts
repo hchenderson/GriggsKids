@@ -1,13 +1,6 @@
-import { initializeApp } from "firebase-admin/app";
-import { setGlobalOptions } from "firebase-functions/v2";
-
-initializeApp();
-setGlobalOptions({
-  region: "us-central1",
-  concurrency: 40,
-  maxInstances: 20,
-  memory: "512MiB"
-});
+// Evaluate runtime policy before re-exported modules construct their endpoints.
+// ESM evaluates dependencies before this module's body, so options belong here.
+import "./core/runtime.js";
 
 export { submitParentRegistration } from "./callable/parent-registration.js";
 export { reviewParentRegistration } from "./callable/review-registration.js";

@@ -6,7 +6,11 @@ Blaze/staging authorized; no real data or production activation. App Hosting aut
 
 Build/client environment validation rejects incomplete deployed configuration, real-project emulators, staged production IDs and mismatched sender/app identifiers. Local tests explicitly use demo-only project IDs. Connected unfinished pages withhold demonstration transaction controls. Google popup Auth requires `same-origin-allow-popups`; framing remains denied. CodeQL's private-code license restriction applies even without SARIF upload; Gitleaks and Semgrep CE replace it, without claiming equivalent analysis depth. See [public audit](public-release-audit.md).
 
+Cloud IAM inspection found unnecessary `roles/firebase.sdkAdminServiceAgent` on the App Hosting compute identity. That one membership was removed with the policy etag preserved; all other principals and the hosting computeRunner/Developer Connect read roles remain. The Next.js host currently needs no Admin SDK database/Auth/FCM administration. The provider's computeRunner role still includes broad build/storage permissions and needs further resource-scope review. Default Compute/App Engine accounts retain pre-existing Editor grants; do not deploy business Functions under those accounts. Provision a dedicated restricted runtime identity before Functions deployment. No secret values were retrieved and no long-lived keys created.
+
 ## Baseline controls
+
+The standalone Functions artifact is clean-installed outside the workspace in CI; all 19 endpoint manifests are checked for scale-to-zero and conservative limits. Runtime initialization occurs before ESM endpoint construction. All 18 callable handlers reject `app.alreadyConsumed` before any business operation, and the web command adapter requests limited-use App Check tokens. Packaged HTTP tests reject missing/invalid attestations; direct-handler tests exercise consumed attestations. These local checks do not substitute for valid-token verification with deployed provider/IAM configuration. Pickup idempotency and authorization remain independent checks.
 
 - Default-deny Firestore and Storage rules.
 - Separate Firebase projects, buckets, Auth data, service accounts, and secrets for every environment.
@@ -17,7 +21,7 @@ Build/client environment validation rejects incomplete deployed configuration, r
 - Least-privilege service accounts; no long-lived service-account keys on developer machines or in GitHub.
 - Secret Manager for pickup token pepper and third-party provider credentials.
 - Audit records for access grants, overrides, attendance transitions, pickup verification, releases, exports, incidents, and exceptional platform access.
-- Dependency audit, CodeQL, rule tests, domain tests, and browser tests in CI.
+- Dependency audit, permitted Gitleaks/Semgrep CE analysis, rule tests, domain tests, and browser tests in CI.
 
 ## Primary threats and mitigations
 

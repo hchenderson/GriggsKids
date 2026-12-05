@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const criticalRoutes = [
+  { path: "/sign-in", name: "sign-in" },
   { path: "/onboarding", name: "parent onboarding" },
   { path: "/families/registrations", name: "registration review" },
   { path: "/check-in", name: "check-in operations" },

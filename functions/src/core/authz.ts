@@ -29,7 +29,16 @@ export async function requireActiveMembership(
   return parsed.data;
 }
 
-export function requireVerifiedIdentity(auth: { token: Record<string, unknown> } | undefined): void {
+export function requireVerifiedRequest(request: {
+  auth?: { token: Record<string, unknown> };
+  app?: { alreadyConsumed?: boolean };
+}): void {
+  // Consumption reports replay; it does not automatically reject it in the SDK.
+  // Check before any identity, database, idempotency or mutation work.
+  if (request.app?.alreadyConsumed === true) {
+    throw new HttpsError("unauthenticated", "Request attestation was already used. Retry with a fresh request.");
+  }
+  const { auth } = request;
   if (!auth) {
     throw new HttpsError("unauthenticated", "Sign in is required.");
   }

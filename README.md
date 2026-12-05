@@ -7,7 +7,7 @@ The interface uses synthetic records only. Never import or enter real child info
 ## What is implemented
 
 - Responsive PWA shell with organization-scoped feature flags.
-- Email/password, Google, and Apple authentication entry points with email verification.
+- Email/password and Google authentication entry points with email verification; Apple remains unavailable.
 - Parent account creation that grants no record access before administrative approval.
 - Transactional attendance lifecycle with authoritative timestamps, idempotency, state validation, and audit history.
 - Distinct pre-check, on-site check-in, physical handoff, pickup request, and checkout states.
@@ -17,7 +17,7 @@ The interface uses synthetic records only. Never import or enter real child info
 - Firestore and Storage rules that default-deny, isolate organizations, and split medical/pickup details from ordinary child records.
 - Offline contingency page that never claims cached child records are authoritative.
 - Node 22 Firebase App Hosting and second-generation Functions configuration.
-- Vitest domain tests, Firestore emulator rules tests, Playwright browser tests, dependency audit, CI, CodeQL, and Dependabot.
+- Vitest domain tests, Firestore/Storage emulator rules tests, Playwright browser tests, dependency audit, CI, Gitleaks/Semgrep CE, and Dependabot.
 
 See [module status](docs/module-status.md) for an honest boundary between working foundations and modules that still need production implementation.
 
@@ -46,6 +46,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run functions:build
+npm run test:functions-artifact
 npm run build
 npm run test:rules
 npm run test:integration
