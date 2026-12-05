@@ -43,6 +43,7 @@ try {
     const functions = await import('./lib/index.js');
     assert.deepEqual(Object.keys(functions).sort(), ${JSON.stringify(expected)});
     let protectedCallables = 0;
+    const secretFunctions = new Set(['issuePickupCredential', 'verifyPickupCredential', 'replacePickupCredential']);
     for (const [name, fn] of Object.entries(functions)) {
       assert(fn.__endpoint, name + ' lacks a deployable endpoint');
       assert.equal(fn.__endpoint.platform, 'gcfv2');
@@ -52,6 +53,10 @@ try {
       assert.equal(fn.__endpoint.timeoutSeconds, 60);
       assert.equal(fn.__endpoint.availableMemoryMb, 512);
       assert.deepEqual(fn.__endpoint.region, ['us-central1']);
+      assert.equal(fn.__endpoint.serviceAccountEmail, secretFunctions.has(name) ? 'griggs-pickup@' : 'griggs-functions@',
+        name + ' must not inherit the default privileged service account');
+      assert.deepEqual((fn.__endpoint.secretEnvironmentVariables ?? []).map(secret => secret.key),
+        secretFunctions.has(name) ? ['PICKUP_TOKEN_PEPPER'] : [], name + ' has unexpected secret access');
       if (fn.__endpoint.callableTrigger) {
         protectedCallables++;
         await assert.rejects(

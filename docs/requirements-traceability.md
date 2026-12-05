@@ -8,6 +8,8 @@ This is the authoritative product backlog for the original Griggs Kids master pr
 
 ## Status vocabulary
 
+ARC-002/SEC-002 runtime isolation follow-up: `functions/src/core/runtime.ts`, credential callable options and `scripts/test-functions-artifact.mjs` pin/test separate business and pickup identities, with secret bindings on issue/verify/replace only. Cloud IAM and a directly generated Secret Manager version now exist; no runtime keys. Deployed access tests remain required. PR #24 merged as `7ea6caa` after six passing checks; post-merge release gate still applies.
+
 2026-12-05 infrastructure evidence supersedes earlier database-decision references: owner-approved `(default)` now exists in `nam5`, Standard/Native with deletion protection and inspected deny-all rules; original named `default` preserved. `freeTier: false` is incorporated into cost planning. ARC-002 and DEP-002 remain partial pending application rules, restricted Functions deployment and real role workflows. No account or record has been seeded.
 
 ARC-001/002 and SEC-003 correction: `d9f3a57` passed PR CI but failed post-merge dependency audit and was not deployed. `fix/release-dependency-audit` patches the affected lock entries and targets supported Node 24.12+ instead of the unsupported Node 22/Firebase 13 combination; root and independent deployment `.npmrc` files enforce engine compatibility. Evidence: package/lockfiles, `.nvmrc`, `firebase.json`, CI and isolated artifact test. Cloud runtime rollout and regression remain release gates. No product completion claim follows from a dependency fix.

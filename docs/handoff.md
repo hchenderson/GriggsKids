@@ -2,6 +2,10 @@
 
 ## Current staging checkpoint — 2026-12-05
 
+PR #24 passed all six checks and merged as `7ea6caae596083bbffa5172c45ed34106979e68d`; merged-commit CI and Node 24 rollout pending. Follow-up `feat/restricted-functions-runtime` pins business/pickup identities and tests every endpoint's secret bindings. Both cloud identities now exist with only `(default)`-conditioned database access and App Check verification. Pickup pepper version 1 was generated directly in Secret Manager with a pickup-only accessor grant; no values exposed or local credential files created. Cloud Functions are not deployed yet.
+
+Restricted-runtime local verification: lint, strict types, 31 unit tests, 22 callable emulator tests, Functions build, isolated production install/audit and all 19 identity/secret/scaling assertions plus 54 attestation cases pass. Full remote regression remains the PR merge gate.
+
 Owner-approved database correction completed: created Standard/Native `(default)` in `nam5` at 2026-12-05 12:27 UTC, with deletion protection. The original empty named `default` remains untouched. Bound `(default)` to the inspected deny-all baseline (`cloud.firestore` release); no records seeded. API reports `freeTier: false`, so do not apply free database allowances to this additional database. Application rules/indexes and restricted Functions deployment remain gated by verified source and runtime IAM.
 
 Release follow-up: PR #21 passed all six PR checks and merged as `d9f3a57`. Its post-merge quality gate then failed on newly reported dependency advisories; **no tag or rollout was made for that commit**. Corrective branch `fix/release-dependency-audit` removes the affected WebSocket/matcher versions and aligns all source/CI/runtime targets to Node 24.12+ in major 24, required by the existing Firebase SDK. Strict engine validation replaces the previous unsupported Node 22 install. Root/runtime audits are clean; full Node 24 regression/CI and the subsequent exact-commit rollout remain required. Existing staging below is unchanged until that rollout succeeds.
