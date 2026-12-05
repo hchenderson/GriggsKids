@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,8 +20,12 @@ const run = (command, args) => {
 
 try {
   // Explicit upload allowlist; never copy .env, .secret.local or workspace modules.
-  for (const path of ["package.json", "package-lock.json", "lib", "domain/package.json", "domain/dist"]) {
+  for (const path of [".npmrc", "package.json", "package-lock.json", "lib", "domain/package.json", "domain/dist"]) {
     await cp(join(artifact, path), join(directory, path), { recursive: true });
+  }
+  for (const path of await readdir(directory, { recursive: true })) {
+    assert(!/\.(test|spec)\.|\.map$|(^|\/)\.env|\.secret\.local$/.test(path),
+      "Tests, source maps and environment/secret files must not enter the runtime upload.");
   }
   run("npm", ["ci", "--omit=dev", "--ignore-scripts", "--workspaces=false", "--no-fund"]);
   run("npm", ["audit", "--omit=dev", "--audit-level=high", "--workspaces=false"]);

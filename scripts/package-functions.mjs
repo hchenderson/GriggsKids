@@ -53,7 +53,9 @@ for (const [input, output] of [
   // Only remove compiler-generated files in these two exact artifact directories.
   // Refuse unknown files rather than silently deleting or uploading them.
   for (const oldFile of await filesIn(to)) await unlink(oldFile);
-  for (const path of inputs.filter((file) => !file.endsWith(".map"))) {
+  // Older local builds may retain test output after tsconfig exclusion changes.
+  // Never ship tests/fixtures or source maps in the independent runtime artifact.
+  for (const path of inputs.filter((file) => !file.endsWith(".map") && !/\.(test|spec)\.(js|d\.ts)$/.test(file))) {
     const target = join(to, path.slice(from.length + 1));
     await mkdir(dirname(target), { recursive: true });
     await copyFile(path, target);

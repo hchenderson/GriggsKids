@@ -16,7 +16,7 @@ The interface uses synthetic records only. Never import or enter real child info
 - Per-request organization membership checks and prompt revocation through Firestore membership documents.
 - Firestore and Storage rules that default-deny, isolate organizations, and split medical/pickup details from ordinary child records.
 - Offline contingency page that never claims cached child records are authoritative.
-- Node 22 Firebase App Hosting and second-generation Functions configuration.
+- Node 24 (24.12+) Firebase App Hosting and second-generation Functions configuration; strict engine checks prevent unsupported dependency installation.
 - Vitest domain tests, Firestore/Storage emulator rules tests, Playwright browser tests, dependency audit, CI, Gitleaks/Semgrep CE, and Dependabot.
 
 See [module status](docs/module-status.md) for an honest boundary between working foundations and modules that still need production implementation.

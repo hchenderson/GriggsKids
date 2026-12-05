@@ -2,7 +2,7 @@
   "functions": {
     "source": "deployment/functions",
     "ignore": ["node_modules", ".git", "*.local", ".env*", "firebase-debug*.log"],
-    "runtime": "nodejs22",
+    "runtime": "nodejs24",
     "codebase": "default",
     "predeploy": [
       "npm run functions:build"

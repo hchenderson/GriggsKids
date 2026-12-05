@@ -1,5 +1,7 @@
 # Security and safeguarding
 
+2026-12-04 release gate: post-merge CI blocked `d9f3a57` before rollout on newly reported `websocket-driver` denial-of-service advisories ([crash](https://github.com/advisories/GHSA-mxfr-rg9v-vp3c), [memory exhaustion](https://github.com/advisories/GHSA-pgmr-8h6h-x8vv)) and a [low-severity matcher cache issue](https://github.com/advisories/GHSA-3924-r96c-gp9w). The corrective source locks 0.8.3 / 11.0.10, respectively. The app does not implement a WebSocket server with this transitive dependency, but the affected package is removed rather than exempted from the audit. Strict engine checks also prevent repeating the unsupported Node 22 / Firebase 13 installation. Full Node 24 regression and CI are required before release; no security gate is disabled.
+
 ## Staging configuration review — 2026-12-04
 
 Blaze/staging authorized; no real data or production activation. App Hosting automatic rollouts disabled because private Free-plan branch enforcement is unavailable; deploy exact commits after all CI checks. Public browser API key restricted to staging origins and Auth/token/App Check/installation/FCM registration/Firestore/Storage APIs, excluding unrelated AI/SQL APIs. Enterprise App Check provider uses domain restrictions, one-hour TTL and 0.5 risk threshold; actual positive/negative attestation tests remain pending. No debug token or service-account key deployed.

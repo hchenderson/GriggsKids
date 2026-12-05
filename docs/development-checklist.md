@@ -2,13 +2,18 @@
 
 ## Deployment follow-up — 2026-12-04
 
+- [x] Merge PR #21 after six passing checks, then stop release when merged-commit audit reports new advisories.
+- [x] Patch WebSocket/matcher lock entries; establish Node 24.12+ engine requirements and strict install validation.
+- [ ] Complete final Node 24 regression, corrective PR/merged CI, verified tag and manual `nodejs24` hosting rollout; repeat deployed accessibility smoke test.
+
 - [x] Merge PR #20 after six passing checks; verify merged CI/Security; tag `v0.8.0-staging-foundation` at `9144a02`.
 - [x] Manual rollout `build-2026-12-04-001`; verify banner, invalid-login rejection, disabled check-in controls and nonsensitive cache.
 - [x] Inspect cloud rules: named database and bucket deny all; no open test mode.
 - [x] Prepare isolated Functions upload/runtime lockfile; clean-install outside workspace; verify all 19 endpoints and effective scaling policy.
 - [x] Reject consumed App Check attestations in all 18 callables; request limited-use client attestations; test missing/invalid/replayed cases.
 - [ ] Merge/release follow-up after full regression and CI; redeploy accessibility/client changes and repeat smoke test.
-- [ ] Owner choice: create `(default)` in existing project/nam5 while preserving empty named `default`; then restricted IAM/pepper/rules/indexes/Functions, synthetic accounts and end-to-end verification.
+- [x] Owner approved; created `(default)` in existing project/nam5 with deletion protection and deny-all baseline, preserving empty named `default` (2026-12-05). Additional database reports `freeTier: false`.
+- [ ] Restricted IAM/pepper/rules/indexes/Functions, synthetic accounts and end-to-end verification.
 - [ ] Genuine FCM FID registration/delivery with one service worker; supplied public VAPID association remains unverified.
 
 ## Phase III checkpoint — 2026-12-04
@@ -19,7 +24,7 @@
 - [x] Enable missing App Check/reCAPTCHA supporting APIs and connect domain-restricted Enterprise provider.
 - [x] Update existing project budget to $20 with 25/50/75/100% and forecast alerts; no shutdown.
 - [x] Restrict public browser API key to staging origins/required client APIs.
-- [ ] Resolve named `default` versus required `(default)` database (owner question pending).
+- [x] Resolve named `default` versus required `(default)` database with explicit owner approval; preserve existing database.
 - [ ] Merge/deploy verified staging configuration; create Secret Manager pepper and least-privilege runtime identity, deploy rules/indexes/functions, seed synthetic roles and verify remotely.
 - [ ] Verify VAPID project association and implement FCM FID registration/delivery using installed SDK APIs and one PWA worker.
 - [ ] Finish public-release audit including remote logs/artifacts/PRs and licensing/asset decisions; remain private.
