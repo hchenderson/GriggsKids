@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Audit date: 2026-12-06 (service administration and local emulator coordination checkpoint)
-Current source: `cfc768c` on `feat/service-administration` (CI/PR pending); prior deployed source remains `d2a9e5f` / PR #32 (`v0.9.0-live-checkin-acceptance`, `build-2026-12-06-004`)
+Current application source: `b6ee323` on `feat/service-administration` (CI/PR pending); prior deployed source remains `d2a9e5f` / PR #32 (`v0.9.0-live-checkin-acceptance`, `build-2026-12-06-004`)
 Baseline: `7dd9801` / `v0.1.0-foundation`
 Application milestone: `main` at `ad72b547c75b6170c9c207cf5323ee4b493f966c` (PR #18), released as `v0.7.0-pickup-release-hardening`. Documentation-only follow-ups preserve this application identity.
 
