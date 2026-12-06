@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Audit date: 2026-12-06 (staging operator correction; product baseline below retained)
-Current source: `08ee2cb` / PR #29 (merged to `main`); local live-attendance changes are not yet committed
+Current source: `2d5c058` / PR #30 (merged to `main` and deployed as `build-2026-12-06-002`)
 Baseline: `7dd9801` / `v0.1.0-foundation`
 Application milestone: `main` at `ad72b547c75b6170c9c207cf5323ee4b493f966c` (PR #18), released as `v0.7.0-pickup-release-hardening`. Documentation-only follow-ups preserve this application identity.
 
