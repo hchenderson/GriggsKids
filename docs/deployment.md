@@ -29,7 +29,7 @@ firebase apphosting:rollouts:create griggskids --project griggskids-abe36 --git-
 
 Never substitute an unchecked branch tip. Deploy rules/indexes/functions from the same verified source only after database/secret/IAM prerequisites pass. CI has no cloud deployment credentials. Do not enable automatic rollouts to bypass private-plan branch-rule limitations. Proposed hosting limit is three instances, minimum zero, 512 MiB, concurrency 40; this is not a spending cap or measured capacity guarantee.
 
-Latest successful rollout `build-2026-12-06-003` serves merged commit `6d9edc4` after PR #31 and all six post-merge checks passed. It adds local emulator parity documentation and the environment marker/classroom-route correction; no cloud data or Functions/rules infrastructure changed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+Latest successful rollout `build-2026-12-06-004` serves merged commit `d2a9e5f` after PR #32 and all six post-merge checks passed. It connects the live check-in queue to existing transactional attendance operations, adds permission-derived navigation, and documents isolated local reset and role acceptance. No cloud data or Functions/rules infrastructure changed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
 
 ### Functions upload boundary
 
@@ -181,7 +181,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
 - Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
 - Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; all 19 corrected Functions are active with restricted runtime identities.
-- App Hosting backend/rollout: existing `griggskids` backend is serving the verified staging foundation.
+- App Hosting backend/rollout: existing `griggskids` backend is serving `build-2026-12-06-004` / merged commit `d2a9e5f`.
 - Staging URL: https://griggskids--griggskids-abe36.us-east4.hosted.app
 - Production project/URL: none.
 - Required server secret: `PICKUP_TOKEN_PEPPER`; existing enabled version 1 is bound only to the pickup runtime identity on the three credential callables.

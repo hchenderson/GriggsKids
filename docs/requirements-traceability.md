@@ -1,11 +1,11 @@
 # Requirements traceability
 
 Audit date: 2026-12-06 (staging operator correction; product baseline below retained)
-Current source: `6d9edc4` / PR #31 (merged to `main` and deployed as `build-2026-12-06-003`)
+Current source: `d2a9e5f` / PR #32 (merged to `main`, tagged `v0.9.0-live-checkin-acceptance`, and deployed as `build-2026-12-06-004`)
 Baseline: `7dd9801` / `v0.1.0-foundation`
 Application milestone: `main` at `ad72b547c75b6170c9c207cf5323ee4b493f966c` (PR #18), released as `v0.7.0-pickup-release-hardening`. Documentation-only follow-ups preserve this application identity.
 
-Local parity evidence (2026-12-06): `npm run dev:local` uses only `demo-griggs-kids-local` and the emulators, remaps the bounded synthetic fixture to `synthetic-griggs-local`, creates eight local role accounts with a private `0600` access manifest, and starts the same application components as staging. Forty-two unit, thirty-one rules, twenty-three callable, and forty-two desktop/mobile browser/axe checks pass; all eight local roles sign in with expected membership routing, and sign-out/account switching passes. This is emulator/browser evidence, not deployed role or physical-device evidence. The owner-reported staging digital pickup-pass success is partial user acceptance evidence only; the complete pickup/physical-release workflow remains open.
+Local parity evidence (2026-12-06): `npm run dev:local` uses only `demo-griggs-kids-local` and the emulators, remaps the bounded synthetic fixture to `synthetic-griggs-local`, creates eight local role accounts with a private `0600` access manifest, and starts the same application components as staging. Forty-two unit, thirty-one rules, twenty-three callable, and forty-two desktop/mobile browser/axe checks pass; all eight local roles sign in with expected membership routing, and sign-out/account switching passes. The connected `/check-in` adapter and explicit `npm run reset:local -- --confirm` are now in the source. This is emulator/browser evidence, not deployed role or physical-device evidence. The owner-reported staging digital pickup-pass success is partial user acceptance evidence only; the complete pickup/physical-release workflow remains open.
 
 This is the authoritative product backlog for the original Griggs Kids master prompt and the Phase II completion prompt. A route, mockup, schema, rule, or collection name is not considered an end-to-end implementation. “Verified” requires the frontend, backend, authorization, persistence, audit behavior, and consequential failure paths to work together under automated or documented manual verification.
 
