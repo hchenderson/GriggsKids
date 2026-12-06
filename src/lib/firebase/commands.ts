@@ -11,7 +11,8 @@ import type {
   UpdateEmergencyInput,
   UpdateParentAssistanceRequestInput,
   TransitionAttendanceInput,
-  TransferAttendanceInput
+  TransferAttendanceInput,
+  SaveServiceDefinitionInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -175,6 +176,59 @@ export async function transferAttendanceCommand(
       "transferAttendance"
     )(input)
   ).data;
+}
+
+export type ServiceDefinitionCommandResult = {
+  serviceDefinitionId: string;
+  instanceIds: string[];
+  generatedCount: number;
+  alreadySaved?: boolean;
+};
+
+export async function saveServiceDefinitionCommand(
+  input: SaveServiceDefinitionInput
+): Promise<ServiceDefinitionCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<SaveServiceDefinitionInput, ServiceDefinitionCommandResult>(
+      functions,
+      "saveServiceDefinition"
+    )(input)
+  ).data;
+}
+
+export type ServiceInstanceStatusCommandResult = {
+  serviceInstanceId: string;
+  status: "cancelled" | "closed";
+  alreadyCompleted: boolean;
+};
+
+async function serviceInstanceStatusCommand(
+  name: "cancelServiceInstance" | "closeServiceInstance",
+  input: { organizationId: string; serviceInstanceId: string; idempotencyKey: string; reason?: string }
+): Promise<ServiceInstanceStatusCommandResult> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<typeof input, ServiceInstanceStatusCommandResult>(functions, name)(input)
+  ).data;
+}
+
+export function cancelServiceInstanceCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  idempotencyKey: string;
+  reason?: string;
+}): Promise<ServiceInstanceStatusCommandResult> {
+  return serviceInstanceStatusCommand("cancelServiceInstance", input);
+}
+
+export function closeServiceInstanceCommand(input: {
+  organizationId: string;
+  serviceInstanceId: string;
+  idempotencyKey: string;
+  reason?: string;
+}): Promise<ServiceInstanceStatusCommandResult> {
+  return serviceInstanceStatusCommand("closeServiceInstance", input);
 }
 
 export type AttendanceCorrectionResult = {

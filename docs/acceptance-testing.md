@@ -33,14 +33,14 @@ For every active role, verify: authentication succeeds; the organization is the 
 
 Use only the seeded rehearsal service and invented children. Record the environment, commit, browser/device, account label, and observed result without recording passwords, raw pickup credentials, medical details, or screenshots containing sensitive values.
 
-1. Administrator confirms the synthetic service, four classrooms, staffing assignments, capacity, and the stop-work contact. Parent, teacher, volunteer, restricted, and pending accounts are ready on separate clean sessions.
+1. Administrator confirms the synthetic service, four classrooms, staffing assignments, capacity, and the stop-work contact. The live Services page may be used to create or edit a synthetic recurring service; active saves must generate immutable occurrences, and editing must not rewrite an existing instance. Parent, teacher, volunteer, restricted, and pending accounts are ready on separate clean sessions.
 2. Parent signs in, selects the open synthetic service, selects only an explicitly eligible child, and performs pre-check-in. The result is `pre_checked_in`, not physical presence.
 3. The check-in operator opens the live arrival queue, records on-site check-in where authorized, and the classroom lead confirms physical arrival. Confirm that the live classroom roster changes from awaiting handoff to present.
 4. Teacher moves a synthetic child through the authorized classroom-transfer flow with a reason. Confirm the destination capacity/revision check, updated roster, and transfer audit entry.
 5. Parent opens the pickup pass and tests partial sibling selection. The pass must show only selected, currently authorized children. Replacement must revoke the prior credential.
 6. Staff opens the secure pickup screen, scans the full credential where a supported camera is available or uses the accessible full-credential fallback. A short matching code alone is never sufficient.
 7. Staff confirms the receiving adult and final release. Recheck that a revoked/replaced credential, changed guardian permission, active custody restriction, stale attendance revision, duplicate submission, or concurrent release is rejected. Successful release creates one immutable release record per child.
-8. Administrator reconciles the classroom roster, checked-out children, service totals, attendance history, pickup release evidence, and audit log. Close the synthetic service only after unresolved exceptions are reviewed.
+8. Administrator reconciles the classroom roster, checked-out children, service totals, attendance history, pickup release evidence, and audit log. Close the synthetic service only after unresolved exceptions are reviewed; the close command must refuse while a child or pending correction remains.
 9. Simulate a network interruption by observing the offline state. Do not treat a disconnected check-in, transfer, scan, or checkout as successful. Reconnect and reconcile acknowledged server results rather than replaying blindly.
 10. All operators sign out. On a shared device, verify that Back, Refresh, reopening the tab, and switching accounts do not restore a private roster or pickup credential.
 

@@ -65,6 +65,8 @@ No `griggs-kids-staging` or `griggs-kids-production` project was found. Unrelate
 
 Use four isolated environments. Local development and test use emulators and synthetic records. Staging and production require distinct Firebase projects; do not share Auth users, Firestore databases, buckets, service accounts, App Check registrations, secrets or Scheduler jobs.
 
+Local development uses `npm run dev:local`. It writes a temporary Firebase CLI configuration at the repository root, selects the preferred ports from `firebase.json` or the next free port when another local process is listening, and records the non-secret mapping in ignored `.local-emulator-ports.local`. `GRIGGS_LOCAL_AUTH_PORT`, `GRIGGS_LOCAL_FIRESTORE_PORT`, `GRIGGS_LOCAL_FUNCTIONS_PORT`, and `GRIGGS_LOCAL_STORAGE_PORT` can pin individual ports. The client, callable emulator, Admin SDK, and reset command consume the same mapping; no local command targets the staging project.
+
 | Environment | Purpose | Data policy | App Hosting source |
 | --- | --- | --- | --- |
 | Development | local emulator work | synthetic only | none; never points at a cloud project by default |

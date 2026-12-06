@@ -8,6 +8,8 @@ playwright-report/
 test-results/
 coverage/
 .firebase/
+.firebase-local-*/
+.firebase.local.json
 .firebaserc
 firebase-debug.log*
 firestore-debug.log*

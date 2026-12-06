@@ -56,9 +56,14 @@ export function getFirebaseServices(): FirebaseServices {
   const functions = getFunctions(app, "us-central1");
 
   if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" && !emulatorsConnected) {
-    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
-    connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+    const authHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
+    const firestoreHost = process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+    const functionsHost = process.env.NEXT_PUBLIC_FUNCTIONS_EMULATOR_HOST ?? "127.0.0.1:5001";
+    const [firestoreAddress, firestorePort] = firestoreHost.split(":");
+    const [functionsAddress, functionsPort] = functionsHost.split(":");
+    connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, firestoreAddress ?? "127.0.0.1", Number(firestorePort ?? 8080));
+    connectFunctionsEmulator(functions, functionsAddress ?? "127.0.0.1", Number(functionsPort ?? 5001));
     emulatorsConnected = true;
   }
 

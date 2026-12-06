@@ -13,6 +13,11 @@ export {
 export { transitionAttendance } from "./callable/transition-attendance.js";
 export { transferAttendance } from "./callable/transfer-attendance.js";
 export {
+  cancelServiceInstance,
+  closeServiceInstance,
+  saveServiceDefinition
+} from "./callable/service-administration.js";
+export {
   proposeAttendanceCorrection,
   reviewAttendanceCorrection
 } from "./callable/attendance-corrections.js";
