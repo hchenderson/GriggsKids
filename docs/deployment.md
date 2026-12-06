@@ -2,6 +2,8 @@
 
 ## Current staging configuration — 2026-12-06
 
+Latest verified rollout: PR #33 merged as `6bf653e`, tagged `v0.9.1-service-administration`, and deployed successfully as `build-2026-12-06-005`. Non-sensitive HTTPS smoke returned `/sign-in` HTTP 200 with the staging marker and `/calendar` includes the Services route. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
+
 Release gate update: PR #21 merged at `d9f3a57`, but merged-commit CI caught newly reported dependency advisories. That commit was **not tagged or deployed**. The corrective branch updates `websocket-driver` to 0.8.3 and the affected nested `minimatch` to 11.0.10. The Functions lockfile already had the fixed WebSocket dependency.
 
 The same check exposed an existing runtime support mismatch: installed Firebase 13.4.0 dependencies require Node >=24.12.0, despite earlier passing Node 22 tests. Source/CI/Functions now target Node 24 with strict installation checks; the hosting backend must be changed to `nodejs24` before the next verified rollout. This is a runtime compatibility correction, not a framework rewrite. [App Hosting supports Node 24](https://firebase.google.com/docs/app-hosting/frameworks-tooling), [Cloud Run lists Node 24](https://docs.cloud.google.com/run/docs/runtimes/nodejs), and installed Firebase CLI 15.37.0 marks `nodejs24` GA. The older Firebase Functions management page still lists only Node 20/22; use the current runtime support matrix and verified CLI rather than that stale list.
@@ -29,7 +31,7 @@ firebase apphosting:rollouts:create griggskids --project griggskids-abe36 --git-
 
 Never substitute an unchecked branch tip. Deploy rules/indexes/functions from the same verified source only after database/secret/IAM prerequisites pass. CI has no cloud deployment credentials. Do not enable automatic rollouts to bypass private-plan branch-rule limitations. Proposed hosting limit is three instances, minimum zero, 512 MiB, concurrency 40; this is not a spending cap or measured capacity guarantee.
 
-Latest successful rollout `build-2026-12-06-004` serves merged commit `d2a9e5f` after PR #32 and all six post-merge checks passed. It connects the live check-in queue to existing transactional attendance operations, adds permission-derived navigation, and documents isolated local reset and role acceptance. No cloud data or Functions/rules infrastructure changed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+Previous rollout `build-2026-12-06-004` served merged commit `d2a9e5f` after PR #32. The current rollout `build-2026-12-06-005` serves `6bf653e` and adds the service administration slice and resilient local port coordination. No cloud data or Functions/rules infrastructure changed by the staging application deployment. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
 
 ### Functions upload boundary
 
