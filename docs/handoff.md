@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Live check-in and acceptance checkpoint — 2026-12-06
+
+This working checkpoint extends the verified local-parity source at `1cae870` / application commit `6d9edc4`. The connected `/check-in` route is now enabled and uses the existing authoritative Firestore service/classroom/attendance listeners plus the transactional `transitionAttendance` callable. It distinguishes pre-check-in, on-site check-in, pending physical handoff, physical arrival, pickup request, and completed/ignored states; it never writes attendance directly. The shell now filters operational navigation by signed-in membership permissions as a usability aid; Firebase Rules and callable authorization remain authoritative.
+
+`npm run reset:local -- --confirm` is an explicit, demo-project-only reset that clears local Auth/Firestore/Storage emulator data and reseeds the bounded 172-document fixture. The confirmation flag is mandatory, staging has no equivalent reset, and the local credential manifest remains ignored/0600. `docs/acceptance-testing.md` contains role procedures, the Sunday synthetic rehearsal, evidence classification, and supported-browser App Check instructions. The owner's reported successful digital pickup-pass display on staging is recorded as partial physical acceptance only; complete physical release is still open.
+
+Verification for this source: typecheck, lint, 42 unit tests, production Next build, and isolated Functions artifact build pass. The rules emulator retry was stopped while Firebase attempted to download its pinned binary under the current environment; the previously passing 31-rule suite remains the last verified rules evidence and no rules changed. The connected local stack could not be restarted because an unrelated process from `/Users/carterhenderson/Documents/app/project` holds port 9099; do not terminate it. No staging data or production resource changed.
+
+Current unfinished work: supported non-headless deployed role/App Check acceptance; live attendance/reconciliation evidence in staging; organization/family/child/service/classroom administration commands and UIs; kiosk/printing and physical release gates. Exact next implementation task after this checkpoint: add the smallest authoritative administration vertical slice beginning with service-instance configuration/windows and its server-side enforcement, then verify it against the live check-in queue.
+
 ## Local development parity checkpoint — 2026-12-06
 
 The local mismatch was configuration/runtime state, not an alternate application source. The clean `main` checkout was at `bd693c4`, while the existing App Hosting rollout still serves application commit `2d5c058`; the only source difference before this checkpoint was the later documentation commit. No local Next.js or emulator process was running during inspection, and the default `npm run dev` intentionally starts the unconfigured synthetic preview. That preview explains the different interface and disabled sign-in controls seen through Antigravity.
