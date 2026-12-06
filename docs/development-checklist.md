@@ -2,6 +2,11 @@
 
 ## Deployment follow-up — 2026-12-04
 
+- [x] `v0.8.1-deployment-hardening` hosting rollout succeeded after PR24/merged CI; application rules/indexes deployed.
+- [x] PR25 restricted-runtime head and merged CI passed; first cloud Functions deployment started.
+- [x] Build exact-project, create-only synthetic provisioning and private 0600 credential procedure; seven fixture safety tests pass, including disabled-account preservation and unknown-user rejection.
+- [ ] Verify provisioning CI, apply synthetic fixture, perform role/browser/backend smoke tests and update access instructions.
+
 - [x] PR #24 merged as `7ea6caa` after six checks; record post-merge CI before rollout.
 - [x] Provision separate keyless business/pickup identities, database-conditioned IAM and directly generated pickup pepper; assert endpoint identity and secret boundaries.
 - [ ] Merge runtime-identity source after CI; deploy backend and verify actual IAM/App Check behavior.

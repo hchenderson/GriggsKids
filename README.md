@@ -25,7 +25,7 @@ See [module status](docs/module-status.md) for an honest boundary between workin
 
 Requirements:
 
-- Node.js 22 (see `.nvmrc`).
+- Node.js 24.12 or newer in major 24 (see `.nvmrc`).
 - npm 11 or a compatible npm release.
 - Java 21 for Firestore emulator tests.
 - A Firebase CLI login only when connecting real Firebase projects.

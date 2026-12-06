@@ -7,6 +7,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { pickupRuntimeServiceAccount } from "../core/runtime.js";
 import { hashPickupSecret, safeHashEquals } from "../core/pickup-token.js";
 import { isCurrentPickupGrant, requireCurrentPickupCredential, requireOpenPickupService, requirePickupGuardian, requirePickupRoom } from "../core/pickup-authorization.js";
 
@@ -19,7 +20,7 @@ const baseOptions = {
 
 const credentialOptions = {
   ...baseOptions,
-  serviceAccount: "griggs-pickup@",
+  serviceAccount: pickupRuntimeServiceAccount,
   secrets: [pickupTokenPepper]
 };
 

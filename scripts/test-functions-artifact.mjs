@@ -31,6 +31,12 @@ try {
   run("npm", ["audit", "--omit=dev", "--audit-level=high", "--workspaces=false"]);
   const localDomain = await realpath(join(directory, "node_modules/@griggs-kids/domain"));
   assert(localDomain.startsWith(`${await realpath(directory)}/`), "Domain escaped the upload boundary.");
+  run(process.execPath, ["--input-type=module", "-e", `
+    import assert from 'node:assert/strict';
+    delete process.env.GCLOUD_PROJECT;
+    await assert.rejects(() => import('./lib/index.js'), /explicit valid Firebase runtime project/);
+    console.log('Missing runtime project fails closed before endpoint construction.');
+  `]);
   const source = await readFile(join(root, "functions/src/index.ts"), "utf8");
   const expected = [...source.matchAll(/export\s*\{([^}]+)\}/g)]
     .flatMap((match) => match[1].split(",").map((name) => name.trim()).filter(Boolean)).sort();
@@ -53,7 +59,7 @@ try {
       assert.equal(fn.__endpoint.timeoutSeconds, 60);
       assert.equal(fn.__endpoint.availableMemoryMb, 512);
       assert.deepEqual(fn.__endpoint.region, ['us-central1']);
-      assert.equal(fn.__endpoint.serviceAccountEmail, secretFunctions.has(name) ? 'griggs-pickup@' : 'griggs-functions@',
+      assert.equal(fn.__endpoint.serviceAccountEmail, (secretFunctions.has(name) ? 'griggs-pickup@' : 'griggs-functions@') + 'demo-griggs-kids-artifact-test.iam.gserviceaccount.com',
         name + ' must not inherit the default privileged service account');
       assert.deepEqual((fn.__endpoint.secretEnvironmentVariables ?? []).map(secret => secret.key),
         secretFunctions.has(name) ? ['PICKUP_TOKEN_PEPPER'] : [], name + ' has unexpected secret access');
