@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Classroom administration and capacity checkpoint — 2026-12-06
+
+This verified checkpoint is application commit `f330613` on `main`, merged through PR #34 and tagged `v0.9.2-classroom-administration`. It deployed successfully as App Hosting rollout `build-2026-12-06-006` to the existing staging backend. The `/classrooms` route now provides owner/administrator classroom create/edit operations through the audited `saveClassroom` callable, including status, location, age range, grade eligibility, capacity, minimum staffing, assigned staff, service availability, and recommendation metadata. Existing classroom settings are preserved when editing.
+
+Physical-arrival attendance now rechecks classroom status, grade eligibility, and current occupancy transactionally. The concurrent final-seat integration test permits exactly one successful claim. Classroom writes remain organization-scoped, permission-checked, idempotent, and audit-logged; no direct client writes or safeguarding controls were weakened.
+
+Verification: typecheck, lint, production build, 24 callable integration workflows, 42 desktop/mobile browser and axe tests, and all six PR checks pass. Deployed HTTPS smoke returned `/sign-in` HTTP 200 with the staging marker and `/classrooms` content includes the live classroom administration route. This is not supported-browser role/App Check or physical-device evidence.
+
+Remaining Priority 1 software gaps: organization settings/roles, family/guardian/caregiver administration, child profile editing, complete attendance reconciliation/headcount/service-closure interface, and remaining service/classroom policy enforcement beyond the implemented slice. Exact next task: implement the organization administration vertical slice, beginning with authoritative organization settings and staff-role management. Physical release, camera/QR, tablet, printer, FCM, and normal App Check acceptance gates remain open.
+
 ## Service administration and local emulator coordination checkpoint — 2026-12-06
 
 This verified checkpoint is application commit `6bf653e` on `main`, merged through PR #33 and tagged `v0.9.1-service-administration`, extending `d2a9e5f` / `v0.9.0-live-checkin-acceptance`. It deployed successfully as App Hosting rollout `build-2026-12-06-005`. The unrelated 9099 listener was identified as a Node/Firebase emulator from `/Users/carterhenderson/Documents/app/project`, scoped by `.firebaserc` to `ledgerly-pro`; it was not terminated. `npm run dev:local` now selects the next available port for Auth, Firestore, Functions, and Storage, writes the mapping to ignored `.local-emulator-ports.local`, generates a temporary repository-root Firebase config, and passes the same endpoints to the Firebase client, Functions, Admin SDK, and CLI. The startup path remains demo-project-only and seeds the bounded 172-document local fixture with eight synthetic accounts.
@@ -8,7 +18,7 @@ The live `/calendar` route is now a service administration slice for owners/admi
 
 Verification: typecheck, lint, 42 unit tests, Functions build/package, production Next build, 24 callable integration workflows, and the full 42-test desktop/mobile browser/axe suite pass. The first focused callable run exposed a transaction read-after-write defect and an exception-horizon expectation; both were corrected. Local connected startup reached all 22 callable definitions, Next `GET /calendar` returned 200, and a temporary 9099 listener produced the expected fallback to Auth 9100 with synchronized client/server endpoints. Deployed smoke returned `/sign-in` HTTP 200 with `data-environment="staging"`; `/calendar` includes the Services route. This is HTTPS/build smoke only, not supported-browser role/App Check or physical acceptance.
 
-Remaining Priority 1 software gaps are still organization settings/roles, family/guardian/caregiver administration, child profile editing, classroom CRUD/eligibility/capacity/staffing, full reconciliation/headcount/service closure UI, and deployed/App Check/physical acceptance. Exact next task: review the live calendar UI against the authenticated local owner flow, then checkpoint this slice before starting classroom administration.
+This service slice is superseded as the latest application checkpoint by the classroom administration release above.
 
 ## Live check-in and acceptance checkpoint — 2026-12-06
 
