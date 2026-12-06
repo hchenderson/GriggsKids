@@ -56,13 +56,20 @@ const qr = (page: Page) => page.getByLabel("Secure scannable pickup credential",
 
 test("connected unfinished modules never expose simulated operational success", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/dashboard", "/check-in", "/classrooms", "/community", "/volunteers"]) {
+  for (const path of ["/dashboard", "/check-in", "/community", "/volunteers"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toBeVisible();
     await expect(page.getByText(/no check-in, arrival, checkout, notification, or printing action has been completed/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /confirm arrival|complete checkout|print label/i })).toHaveCount(0);
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("connected classroom route exposes live roster integration without a staff grant", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/classrooms");
+  await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toHaveCount(0);
+  await expect(page.getByText("No assigned live classroom roster is available for this account.", { exact: true })).toBeVisible();
 });
 
 test("issues and replaces a real emulator pass, hides it offline, and signs out completely", async ({ page, context }, testInfo) => {
