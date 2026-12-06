@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readFile, realpath } from 'node:fs/promises';
@@ -7,9 +6,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { createStagingOperator } from './staging-operator.mjs';
 import { accounts, buildStagingFixture, organizationId, planStagingAccounts, seedVersion, stagingProject, validateStagingTarget } from './staging-fixtures.mjs';
 
+async function main() {
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const project = args.find(arg => arg.startsWith('--project='))?.slice('--project='.length);
@@ -25,13 +25,11 @@ if (!apply) {
       'Synthetic verified-email accounts do not test email delivery. Pending has no membership.'] }, null, 2));
 } else {
   // Use the operator CLI identity explicitly, never an unrelated ADC quota project or a key file.
-  const credential = { async getAccessToken() {
-    const access_token = execFileSync('gcloud', ['auth', 'print-access-token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    return { access_token, expires_in: 300 };
-  } };
+  // Admin Auth reads this process-local override independently of Firestore's OAuth client.
+  process.env.GOOGLE_CLOUD_QUOTA_PROJECT = project;
+  const { db, credential } = createStagingOperator(project);
   const app = initializeApp({ projectId: project, credential }, 'synthetic-staging-provisioner');
   try {
-    const db = getFirestore(app);
     const auth = getAuth(app);
     const orgRef = db.collection('organizations').doc(organizationId);
     const rootCollections = await db.listCollections();
@@ -79,5 +77,13 @@ if (!apply) {
     console.log(JSON.stringify({ project, organizationId, status: 'synthetic fixture provisioned',
       accounts: accounts.length, credentialFile: accessPath, mode: '0600', secretsPrinted: false,
       externalMessagesSent: 0, warning: 'Not a verified operational deployment. Keep credentials private.' }));
-  } finally { await deleteApp(app); }
+  } finally { await db.terminate(); await deleteApp(app); }
 }
+}
+
+main().catch(error => {
+  // SDK error causes can contain authenticated HTTP request headers. Never dump them.
+  console.error(JSON.stringify({ status: 'provisioning stopped', code: String(error.code ?? 'unknown'),
+    message: 'Inspect the scoped credentials, permissions and fixture preconditions. No credential values are logged.' }));
+  process.exitCode = 1;
+});

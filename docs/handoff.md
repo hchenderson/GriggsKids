@@ -1,8 +1,10 @@
 # Phase III handoff
 
-## Current staging checkpoint — 2026-12-05
+## Current staging checkpoint — 2026-12-06
 
-Current-source verification: 38 unit checks (including seven provisioning safeguards), 22 callable emulator workflows, lint, strict types, Functions build and isolated runtime installation/audit pass. Artifact tests assert all 19 full runtime-account addresses, exact secret bindings, 54 attestation cases and fail-closed behavior without a project ID. Synthetic provisioning is still dry-run only; PR/merged CI and the corrected backend deployment precede cloud account creation. Older entries below are milestone history, not current blockers.
+Current-source verification on `fix/staging-operator-credentials` at `be0ef61`: 41 unit checks (including ten staging-fixture/operator safeguards), lint, strict types, Functions build and production Next.js build pass. The isolated Functions artifact reached its code checks but its npm audit step was blocked by this environment's DNS failure to `registry.npmjs.org`; rerun in CI or with network access. Synthetic provisioning remains dry-run only; PR/merged CI and the corrected backend deployment precede cloud account creation. Older entries below are milestone history, not current blockers.
+
+Recovered unfinished work adds an in-memory, exact-project OAuth operator for the `(default)` Firestore database, removes the prior ambient-credential/short-form service-account path, and adds fail-closed tests. Working tree changes are intentionally uncommitted pending the artifact audit and CI. No cloud records, Auth accounts, credentials or external messages were created in this checkpoint.
 
 Latest deployment evidence: all six deployed sign-in viewport checks (375/390/430/768/1024/1440) return 200 and zero axe violations, show the staging warning, and have updated screenshots in `docs/screenshots/staging-v0.8.1/`. Unauthenticated pickup is denied, unfinished check-in remains blocked, and the only shell-cache entries are `/offline` and `/icon.svg`. Genuine reCAPTCHA Enterprise → App Check exchange returned 200; this establishes provider-token acquisition, not callable consumption or physical-device verification.
 
@@ -36,7 +38,7 @@ The verified staging foundation is accessible at **https://griggskids--griggskid
 - Environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement are deployed. Hosting max 3, minimum 0, concurrency 40, 1 CPU, 512 MiB. Current named Firestore and Storage rules were inspected and are deny-all, not test-mode public access.
 - CodeQL license review corrects the historical claim below: artifact-only output does not authorize private-source analysis without a qualifying license. Replacement uses Gitleaks MIT and Semgrep CE LGPL with repository-authored rules. See [public release audit](public-release-audit.md).
 
-Next: deploy tested rules/indexes/functions with restricted secret access; merge CI-verified integration; roll out its exact commit; securely provision synthetic role accounts; verify deployed boundaries. No production, physical-device, printer or complete check-in-to-checkout verification claimed.
+Next: finish the artifact audit, commit and push this operator correction, open the focused PR, pass all six CI gates, then deploy the exact verified backend/rules/indexes and securely provision synthetic role accounts. No production, physical-device, printer or complete check-in-to-checkout verification is claimed.
 
 ### Next verified-source milestone in progress
 
