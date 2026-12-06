@@ -1,6 +1,6 @@
 # Deployment runbook
 
-## Current staging configuration — 2026-12-04
+## Current staging configuration — 2026-12-06
 
 Release gate update: PR #21 merged at `d9f3a57`, but merged-commit CI caught newly reported dependency advisories. That commit was **not tagged or deployed**. The corrective branch updates `websocket-driver` to 0.8.3 and the affected nested `minimatch` to 11.0.10. The Functions lockfile already had the fixed WebSocket dependency.
 
@@ -8,7 +8,7 @@ The same check exposed an existing runtime support mismatch: installed Firebase 
 
 This section supersedes historical Spark/billing blockers below. Blaze is active. Existing project `griggskids-abe36`, web app `1:189913408056:web:fd4f675a64819cb18efccd`, backend `griggskids` in `us-east4`, URL https://griggskids--griggskids-abe36.us-east4.hosted.app. Synthetic staging only.
 
-GitHub connection: private `hchenderson/GriggsKids`, root `/`, branch `main`; automatic rollouts disabled. Runtime Node 22, backend environment `staging`, loading `apphosting.staging.yaml` over the base configuration. Firebase web identifiers, public VAPID (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`) and reCAPTCHA site key are public client configuration, not server credentials. Pickup pepper belongs in Secret Manager and only credential Functions need access; the hosting runtime does not.
+GitHub connection: private `hchenderson/GriggsKids`, root `/`, branch `main`; automatic rollouts disabled. Runtime Node 24, backend environment `staging`, loading `apphosting.staging.yaml` over the base configuration. Firebase web identifiers, public VAPID (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`) and reCAPTCHA site key are public client configuration, not server credentials. Pickup pepper belongs in Secret Manager and only credential Functions need access; the hosting runtime does not.
 
 On 2026-12-05, following explicit owner approval, created Standard/Native `(default)` in `nam5` with deletion protection, preserving the original empty named `default`. The application SDK and Storage authorization use `(default)`. The new database has the inspected deny-all baseline release `cloud.firestore`; application rules/indexes await verified deployment. API reports `freeTier: false`; do not assume a second free database allowance. Storage bucket `griggskids-abe36.firebasestorage.app` remains `us-east1`. No existing database/bucket recreated or location changed; no records seeded. Measure cross-region latency/transfer costs. See [database management](https://firebase.google.com/docs/firestore/manage-databases).
 
@@ -176,9 +176,9 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
 - Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
-- Firebase rules/functions/index deployment: not performed.
-- App Hosting backend/rollout: not created.
-- Staging URL: none.
+- Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; corrected Functions deployment remains pending CI and authenticated operator access.
+- App Hosting backend/rollout: existing `griggskids` backend is serving the verified staging foundation.
+- Staging URL: https://griggskids--griggskids-abe36.us-east4.hosted.app
 - Production project/URL: none.
-- Required server secret: `PICKUP_TOKEN_PEPPER`; it has not been created in a cloud project.
-- Required client configuration: Firebase web app values plus reCAPTCHA Enterprise App Check site key; not configured for staging.
+- Required server secret: `PICKUP_TOKEN_PEPPER`; existing version 1 is bound only to the pickup runtime identity, but runtime deployment verification remains pending.
+- Required client configuration: Firebase web app values, public VAPID key and reCAPTCHA Enterprise App Check site key are configured for staging; positive callable consumption and notification delivery remain unverified.
