@@ -2,6 +2,16 @@
 
 ## Current staging checkpoint — 2026-12-05
 
+Current-source verification: 38 unit checks (including seven provisioning safeguards), 22 callable emulator workflows, lint, strict types, Functions build and isolated runtime installation/audit pass. Artifact tests assert all 19 full runtime-account addresses, exact secret bindings, 54 attestation cases and fail-closed behavior without a project ID. Synthetic provisioning is still dry-run only; PR/merged CI and the corrected backend deployment precede cloud account creation. Older entries below are milestone history, not current blockers.
+
+Latest deployment evidence: all six deployed sign-in viewport checks (375/390/430/768/1024/1440) return 200 and zero axe violations, show the staging warning, and have updated screenshots in `docs/screenshots/staging-v0.8.1/`. Unauthenticated pickup is denied, unfinished check-in remains blocked, and the only shell-cache entries are `/offline` and `/icon.svg`. Genuine reCAPTCHA Enterprise → App Check exchange returned 200; this establishes provider-token acquisition, not callable consumption or physical-device verification.
+
+Functions attempt from `51b1a90` stopped before endpoint creation on a CLI short-form service-account/Secret Manager incompatibility. Corrected source uses full project-resolved addresses and fail-closed project validation. It is included with the synthetic-access milestone and needs CI before retry; no permission broadening or secret disclosure.
+
+Hosting rollout `build-2026-12-05-001` succeeded for `7ea6caa`, release `v0.8.1-deployment-hardening`; post-merge CI `47520270267` and Security `47520270219` passed. Backend runtime target is now Node 24, manual rollout policy preserved. Application Firestore rules/indexes and Storage rules deployed from that verified commit to `(default)` / the existing bucket. Named `default` is untouched. Deployed browser retest passed as described above.
+
+PR #25 merged as `51b1a90385bd9caf223239b905c228becfc8667c` after six checks; merged CI `47520769909` / Security `47520769888` passed. Its first Functions deployment stopped on the account-address issue described above. Synthetic provisioning tool and seven safety tests are on the next branch; no accounts/data seeded yet. See [account procedure](staging-accounts.md). The fixture does not pretend recurrence generation, external delivery or an operational check-in UI is complete.
+
 PR #24 passed all six checks and merged as `7ea6caae596083bbffa5172c45ed34106979e68d`; merged-commit CI and Node 24 rollout pending. Follow-up `feat/restricted-functions-runtime` pins business/pickup identities and tests every endpoint's secret bindings. Both cloud identities now exist with only `(default)`-conditioned database access and App Check verification. Pickup pepper version 1 was generated directly in Secret Manager with a pickup-only accessor grant; no values exposed or local credential files created. Cloud Functions are not deployed yet.
 
 Restricted-runtime local verification: lint, strict types, 31 unit tests, 22 callable emulator tests, Functions build, isolated production install/audit and all 19 identity/secret/scaling assertions plus 54 attestation cases pass. Full remote regression remains the PR merge gate.

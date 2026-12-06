@@ -1,5 +1,7 @@
 # Module status
 
+Staging-access milestone: deployed Node 24 hosting, six-width Chromium/axe checks and genuine App Check provider exchange now pass. Seven synthetic fixture safety checks cover bounded records, scope refusal, pending isolation, temporary/restricted grants and preservation of disabled accounts. No accounts seeded until provisioning CI passes. First Functions deploy exposed short-form identity incompatibility; full-address correction is under verification. No full check-in workflow or notification-delivery completion is claimed.
+
 Restricted runtime milestone: all 19 packaged endpoints now assert explicit runtime identities; only credential issue/verify/replace bind the pepper. Separate cloud identities and Secret Manager version are provisioned without user-managed keys; deployment/remote IAM verification still pending. No product module is promoted by infrastructure preparation.
 
 2026-12-05: owner-approved `(default)` database created in `nam5`, deletion-protected and deny-all until verified rules deploy; named `default` preserved. Database approval is no longer a blocker. No synthetic accounts/records or cloud business Functions deployed yet.

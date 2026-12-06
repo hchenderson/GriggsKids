@@ -8,6 +8,8 @@ This is the authoritative product backlog for the original Griggs Kids master pr
 
 ## Status vocabulary
 
+DEP-002 synthetic provisioning follow-up: `scripts/staging-fixtures.mjs`, `scripts/provision-staging.mjs`, `scripts/staging-fixtures.test.mjs` and `docs/staging-accounts.md` provide exact-project safeguards, bounded create-only records, pending/restricted/temporary/separate-household fixtures and private generated account access. Seven unit checks pass, including disabled-account preservation and unknown-user rejection; cloud application and role-browser verification remain required. Never promote account generation or draft fixture records to complete operational modules.
+
 ARC-002/SEC-002 runtime isolation follow-up: `functions/src/core/runtime.ts`, credential callable options and `scripts/test-functions-artifact.mjs` pin/test separate business and pickup identities, with secret bindings on issue/verify/replace only. Cloud IAM and a directly generated Secret Manager version now exist; no runtime keys. Deployed access tests remain required. PR #24 merged as `7ea6caa` after six passing checks; post-merge release gate still applies.
 
 2026-12-05 infrastructure evidence supersedes earlier database-decision references: owner-approved `(default)` now exists in `nam5`, Standard/Native with deletion protection and inspected deny-all rules; original named `default` preserved. `freeTier: false` is incorporated into cost planning. ARC-002 and DEP-002 remain partial pending application rules, restricted Functions deployment and real role workflows. No account or record has been seeded.

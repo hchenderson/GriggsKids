@@ -1,5 +1,7 @@
 # Threat model
 
+Provisioning risks: wrong-project seeding, existing-account takeover, credential disclosure and accidental restoration of revoked access. Mitigations: exact staging allowlist, no emulator override, bounded synthetic inventory, UID/email matching, create-only transactions, exclusive 0600 credential manifest and no modification of existing Auth accounts. Seven fixture/planning tests cover these boundaries; live provisioning/role smoke tests still required. CLI shorthand identity bug demonstrates that packaged-manifest evidence alone does not prove cloud deployment: full addresses and remote verification are now required.
+
 2026-12-05 runtime privilege boundary: prevent implicit default-Editor inheritance with explicit project-scoped business/pickup service accounts and artifact assertions on every endpoint. Both access only `(default)` through conditional IAM; only three credential functions bind the pepper and use its accessor identity. Removed unnecessary secret binding from parent pickup-context reads. No user-managed keys created. Residual: server identities can access all organizations in the application database, so command-level organization/membership checks and deployed negative tests remain essential. Project owners retain administrative access; a secret-level grant does not remove inherited owner privileges.
 
 ## Staging boundary additions — 2026-12-04

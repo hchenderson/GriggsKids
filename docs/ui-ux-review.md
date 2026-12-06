@@ -1,5 +1,7 @@
 # UI/UX review
 
+2026-12-05 deployed follow-up: `v0.8.1-deployment-hardening` sign-in returned HTTP 200 with zero axe violations at 375, 390, 430, 768, 1024 and 1440px in Chromium. Staging banner and sign-in contrast defects are corrected. Screenshots: `docs/screenshots/staging-v0.8.1/`. Unauthenticated pickup and the unfinished check-in guard remain explicit. This is browser verification, not physical iPhone/iPad/camera/printing evidence.
+
 ## Deployed staging follow-up — 2026-12-04
 
 Chromium at 375, 768 and 1440px verified release `v0.8.0-staging-foundation` (`9144a02`) over HTTPS. Screenshots are in `docs/screenshots/staging-v0.8.0/`. Configured sign-in rejects a nonexistent synthetic account through Firebase Auth; unfinished check-in has no simulated operational controls. This is public-page verification, not authenticated role/device verification.
