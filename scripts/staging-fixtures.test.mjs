@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accounts, buildStagingFixture, organizationId, planStagingAccounts, stagingProject, validateStagingTarget } from './staging-fixtures.mjs';
+import { accounts, buildStagingFixture, makeSyntheticAccounts, organizationId, planStagingAccounts, stagingProject, validateStagingTarget } from './staging-fixtures.mjs';
 
 describe('staging provisioner safety boundaries', () => {
   it('never recreates or re-enables an existing disabled account during recovery', () => {
@@ -54,5 +54,19 @@ describe('staging provisioner safety boundaries', () => {
     }
     expect(fixture.some(doc => /pickupCredentials|pickupVerifications|pickupReleases/.test(doc.path))).toBe(false);
     expect(fixture[0].data.communications.externalDeliveryEnabled).toBe(false);
+  });
+  it('can remap the same bounded fixture to a demo-only local organization', () => {
+    const localOrganizationId = 'synthetic-griggs-local';
+    const localAccounts = makeSyntheticAccounts('synthetic-local', 'local');
+    const fixture = buildStagingFixture(new Date('2026-12-05T12:00:00Z'), {
+      accounts: localAccounts,
+      fixtureLabel: 'local',
+      organizationId: localOrganizationId,
+      seedVersion: 'synthetic-local-v1'
+    });
+    expect(fixture).toHaveLength(172);
+    expect(fixture.every(doc => (doc.path === `organizations/${localOrganizationId}` || doc.path.startsWith(`organizations/${localOrganizationId}/`)) && doc.data.seedVersion === 'synthetic-local-v1')).toBe(true);
+    expect(fixture.some(doc => doc.path.includes('synthetic-staging-'))).toBe(false);
+    expect(localAccounts.map(account => account.email)).toContain('local-parent@example.invalid');
   });
 });

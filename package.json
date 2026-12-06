@@ -13,6 +13,8 @@
   ],
   "scripts": {
     "dev": "npm run build -w @griggs-kids/domain && next dev",
+    "dev:next": "npm run build -w @griggs-kids/domain && next dev",
+    "dev:local": "node scripts/run-local-dev.mjs",
     "build": "npm run build -w @griggs-kids/domain && next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",

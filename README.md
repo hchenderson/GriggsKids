@@ -39,6 +39,18 @@ npm run dev
 
 Open `http://localhost:3000`. Without Firebase configuration the application deliberately exposes only labeled synthetic preview data; authentication mutations remain disabled.
 
+For the connected local environment used by Antigravity, start the complete isolated stack instead:
+
+```bash
+npm run dev:local
+```
+
+This builds the local Functions artifact, starts only the Auth, Firestore, Functions, and Storage emulators under the demo-only project `demo-griggs-kids-local`, seeds 172 synthetic documents and eight role accounts, and starts the same Next.js application components with emulator configuration. Open `http://127.0.0.1:3000`; the top indicator reads `Local Development · Emulator data only`. Stop the command with Ctrl-C; no cloud Firebase resource is used.
+
+The first local start creates `.local-emulator-access.local` with mode `0600`. It contains the eight synthetic local passwords and is ignored by Git. Use it only on the development machine; do not paste its contents into chat, screenshots, issue comments, logs, or commits. Account email addresses are `local-owner@example.invalid`, `local-administrator@example.invalid`, `local-teacher@example.invalid`, `local-volunteer@example.invalid`, `local-parent@example.invalid`, `local-pending@example.invalid`, `local-restricted@example.invalid`, and `local-caregiver@example.invalid`. The labels and role assignments are also printed without passwords when provisioning completes. The `pending` account intentionally has no organization membership; `restricted` and `caregiver` retain their limited child grants.
+
+Local emulator data is isolated from staging: the local client requires `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true` and a `demo-` project, while staging uses `griggskids-abe36`, App Check, and the existing synthetic staging organization. Do not replace the local command's environment with staging values.
+
 Useful checks:
 
 ```bash
