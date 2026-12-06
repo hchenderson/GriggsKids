@@ -12,7 +12,8 @@ import type {
   UpdateParentAssistanceRequestInput,
   TransitionAttendanceInput,
   TransferAttendanceInput,
-  SaveServiceDefinitionInput
+  SaveServiceDefinitionInput,
+  SaveClassroomInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -229,6 +230,11 @@ export function closeServiceInstanceCommand(input: {
   reason?: string;
 }): Promise<ServiceInstanceStatusCommandResult> {
   return serviceInstanceStatusCommand("closeServiceInstance", input);
+}
+
+export async function saveClassroomCommand(input: SaveClassroomInput): Promise<{ classroomId: string; alreadySaved: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveClassroomInput, { classroomId: string; alreadySaved: boolean }>(functions, "saveClassroom")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

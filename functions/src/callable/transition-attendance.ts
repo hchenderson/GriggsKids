@@ -158,6 +158,32 @@ export const transitionAttendance = onCall(
         throw new HttpsError("failed-precondition", "A classroom is required for physical attendance.");
       }
 
+      if (nextState === "present" && classroomId) {
+        const classroomRef = organizationRef.collection("classrooms").doc(classroomId);
+        const childRef = organizationRef.collection("children").doc(input.childId);
+        const occupancyQuery = serviceRef
+          .collection("attendance")
+          .where("classroomId", "==", classroomId)
+          .where("state", "in", ["present", "pickup_requested"]);
+        const [classroomSnapshot, childSnapshot, occupancySnapshot] = await Promise.all([
+          transaction.get(classroomRef),
+          transaction.get(childRef),
+          transaction.get(occupancyQuery)
+        ]);
+        if (!classroomSnapshot.exists || classroomSnapshot.get("status") !== "active") {
+          throw new HttpsError("failed-precondition", "The selected classroom is unavailable.");
+        }
+        const maximumCapacity = classroomSnapshot.get("maximumCapacity");
+        if (typeof maximumCapacity === "number" && maximumCapacity > 0 && occupancySnapshot.size >= maximumCapacity) {
+          throw new HttpsError("resource-exhausted", "The selected classroom is at capacity.");
+        }
+        const eligibleGrades = classroomSnapshot.get("eligibleGrades");
+        const childGrade = childSnapshot.get("grade");
+        if (Array.isArray(eligibleGrades) && eligibleGrades.length > 0 && (typeof childGrade !== "string" || !eligibleGrades.includes(childGrade))) {
+          throw new HttpsError("failed-precondition", "The child is not eligible for the selected classroom.");
+        }
+      }
+
       let verifiedGuardianId: string | null = null;
       let verifiedCredentialId: string | null = null;
       if (input.action === "complete_checkout") {

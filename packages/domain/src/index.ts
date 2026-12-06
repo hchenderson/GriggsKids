@@ -934,5 +934,30 @@ export const ServiceInstanceCommandInputSchema = z.object({
 });
 export type ServiceInstanceCommandInput = z.infer<typeof ServiceInstanceCommandInputSchema>;
 
+export const ClassroomSchema = z.object({
+  organizationId: z.string().min(1),
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(500),
+  location: z.string().trim().max(160),
+  minimumAgeMonths: z.number().int().min(0).max(240).nullable(),
+  maximumAgeMonths: z.number().int().min(0).max(240).nullable(),
+  eligibleGrades: z.array(z.string().trim().min(1).max(40)).max(30),
+  maximumCapacity: z.number().int().min(1).max(500),
+  minimumStaffing: z.number().int().min(0).max(100),
+  status: z.enum(["active", "disabled", "archived"]),
+  assignedTeacherIds: z.array(z.string().min(1)).max(100),
+  availableServiceIds: z.array(z.string().min(1)).max(100),
+  defaultRecommendation: z.boolean()
+});
+export type Classroom = z.infer<typeof ClassroomSchema>;
+
+export const SaveClassroomInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  classroomId: z.string().regex(/^[a-z0-9][a-z0-9-]{2,79}$/).optional(),
+  idempotencyKey: z.string().uuid(),
+  classroom: ClassroomSchema.omit({ organizationId: true })
+});
+export type SaveClassroomInput = z.infer<typeof SaveClassroomInputSchema>;
+
 export const isTerminalAttendanceState = (state: AttendanceState): boolean =>
   state === "checked_out" || state === "cancelled" || state === "no_show";

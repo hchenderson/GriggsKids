@@ -826,6 +826,33 @@ describe("callable safeguarding workflows", () => {
       maximumCapacity: 12
     });
 
+    const classroomInput = {
+      organizationId,
+      classroomId: "toddlers",
+      idempotencyKey: randomUUID(),
+      classroom: {
+        name: "Synthetic Toddlers",
+        description: "Integration-test classroom",
+        location: "Room 2",
+        minimumAgeMonths: 24,
+        maximumAgeMonths: 48,
+        eligibleGrades: ["Preschool"],
+        maximumCapacity: 8,
+        minimumStaffing: 1,
+        status: "active",
+        assignedTeacherIds: [],
+        availableServiceIds: [],
+        defaultRecommendation: true
+      }
+    } as const;
+    await expect(parent.call("saveClassroom", classroomInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(owner.call("saveClassroom", classroomInput)).resolves.toMatchObject({ classroomId: "toddlers", alreadySaved: false });
+    expect((await organizationRef.collection("classrooms").doc("toddlers").get()).data()).toMatchObject({
+      name: "Synthetic Toddlers",
+      maximumCapacity: 8,
+      eligibleGrades: ["Preschool"]
+    });
+
     const definitionInput = {
       organizationId,
       serviceDefinitionId: "sunday-service",
@@ -910,6 +937,38 @@ describe("callable safeguarding workflows", () => {
       idempotencyKey: randomUUID(),
       reason: "Synthetic service reconciliation completed."
     })).resolves.toMatchObject({ status: "closed", alreadyCompleted: false });
+
+    const capacityService = organizationRef.collection("serviceInstances").doc("capacity-service");
+    await capacityService.set({ organizationId, name: "Synthetic capacity service", status: "open" });
+    await organizationRef.collection("classrooms").doc("nursery").update({ maximumCapacity: 1, eligibleGrades: [] });
+    for (const childId of ["capacity-a", "capacity-b"]) {
+      await organizationRef.collection("children").doc(childId).set({ organizationId, preferredName: childId, status: "active", grade: "Preschool" });
+      await capacityService.collection("attendance").doc(childId).set({
+        organizationId,
+        serviceInstanceId: "capacity-service",
+        childId,
+        state: "checked_in",
+        classroomId: "nursery",
+        revision: 1,
+        preCheckedInAt: null,
+        checkedInAt: FieldValue.serverTimestamp(),
+        presentAt: null,
+        pickupRequestedAt: null,
+        checkedOutAt: null,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedBy: "integration-seed"
+      });
+    }
+    const capacityResults = await Promise.allSettled(["capacity-a", "capacity-b"].map((childId) => owner.call("transitionAttendance", {
+      organizationId,
+      serviceInstanceId: "capacity-service",
+      childId,
+      classroomId: "nursery",
+      action: "confirm_handoff",
+      idempotencyKey: randomUUID()
+    })));
+    expect(capacityResults.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(capacityResults.filter((result) => result.status === "rejected")).toHaveLength(1);
   });
 
   it("allows only one simultaneous claim of the final classroom space", async () => {

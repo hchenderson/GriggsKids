@@ -17,6 +17,7 @@ export {
   closeServiceInstance,
   saveServiceDefinition
 } from "./callable/service-administration.js";
+export { saveClassroom } from "./callable/classroom-administration.js";
 export {
   proposeAttendanceCorrection,
   reviewAttendanceCorrection
