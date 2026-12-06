@@ -18,6 +18,7 @@ import {
   getPickupContextCommand,
   issuePickupCredentialCommand,
   replacePickupCredentialCommand,
+  transitionAttendanceCommand,
   type PickupContext,
   type PickupCredentialResult
 } from "@/lib/firebase/commands";
@@ -290,6 +291,32 @@ export function PickupPassCenter() {
     }
   }
 
+  async function preCheckIn(childId: string, classroomId: string | null) {
+    if (!enabled || busy) return;
+    const epoch = requestEpoch.current;
+    setBusy(`precheck:${childId}`);
+    setError(null);
+    setMessage(null);
+    try {
+      await transitionAttendanceCommand({
+        organizationId,
+        serviceInstanceId: serviceId,
+        childId,
+        action: "precheck",
+        classroomId: classroomId ?? undefined,
+        idempotencyKey: crypto.randomUUID()
+      });
+      if (epoch !== requestEpoch.current) return;
+      setMessage("Pre-check-in recorded. It does not count as physical attendance until staff confirm arrival.");
+      await loadContext(serviceId);
+    } catch {
+      if (epoch !== requestEpoch.current) return;
+      setError("Pre-check-in was not recorded. Refresh the service and confirm current guardian access.");
+    } finally {
+      if (epoch === requestEpoch.current) setBusy(null);
+    }
+  }
+
   async function replacePass(credentialId: string) {
     if (!enabled || busy || replacementReason.trim().length < 3) return;
     const epoch = requestEpoch.current;
@@ -365,6 +392,7 @@ export function PickupPassCenter() {
             <div className="mt-4 space-y-3">
               {context.children.map((child) => {
                 const eligible = eligibleAttendanceStates.has(child.attendanceState ?? "");
+                const canPreCheck = child.attendanceState === null;
                 const selected = selectedChildIds.includes(child.id);
                 return (
                   <label className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 ${selected ? "border-ocean-400 bg-ocean-50" : "border-slate-200"} ${eligible ? "cursor-pointer" : "opacity-60"}`} key={child.id}>
@@ -373,7 +401,8 @@ export function PickupPassCenter() {
                       <strong className="block">{child.preferredName}</strong>
                       <span className="text-sm text-slate-600">{child.classroomId ?? "Classroom pending"} · {child.attendanceState?.replaceAll("_", " ") ?? "not checked in"}</span>
                     </span>
-                    <Badge tone={eligible ? "success" : "neutral"}>{eligible ? "Eligible" : "Unavailable"}</Badge>
+                    <Badge tone={eligible ? "success" : canPreCheck ? "info" : "neutral"}>{eligible ? "Eligible" : canPreCheck ? "Ready to pre-check" : "Unavailable"}</Badge>
+                    {canPreCheck ? <Button disabled={!enabled || Boolean(busy)} onClick={() => preCheckIn(child.id, child.classroomId)} size="sm" variant="secondary">Pre-check in</Button> : null}
                   </label>
                 );
               })}

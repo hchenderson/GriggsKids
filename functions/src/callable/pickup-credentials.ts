@@ -310,7 +310,11 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
       .map((snapshot) => ({
         id: snapshot.id,
         preferredName: String(snapshot.get("preferredName") ?? "Child"),
-        classroomId: attendanceByChild.get(snapshot.id)?.get("classroomId") ?? null,
+        classroomId:
+          attendanceByChild.get(snapshot.id)?.get("classroomId") ??
+          (typeof snapshot.get("activeClassroomId") === "string"
+            ? snapshot.get("activeClassroomId")
+            : null),
         attendanceState: attendanceByChild.get(snapshot.id)?.get("state") ?? null
       }));
     const authorizedChildIdSet = new Set(children.map((child) => child.id));
