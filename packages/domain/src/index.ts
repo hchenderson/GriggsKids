@@ -877,5 +877,62 @@ export const ServiceInstanceSchema = z.object({
   configurationSnapshot: z.record(z.string(), z.unknown())
 });
 
+const serviceDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use an ISO calendar date.");
+const serviceTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour local time.");
+
+export const ServiceDefinitionSchema = z.object({
+  organizationId: z.string().min(1),
+  name: z.string().trim().min(2).max(120),
+  status: z.enum(["draft", "active", "archived"]),
+  kind: z.enum(["one_time", "recurring"]),
+  timeZone: z.string().min(3).max(80),
+  startDate: serviceDateSchema,
+  endDate: serviceDateSchema.nullable(),
+  startTime: serviceTimeSchema,
+  durationMinutes: z.number().int().min(15).max(720),
+  recurrence: z
+    .object({
+      frequency: z.literal("weekly"),
+      weekday: z.number().int().min(1).max(7),
+      interval: z.number().int().min(1).max(4)
+    })
+    .nullable(),
+  exceptions: z.array(
+    z.object({
+      date: serviceDateSchema,
+      status: z.enum(["cancelled", "skipped"]),
+      note: z.string().trim().max(300).nullable()
+    })
+  ).max(100),
+  windows: z.object({
+    preCheckInOpenMinutesBefore: z.number().int().min(0).max(10080),
+    checkInOpenMinutesBefore: z.number().int().min(0).max(1440),
+    checkInCloseMinutesAfter: z.number().int().min(0).max(1440),
+    pickupOpenMinutesAfter: z.number().int().min(-1440).max(1440),
+    pickupCloseMinutesAfter: z.number().int().min(1).max(1440)
+  }),
+  classroomIds: z.array(z.string().min(1).max(80)).max(100),
+  lateArrivalPolicy: z.enum(["allow", "staff_review", "deny"]),
+  administrativeExceptionsAllowed: z.boolean()
+});
+
+export type ServiceDefinition = z.infer<typeof ServiceDefinitionSchema>;
+
+export const SaveServiceDefinitionInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceDefinitionId: z.string().regex(/^[a-z0-9][a-z0-9-]{2,79}$/).optional(),
+  idempotencyKey: z.string().uuid(),
+  definition: ServiceDefinitionSchema.omit({ organizationId: true })
+});
+export type SaveServiceDefinitionInput = z.infer<typeof SaveServiceDefinitionInputSchema>;
+
+export const ServiceInstanceCommandInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  serviceInstanceId: z.string().min(1).max(128),
+  idempotencyKey: z.string().uuid(),
+  reason: z.string().trim().min(10).max(500).optional()
+});
+export type ServiceInstanceCommandInput = z.infer<typeof ServiceInstanceCommandInputSchema>;
+
 export const isTerminalAttendanceState = (state: AttendanceState): boolean =>
   state === "checked_out" || state === "cancelled" || state === "no_show";

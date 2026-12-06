@@ -9,7 +9,7 @@ import {
   type AttendanceRecord,
   type AttendanceState
 } from "@griggs-kids/domain";
-import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
@@ -22,6 +22,35 @@ const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecor
   pickup_requested: "pickupRequestedAt",
   checked_out: "checkedOutAt"
 };
+
+function timestampMillis(value: unknown): number | null {
+  return value instanceof Timestamp ? value.toMillis() : null;
+}
+
+function enforceServiceWindow(
+  serviceSnapshot: DocumentSnapshot,
+  action: string,
+  now = Date.now()
+): void {
+  const configuration = serviceSnapshot.get("configurationSnapshot") as Record<string, unknown> | undefined;
+  const preCheckInOpensAt = timestampMillis(configuration?.preCheckInOpensAt);
+  const checkInOpensAt = timestampMillis(serviceSnapshot.get("checkInOpensAt"));
+  const checkInClosesAt = timestampMillis(serviceSnapshot.get("checkInClosesAt"));
+  const pickupOpensAt = timestampMillis(serviceSnapshot.get("pickupOpensAt"));
+  const pickupClosesAt = timestampMillis(serviceSnapshot.get("pickupClosesAt"));
+  const within = (open: number | null, close: number | null, message: string) => {
+    if ((open !== null && now < open) || (close !== null && now > close)) {
+      throw new HttpsError("failed-precondition", message);
+    }
+  };
+  if (action === "precheck") {
+    within(preCheckInOpensAt, checkInClosesAt, "Pre-check-in is outside the configured service window.");
+  } else if (["arrive_on_site", "confirm_handoff"].includes(action)) {
+    within(checkInOpensAt, checkInClosesAt, "On-site check-in is outside the configured service window.");
+  } else if (["request_pickup", "cancel_pickup_request", "complete_checkout"].includes(action)) {
+    within(pickupOpensAt, pickupClosesAt, "Pickup is outside the configured service window.");
+  }
+}
 
 export const transitionAttendance = onCall(
   {
@@ -73,6 +102,7 @@ export const transitionAttendance = onCall(
       if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
         throw new HttpsError("failed-precondition", "The selected service is unavailable.");
       }
+      enforceServiceWindow(serviceSnapshot, input.action);
       if (input.action === "complete_checkout" && serviceSnapshot.get("status") !== "open") {
         throw new HttpsError("failed-precondition", "The selected service is not open for pickup.");
       }

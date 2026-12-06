@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -11,8 +13,20 @@ import {
 
 const confirmation = process.argv.slice(2).includes('--confirm');
 assert(confirmation, 'This command is destructive to local synthetic data. Re-run with --confirm.');
-assert(process.env.FIREBASE_AUTH_EMULATOR_HOST, 'FIREBASE_AUTH_EMULATOR_HOST must point to the local Auth emulator.');
-assert(process.env.FIRESTORE_EMULATOR_HOST, 'FIRESTORE_EMULATOR_HOST must point to the local Firestore emulator.');
+const portManifestPath = join(process.cwd(), '.local-emulator-ports.local');
+let savedPorts = null;
+try {
+  savedPorts = JSON.parse(await readFile(portManifestPath, 'utf8'));
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
+assert(!savedPorts || savedPorts.project === localProject, 'Local emulator port manifest has the wrong project.');
+const localPort = (name, fallback) => String(process.env[name] ?? savedPorts?.ports?.[fallback] ?? fallback);
+process.env.FIREBASE_AUTH_EMULATOR_HOST ??= `127.0.0.1:${localPort('GRIGGS_LOCAL_AUTH_PORT', 9099)}`;
+process.env.FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${localPort('GRIGGS_LOCAL_FIRESTORE_PORT', 8080)}`;
+process.env.FIREBASE_STORAGE_EMULATOR_HOST ??= `127.0.0.1:${localPort('GRIGGS_LOCAL_STORAGE_PORT', 9199)}`;
+process.env.GCLOUD_PROJECT ??= localProject;
+process.env.GOOGLE_CLOUD_PROJECT ??= localProject;
 assert(
   process.env.GCLOUD_PROJECT === localProject || process.env.GOOGLE_CLOUD_PROJECT === localProject,
   `Local reset requires the demo-only project ${localProject}.`

@@ -807,6 +807,111 @@ describe("callable safeguarding workflows", () => {
     expect(contextAfterGrantRevocation.activeCredentials).toHaveLength(0);
   });
 
+  it("creates immutable recurring service instances and protects closure from active attendance", async () => {
+    const organizationId = `org-services-${randomUUID()}`;
+    const owner = await createVerifiedClient("service-owner");
+    const parent = await createVerifiedClient("service-parent");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await organizationRef.set({ status: "active" });
+    await organizationRef.collection("members").doc(owner.uid).set(
+      membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })
+    );
+    await organizationRef.collection("members").doc(parent.uid).set(
+      membership({ organizationId, userId: parent.uid, roles: ["parent"] })
+    );
+    await organizationRef.collection("classrooms").doc("nursery").set({
+      organizationId,
+      name: "Synthetic Nursery",
+      status: "active",
+      maximumCapacity: 12
+    });
+
+    const definitionInput = {
+      organizationId,
+      serviceDefinitionId: "sunday-service",
+      idempotencyKey: randomUUID(),
+      definition: {
+        name: "Synthetic Sunday Service",
+        status: "active",
+        kind: "recurring",
+        timeZone: "America/New_York",
+        startDate: "2030-01-06",
+        endDate: "2030-06-30",
+        startTime: "10:00",
+        durationMinutes: 90,
+        recurrence: { frequency: "weekly", weekday: 7, interval: 1 },
+        exceptions: [{ date: "2030-02-03", status: "cancelled", note: "Synthetic holiday" }],
+        windows: {
+          preCheckInOpenMinutesBefore: 10080,
+          checkInOpenMinutesBefore: 90,
+          checkInCloseMinutesAfter: 120,
+          pickupOpenMinutesAfter: -5,
+          pickupCloseMinutesAfter: 180
+        },
+        classroomIds: ["nursery"],
+        lateArrivalPolicy: "staff_review",
+        administrativeExceptionsAllowed: false
+      }
+    } as const;
+    await expect(parent.call("saveServiceDefinition", definitionInput)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const saved = await owner.call<{ serviceDefinitionId: string; instanceIds: string[]; generatedCount: number }>("saveServiceDefinition", definitionInput);
+    expect(saved).toMatchObject({ serviceDefinitionId: "sunday-service", generatedCount: 12 });
+    expect(saved.instanceIds).not.toContain("sunday-service-2030-02-03");
+    const firstInstance = organizationRef.collection("serviceInstances").doc(saved.instanceIds[0]!);
+    expect((await firstInstance.get()).data()).toMatchObject({
+      sourceDefinitionId: "sunday-service",
+      timeZone: "America/New_York",
+      configurationSnapshot: { classroomIds: ["nursery"], lateArrivalPolicy: "staff_review" }
+    });
+    await organizationRef.collection("children").doc("child-1").set({
+      organizationId,
+      preferredName: "Synthetic Child",
+      activeClassroomId: "nursery",
+      status: "active"
+    });
+    await organizationRef.collection("children").doc("child-1").collection("access").doc(parent.uid).set({
+      organizationId,
+      userId: parent.uid,
+      childId: "child-1",
+      status: "active",
+      checkInAllowed: true,
+      permissionVersion: 1,
+      effectiveAt: null,
+      expiresAt: null
+    });
+    await expect(parent.call("transitionAttendance", {
+      organizationId,
+      serviceInstanceId: saved.instanceIds[0],
+      childId: "child-1",
+      classroomId: "nursery",
+      action: "precheck",
+      idempotencyKey: randomUUID()
+    })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+
+    await firstInstance.collection("attendance").doc("child-1").set(
+      attendanceRecord({
+        organizationId,
+        serviceInstanceId: saved.instanceIds[0]!,
+        childId: "child-1",
+        classroomId: "nursery",
+        state: "present"
+      })
+    );
+    await expect(owner.call("closeServiceInstance", {
+      organizationId,
+      serviceInstanceId: saved.instanceIds[0],
+      idempotencyKey: randomUUID(),
+      reason: "Synthetic closure attempt with child still present."
+    })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await firstInstance.collection("attendance").doc("child-1").update({ state: "checked_out" });
+    await expect(owner.call("closeServiceInstance", {
+      organizationId,
+      serviceInstanceId: saved.instanceIds[0],
+      idempotencyKey: randomUUID(),
+      reason: "Synthetic service reconciliation completed."
+    })).resolves.toMatchObject({ status: "closed", alreadyCompleted: false });
+  });
+
   it("allows only one simultaneous claim of the final classroom space", async () => {
     const organizationId = `org-transfer-${randomUUID()}`;
     const serviceInstanceId = "service-1";

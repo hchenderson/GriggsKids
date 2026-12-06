@@ -2,9 +2,11 @@ import { CalendarPlus, Clock3, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { LiveServiceAdministration } from "@/components/calendar/service-administration-center";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { isFirebaseConfigured } from "@/lib/firebase/client";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -16,6 +18,18 @@ const events = [
 ] as const;
 
 export default function CalendarPage() {
+  if (isFirebaseConfigured()) {
+    return (
+      <>
+        <PageHeader
+          description="Recurring and one-time services generate immutable, time-zone-aware instances for ministry operations."
+          eyebrow="Planning"
+          title="Services"
+        />
+        <LiveServiceAdministration />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader
