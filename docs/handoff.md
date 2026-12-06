@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Live attendance integration checkpoint — 2026-12-06
+
+Working tree changes on top of merged `08ee2cb` add live classroom roster listeners, parent pre-check-in through the existing transactional attendance callable, classroom transfer command wiring, and a staff checkout panel with QR-camera progressive enhancement, manual full-credential fallback, verification states, administrative exception controls, and final release revalidation. The sign-in form now uses an explicit POST fallback so delayed hydration cannot place credentials in the URL. These changes are locally verified but not yet committed or deployed.
+
+The deployed authentication investigation is complete enough to isolate the prior smoke failure: current staging HTML and all referenced JavaScript chunks load successfully; a synthetic invalid-login browser test stays on `/sign-in` and shows the generic error without a query string; the real synthetic parent authenticates but the headless browser receives `App attestation failed` from the reCAPTCHA Enterprise exchange, so Firestore membership reads are denied by App Check and the app safely routes to `/onboarding`. This is a headless browser/App Check verification blocker, not evidence that Email/Password is disabled. Existing provider configuration and registered web-app identifiers match the deployed values. No App Check enforcement was weakened.
+
+Current test evidence for this work: typecheck, lint, 41 unit tests, production build, 31 rules tests, 23 callable workflows including the added simultaneous pre-check-in/arrival test, and the full 42-test desktop/mobile browser/axe suite pass. Emulator tests remain synthetic; camera, iPhone, FCM, printer, and physical handoff verification are not claimed.
+
 ## Current staging checkpoint — 2026-12-06
 
 Current-source verification on `main` at merged commit `3e6f956`: 41 unit checks (including ten staging-fixture/operator safeguards), lint, strict types, Functions build, production Next.js build, 31 rules tests, 22 callable workflows, and the full six-gate PR suite pass. The isolated Functions artifact reports zero production vulnerabilities and verifies all 19 endpoints plus 18 callable attestation checks. Older entries below are milestone history, not current blockers.
@@ -40,7 +48,7 @@ The verified staging foundation is accessible at **https://griggskids--griggskid
 - Environment isolation validation, staging banner, unavailable-module guard and permitted security scanning replacement are deployed. Hosting max 3, minimum 0, concurrency 40, 1 CPU, 512 MiB. Current named Firestore and Storage rules were inspected and are deny-all, not test-mode public access.
 - CodeQL license review corrects the historical claim below: artifact-only output does not authorize private-source analysis without a qualifying license. Replacement uses Gitleaks MIT and Semgrep CE LGPL with repository-authored rules. See [public release audit](public-release-audit.md).
 
-Next: verify the deployed synthetic parent, teacher/volunteer and administrator role workflows with App Check and organization isolation, then implement the next Priority 1 slice: live attendance transfer/release UI and its remaining concurrency/reconciliation coverage. No production, physical-device, printer or complete check-in-to-checkout verification is claimed.
+Next: finish the expanded callable regression, review the live UI at desktop/mobile widths, checkpoint the changes on a feature branch, then deploy only after CI. Repeat deployed role verification from a non-headless browser or iPhone where the configured App Check provider can issue a valid attestation. No production, physical-device, printer or complete deployed check-in-to-checkout verification is claimed.
 
 ### Next verified-source milestone in progress
 

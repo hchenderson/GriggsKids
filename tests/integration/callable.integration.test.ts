@@ -550,6 +550,71 @@ describe("callable safeguarding workflows", () => {
     ).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
 
+  it("serializes simultaneous pre-check-in and on-site arrival retries", async () => {
+    const organizationId = `org-attendance-concurrency-${randomUUID()}`;
+    const serviceInstanceId = "service-1";
+    const childId = "child-1";
+    const classroomId = "room-1";
+    const parent = await createVerifiedClient("attendance-parent");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(parent.uid).set(
+        membership({ organizationId, userId: parent.uid, roles: ["parent"] })
+      ),
+      serviceRef.set({ status: "open" }),
+      organizationRef.collection("children").doc(childId).set({
+        organizationId,
+        preferredName: "Synthetic Attendance Child",
+        activeClassroomId: classroomId,
+        status: "active"
+      }),
+      organizationRef.collection("children").doc(childId).collection("access").doc(parent.uid).set({
+        organizationId,
+        userId: parent.uid,
+        childId,
+        status: "active",
+        checkInAllowed: true,
+        pickupAllowed: true,
+        permissionVersion: 1,
+        effectiveAt: null,
+        expiresAt: null
+      })
+    ]);
+
+    const precheckKeys = [randomUUID(), randomUUID()];
+    const precheck = (idempotencyKey: string) => parent.call<{ state: string; revision: number }>("transitionAttendance", {
+      organizationId,
+      serviceInstanceId,
+      childId,
+      classroomId,
+      action: "precheck",
+      idempotencyKey
+    });
+    const precheckOutcomes = await Promise.allSettled(precheckKeys.map(precheck));
+    expect(precheckOutcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(precheckOutcomes.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+    expect((await serviceRef.collection("attendance").doc(childId).get()).get("state")).toBe("pre_checked_in");
+
+    const winningPrecheckIndex = precheckOutcomes.findIndex((outcome) => outcome.status === "fulfilled");
+    await expect(precheck(precheckKeys[winningPrecheckIndex]!)).resolves.toMatchObject({ state: "pre_checked_in", revision: 1 });
+
+    const arrivalKeys = [randomUUID(), randomUUID()];
+    const arrival = (idempotencyKey: string) => parent.call<{ state: string; revision: number }>("transitionAttendance", {
+      organizationId,
+      serviceInstanceId,
+      childId,
+      action: "arrive_on_site",
+      classroomId,
+      idempotencyKey
+    });
+    const arrivalOutcomes = await Promise.allSettled(arrivalKeys.map(arrival));
+    expect(arrivalOutcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(arrivalOutcomes.filter((outcome) => outcome.status === "rejected")).toHaveLength(1);
+    expect((await serviceRef.collection("attendance").doc(childId).get()).get("state")).toBe("checked_in");
+  });
+
   it("supports partial sibling pickup and revokes a lost pass under concurrent replacement", async () => {
     const organizationId = `org-pickup-lifecycle-${randomUUID()}`;
     const serviceInstanceId = "service-1";

@@ -10,7 +10,8 @@ import type {
   UpdateIncidentInput,
   UpdateEmergencyInput,
   UpdateParentAssistanceRequestInput,
-  TransitionAttendanceInput
+  TransitionAttendanceInput,
+  TransferAttendanceInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -160,6 +161,18 @@ export async function transitionAttendanceCommand(
     await httpsCallable<TransitionAttendanceInput, { state: string; revision: number }>(
       functions,
       "transitionAttendance"
+    )(input)
+  ).data;
+}
+
+export async function transferAttendanceCommand(
+  input: TransferAttendanceInput
+): Promise<{ classroomId: string; revision: number }> {
+  const { functions } = getFirebaseServices();
+  return (
+    await httpsCallable<TransferAttendanceInput, { classroomId: string; revision: number }>(
+      functions,
+      "transferAttendance"
     )(input)
   ).data;
 }

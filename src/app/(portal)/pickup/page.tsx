@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PickupPassCenter } from "@/components/pickup/pickup-pass-center";
+import { StaffCheckoutCenter } from "@/components/pickup/staff-checkout-center";
 
 export const metadata: Metadata = { title: "Pickup pass" };
 
@@ -14,6 +15,7 @@ export default function PickupPage() {
         title="Pickup pass"
       />
       <PickupPassCenter />
+      <StaffCheckoutCenter />
     </>
   );
 }

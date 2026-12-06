@@ -110,8 +110,11 @@ export function SignInForm() {
     }
   }
 
+  // Keep the native fallback non-sensitive if client hydration is delayed or
+  // unavailable. React still owns the normal submission, while a browser
+  // fallback must never put a password in the URL query string.
   return (
-    <form className="space-y-5" onSubmit={handleSubmit(submit)}>
+    <form className="space-y-5" method="post" onSubmit={handleSubmit(submit)}>
       {!configured ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
           Firebase is not connected in this workspace. Authentication controls are shown for preview only.
