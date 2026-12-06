@@ -2,7 +2,9 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import type { FeatureKey } from "@griggs-kids/domain";
+import { permissionsForRoles, roles as roleValues, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import {
   Bell,
@@ -28,12 +30,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { demoOrganization } from "@/lib/demo-data";
-import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
+import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
@@ -41,38 +43,43 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   feature?: FeatureKey;
+  anyPermissions?: readonly Permission[];
 };
 
 const navigation: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: Home },
-  { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in" },
-  { label: "Pickup pass", href: "/pickup", icon: KeyRound, feature: "check_in" },
-  { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms" },
+  { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in", anyPermissions: ["attendance.checkin", "attendance.arrival.confirm"] },
+  { label: "Pickup pass", href: "/pickup", icon: KeyRound, feature: "check_in", anyPermissions: ["attendance.precheck", "attendance.checkout"] },
+  { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms", anyPermissions: ["classrooms.read"] },
   {
     label: "Parent assistance",
     href: "/classrooms/assistance",
     icon: MessageSquareWarning,
-    feature: "classrooms"
+    feature: "classrooms", anyPermissions: ["assistance.read"]
   },
   {
     label: "Incident reporting",
     href: "/classrooms/incidents",
     icon: FileWarning,
-    feature: "classrooms"
+    feature: "classrooms", anyPermissions: ["incidents.create", "incidents.read"]
   },
-  { label: "Emergency mode", href: "/emergency", icon: ShieldAlert, feature: "emergency" },
-  { label: "Families", href: "/families", icon: Users, feature: "families" },
-  { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers" },
-  { label: "Community", href: "/community", icon: MessageSquareText, feature: "community" },
-  { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar" },
-  { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting" },
+  { label: "Emergency mode", href: "/emergency", icon: ShieldAlert, feature: "emergency", anyPermissions: ["emergency.read"] },
+  { label: "Families", href: "/families", icon: Users, feature: "families", anyPermissions: ["families.read"] },
+  { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers", anyPermissions: ["volunteers.read"] },
+  { label: "Community", href: "/community", icon: MessageSquareText, feature: "community", anyPermissions: ["community.read"] },
+  { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar", anyPermissions: ["events.read", "schedules.read"] },
+  { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting", anyPermissions: ["organization.audit.read"] },
   {
     label: "Attendance review",
     href: "/attendance/corrections",
     icon: FileClock,
-    feature: "reporting"
+    feature: "reporting", anyPermissions: ["attendance.override"]
   }
 ];
+
+function canSeeItem(item: NavItem, permissions: Set<Permission> | null): boolean {
+  return !item.anyPermissions || permissions === null || item.anyPermissions.some((permission) => permissions.has(permission));
+}
 
 function isNavigationItemActive(pathname: string, href: string): boolean {
   if (pathname !== href && !pathname.startsWith(`${href}/`)) return false;
@@ -84,12 +91,12 @@ function isNavigationItemActive(pathname: string, href: string): boolean {
   );
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({ onNavigate, permissions }: { onNavigate?: () => void; permissions: Set<Permission> | null }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Primary" className="space-y-1">
       {navigation
-        .filter((item) => !item.feature || demoOrganization.features[item.feature])
+        .filter((item) => (!item.feature || demoOrganization.features[item.feature]) && canSeeItem(item, permissions))
         .map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
@@ -115,7 +122,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ onNavigate, permissions }: { onNavigate?: () => void; permissions: Set<Permission> | null }) {
   return (
     <>
       <Link
@@ -131,7 +138,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span className="block text-xs font-medium text-slate-500">Ministry operations</span>
         </span>
       </Link>
-      <NavLinks {...(onNavigate ? { onNavigate } : {})} />
+      <NavLinks permissions={permissions} {...(onNavigate ? { onNavigate } : {})} />
       <div className="mt-auto rounded-2xl bg-ink p-4 text-white">
         <div className="mb-3 flex items-center gap-2 text-sm font-bold">
           <ShieldAlert aria-hidden="true" className="size-4 text-sun" />
@@ -151,10 +158,32 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/pickup", "/classrooms", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<Set<Permission> | null>(connected ? null : new Set<Permission>());
+
+  useEffect(() => {
+    if (!connected) return;
+    const organizationId = getConfiguredOrganizationId();
+    if (!organizationId) { setPermissions(new Set()); return; }
+    const { auth, db } = getFirebaseServices();
+    let stopMembership: (() => void) | undefined;
+    const stopAuth = onAuthStateChanged(auth, (user) => {
+      stopMembership?.();
+      if (!user) { setPermissions(new Set()); return; }
+      stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
+        const roles = (member.get("roles") as Role[] | undefined) ?? [];
+        const additional = (member.get("additionalPermissions") as Permission[] | undefined) ?? [];
+        const validRoles = roles.filter((role): role is Role => roleValues.includes(role as Role));
+        const next = permissionsForRoles(validRoles);
+        for (const permission of additional) next.add(permission);
+        setPermissions(member.get("status") === "active" ? next : new Set());
+      }, () => setPermissions(new Set()));
+    });
+    return () => { stopAuth(); stopMembership?.(); };
+  }, [connected]);
 
   async function endSession() {
     setSessionError(null);
@@ -170,7 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
-        <SidebarContent />
+        <SidebarContent permissions={permissions} />
       </aside>
 
       <div className="min-w-0">
@@ -194,7 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <X aria-hidden="true" className="size-5" />
                     </Button>
                   </Dialog.Close>
-                  <SidebarContent onNavigate={() => setMobileOpen(false)} />
+                  <SidebarContent onNavigate={() => setMobileOpen(false)} permissions={permissions} />
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
@@ -286,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Quick actions"
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
       >
-        {navigation.slice(0, 4).map((item) => {
+        {navigation.filter((item) => (!item.feature || demoOrganization.features[item.feature]) && canSeeItem(item, permissions)).slice(0, 4).map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
           return (

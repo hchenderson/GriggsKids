@@ -1,0 +1,61 @@
+# Griggs Kids acceptance testing
+
+This is a synthetic-data acceptance guide for local development and Firebase staging. It is not approval for live ministry use. Never enter a real child, household, custody, medical, photo, or contact record.
+
+## Environments and access
+
+| Environment | Start/access | Data boundary | Credentials |
+| --- | --- | --- | --- |
+| Local Development | `npm run dev:local`, then `http://127.0.0.1:3000/sign-in` | Auth, Firestore, Functions, and Storage emulators in project `demo-griggs-kids-local` | `.local-emulator-access.local` (0600, ignored, never commit or paste into chat) |
+| Staging | `https://griggskids--griggskids-abe36.us-east4.hosted.app` | Existing Firebase project `griggskids-abe36`, organization `synthetic-griggs-staging` | `staging-access.local` (0600, ignored, never commit or paste into chat) |
+
+For local testing, start from the repository root with `npm run dev:local`. The command builds the Functions artifact, starts Auth/Firestore/Functions/Storage emulators, provisions the bounded 172-document fixture and starts the same Next.js components used by staging. Open the printed local URL in Antigravity. Read the local manifest only on the test device; it contains synthetic passwords. To intentionally restore the known local fixture while the emulators are running, use `npm run reset:local -- --confirm`. The confirmation flag is required because this removes local synthetic Auth, Firestore, and Storage data before reseeding. There is no reset command for staging.
+
+Use the environment indicator in the application header to confirm `Local Development · Emulator data only` or `Staging`. A staging account must never be used against local emulators, and a local account must never be used against staging. Sign out through the account menu before changing role accounts; confirm the sign-in screen appears and no protected page is recoverable with Back or Refresh.
+
+## Role acceptance
+
+Account labels and email addresses are in the private credential manifests. The labels below intentionally omit passwords.
+
+| Role | Expected navigation and scenarios | Expected rejection |
+| --- | --- | --- |
+| Owner | Dashboard; check-in; pickup; classrooms; families; volunteers; attendance review; emergency; audit/admin routes. Review synthetic registration, inspect classroom roster, verify pickup, review correction/audit evidence. | Cross-organization records, direct client writes, releasing a restricted child without safeguarding review, and bypassing final credential checks. |
+| Administrator | Operational check-in, pickup, classrooms, families/registrations, attendance review, emergency, and permitted administration routes. Confirm arrival, inspect reconciliation, and review an exception. | Member-management actions reserved for the owner, cross-organization data, and release without valid final authority. |
+| Teacher | Assigned live classrooms, arrival confirmation, pickup request, assistance, incident, and assigned-room roster. | Unassigned classroom records, organization settings/member management, and changing guardian/custody permissions. |
+| Volunteer | Assigned live classroom read scope, assistance, incident, and roster visibility required for the assignment. | Confirming physical arrival, checkout, pickup verification, custody records, medical records outside the authorized scope, and unrelated rooms. |
+| Parent | Ministry Companion pickup/check-in access for explicitly granted children, partial sibling selection, pass replacement, and sign-out/account switching. | Other households, pending registration queue, restricted child check-in/pickup, classroom operations, staff checkout, and short-code-only release. |
+| Pending parent | Onboarding/registration status only. Submit or review the synthetic registration state if the local/staging fixture exposes it. | Any household, child, attendance, pickup, classroom, or administrative record before approval. |
+| Restricted guardian | Sign-in and only the explicitly granted record scope. Confirm that the fixture's restricted child cannot be checked in or picked up. | Restricted pickup, unauthorized check-in, custody/private records, unrelated children, staff actions, and manual release overrides. |
+
+For every active role, verify: authentication succeeds; the organization is the expected synthetic organization; the permitted navigation appears; an authorized record/action succeeds where implemented; an unauthorized record/action is denied; sign-out returns to `/sign-in`; and the next role cannot inherit the previous role's in-memory state. A pending account must remain in onboarding and must not be treated as an active member.
+
+## Sunday morning synthetic rehearsal
+
+Use only the seeded rehearsal service and invented children. Record the environment, commit, browser/device, account label, and observed result without recording passwords, raw pickup credentials, medical details, or screenshots containing sensitive values.
+
+1. Administrator confirms the synthetic service, four classrooms, staffing assignments, capacity, and the stop-work contact. Parent, teacher, volunteer, restricted, and pending accounts are ready on separate clean sessions.
+2. Parent signs in, selects the open synthetic service, selects only an explicitly eligible child, and performs pre-check-in. The result is `pre_checked_in`, not physical presence.
+3. The check-in operator opens the live arrival queue, records on-site check-in where authorized, and the classroom lead confirms physical arrival. Confirm that the live classroom roster changes from awaiting handoff to present.
+4. Teacher moves a synthetic child through the authorized classroom-transfer flow with a reason. Confirm the destination capacity/revision check, updated roster, and transfer audit entry.
+5. Parent opens the pickup pass and tests partial sibling selection. The pass must show only selected, currently authorized children. Replacement must revoke the prior credential.
+6. Staff opens the secure pickup screen, scans the full credential where a supported camera is available or uses the accessible full-credential fallback. A short matching code alone is never sufficient.
+7. Staff confirms the receiving adult and final release. Recheck that a revoked/replaced credential, changed guardian permission, active custody restriction, stale attendance revision, duplicate submission, or concurrent release is rejected. Successful release creates one immutable release record per child.
+8. Administrator reconciles the classroom roster, checked-out children, service totals, attendance history, pickup release evidence, and audit log. Close the synthetic service only after unresolved exceptions are reviewed.
+9. Simulate a network interruption by observing the offline state. Do not treat a disconnected check-in, transfer, scan, or checkout as successful. Reconnect and reconcile acknowledged server results rather than replaying blindly.
+10. All operators sign out. On a shared device, verify that Back, Refresh, reopening the tab, and switching accounts do not restore a private roster or pickup credential.
+
+## Evidence classification
+
+- **Automated unit tests:** domain transitions, validation, idempotency, revisions, and release evidence.
+- **Security-rule tests:** organization isolation, guardian grants, room scope, private records, Storage, and client-write denial.
+- **Callable integration tests:** transactional attendance, transfers, pickup issue/verify/replace/release, restrictions, concurrency, and audit records against emulators.
+- **Local connected-browser tests:** real Firebase client components against the isolated local emulators, including all eight role accounts and account switching.
+- **Deployed browser tests:** staging HTML, environment marker, authentication/provider behavior, App Check, role navigation, authorized reads/callables, and denial boundaries in a supported browser. Headless App Check failure is not positive role acceptance.
+- **Physical-device acceptance:** iPhone/iPad Safari, installed PWA, camera, accessibility, reconnect, and FCM behavior. These require the device and are not inferred from Playwright or desktop Chromium.
+- **Physical operational rehearsal:** actual classroom handoff, staff scanner, printed credential, printer/label output, and release procedure. Hardware compatibility and complete physical release remain unverified.
+
+Partial evidence recorded: the owner reported successfully viewing the digital pickup pass on Firebase-hosted staging. This does not verify camera scanning, staff verification, final physical release, printing, iPhone behavior, or the complete Sunday workflow.
+
+## Deployed App Check procedure
+
+Use a supported non-headless browser or iPhone/iPad Safari at the staging URL. Obtain the appropriate synthetic password privately from `staging-access.local`; do not place it in a ticket, screenshot, URL, shell history, or chat. Sign in, wait for the staging indicator and role-specific organization navigation, then exercise only the row for that role. Repeat in a fresh private session for each account. If App Check cannot issue a normal browser attestation, record that as an external verification blocker; do not register a debug token in the normal release, disable enforcement, or bypass Firebase authorization.

@@ -56,12 +56,15 @@ const qr = (page: Page) => page.getByLabel("Secure scannable pickup credential",
 
 test("connected unfinished modules never expose simulated operational success", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/dashboard", "/check-in", "/community", "/volunteers"]) {
+  for (const path of ["/dashboard", "/community", "/volunteers"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toBeVisible();
     await expect(page.getByText(/no check-in, arrival, checkout, notification, or printing action has been completed/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /confirm arrival|complete checkout|print label/i })).toHaveCount(0);
   }
+  await page.goto("/check-in");
+  await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toHaveCount(0);
+  await expect(page.getByText("No assigned live check-in rooms are available for this account.", { exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 

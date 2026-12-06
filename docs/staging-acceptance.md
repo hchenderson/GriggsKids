@@ -1,12 +1,14 @@
 # Synthetic staging acceptance
 
+The role-by-role procedure and Sunday rehearsal are maintained in [acceptance-testing.md](acceptance-testing.md). This page remains the short staging gate checklist.
+
 URL: https://griggskids--griggskids-abe36.us-east4.hosted.app. Foundation reachable; connected role-account verification pending. No live ministry authorization.
 
 - [x] Deployed Chromium confirms the staging/synthetic warning, configured sign-in, invalid-account rejection and disabled unfinished check-in. Recheck these on your device.
-- [ ] Obtain role accounts through private provisioning (not available yet); never put passwords in GitHub.
+- [x] Eight synthetic role accounts are provisioned in the private local `staging-access.local` manifest; never put passwords in GitHub.
 - [ ] Verify email/password, Google, email verification/recovery and sign-out using authorized test accounts, never actual families' contacts.
 - [ ] Parent sees only granted children; pending parent cannot view households; restricted parent cannot pick up; teacher cannot view another room; revoked membership denies existing sessions.
-- [ ] Complete pre-check-in → on-site → physical handoff → scan → explicit checkout, including siblings, replacement, restrictions, replay, offline failure and two-device concurrency. Full frontend path is incomplete; callable-only evidence does not pass this gate.
+- [ ] Complete pre-check-in → on-site → physical handoff → scan → explicit checkout, including siblings, replacement, restrictions, replay, offline failure and two-device concurrency. The connected arrival queue and staff checkout are implemented; supported-browser/App Check and physical release evidence remain open.
 - [ ] Verify assistance, incident, correction and emergency with independent reviewers. Distinguish backend writes from unavailable modules.
 - [ ] Sign out on a shared device and back-navigate/reopen; no protected details or pickup credentials may reappear.
 - [ ] Verify App Check positive/negative requests, Firestore/Storage isolation and service-worker caches.

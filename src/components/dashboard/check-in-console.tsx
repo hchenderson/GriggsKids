@@ -11,12 +11,139 @@ import {
   Smartphone,
   UserRoundPlus
 } from "lucide-react";
+import { onAuthStateChanged } from "firebase/auth";
+import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import {
+  getConfiguredOrganizationId,
+  getFirebaseServices,
+  isFirebaseConfigured
+} from "@/lib/firebase/client";
+import { transitionAttendanceCommand } from "@/lib/firebase/commands";
+
+type LiveQueueRow = {
+  childId: string;
+  preferredName: string;
+  classroomId: string;
+  classroomName: string;
+  state: "pre_checked_in" | "checked_in" | "present" | "pickup_requested";
+  revision: number;
+};
+
+const liveStateLabels = {
+  pre_checked_in: "Pre-check-in only",
+  checked_in: "Awaiting physical handoff",
+  present: "Physical arrival confirmed",
+  pickup_requested: "Pickup requested"
+} as const;
+
+function LiveCheckInConsole() {
+  const organizationId = getConfiguredOrganizationId();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [admin, setAdmin] = useState(false);
+  const [assignedRoomIds, setAssignedRoomIds] = useState<string[]>([]);
+  const [services, setServices] = useState<Array<{ id: string; name: string; status: string }>>([]);
+  const [serviceId, setServiceId] = useState("");
+  const [rooms, setRooms] = useState<Array<{ id: string; name: string }>>([]);
+  const [rows, setRows] = useState<LiveQueueRow[]>([]);
+  const [queryText, setQueryText] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!organizationId) return;
+    const { auth, db } = getFirebaseServices();
+    let stopMembership: (() => void) | undefined;
+    let stopServices: (() => void) | undefined;
+    let stopRooms: (() => void) | undefined;
+    const stopAuth = onAuthStateChanged(auth, (user) => {
+      stopMembership?.(); stopServices?.(); stopRooms?.();
+      setUserId(user?.uid ?? null); setRows([]); setServices([]); setRooms([]);
+      setAssignedRoomIds([]); setAdmin(false); setServiceId("");
+      if (!user) return;
+      stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
+        const roles = (member.get("roles") as string[] | undefined) ?? [];
+        const active = member.exists() && member.get("status") === "active";
+        setAdmin(active && roles.some((role) => role === "organization_owner" || role === "ministry_admin"));
+        setAssignedRoomIds(active ? ((member.get("assignedClassroomIds") as string[] | undefined) ?? []) : []);
+        if (!active) { setError("Active staff membership is required for the live check-in desk."); return; }
+        setError(null);
+        stopServices?.(); stopRooms?.();
+        stopServices = onSnapshot(collection(db, "organizations", organizationId, "serviceInstances"), (snapshot) => {
+          const next = snapshot.docs
+            .map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id), status: String(item.get("status") ?? "unknown") }))
+            .filter((item) => item.status !== "cancelled");
+          setServices(next);
+          setServiceId((current) => next.some((item) => item.id === current) ? current : next.find((item) => item.status === "open")?.id ?? next[0]?.id ?? "");
+        }, () => setError("Service information is unavailable."));
+        stopRooms = onSnapshot(collection(db, "organizations", organizationId, "classrooms"), (snapshot) => {
+          setRooms(snapshot.docs.filter((item) => item.get("status") === "active").map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id) })));
+        }, () => setError("Classroom configuration is unavailable."));
+      }, () => setError("Live check-in access could not be verified."));
+    });
+    return () => { stopAuth(); stopMembership?.(); stopServices?.(); stopRooms?.(); };
+  }, [organizationId]);
+
+  const visibleRooms = useMemo(() => admin ? rooms : rooms.filter((room) => assignedRoomIds.includes(room.id)), [admin, assignedRoomIds, rooms]);
+
+  useEffect(() => {
+    if (!organizationId || !userId || !serviceId || visibleRooms.length === 0) { setRows([]); return; }
+    const { db } = getFirebaseServices();
+    const stops: Array<() => void> = [];
+    const rowsByRoom = new Map<string, LiveQueueRow[]>();
+    const names = new Map<string, string>();
+    const publish = () => setRows(Array.from(rowsByRoom.values()).flat().sort((a, b) => a.preferredName.localeCompare(b.preferredName)));
+    for (const room of visibleRooms) {
+      const attendance = collection(db, "organizations", organizationId, "serviceInstances", serviceId, "attendance");
+      stops.push(onSnapshot(query(attendance, where("classroomId", "==", room.id)), (snapshot) => {
+        rowsByRoom.set(room.id, snapshot.docs.flatMap((item) => {
+          const state = String(item.get("state") ?? "") as LiveQueueRow["state"];
+          if (!["pre_checked_in", "checked_in", "present", "pickup_requested"].includes(state)) return [];
+          return [{ childId: item.id, preferredName: names.get(item.id) ?? "Child", classroomId: room.id, classroomName: room.name, state, revision: Number(item.get("revision") ?? 0) }];
+        }));
+        publish();
+      }, () => setError("The live arrival queue is unavailable.")));
+      stops.push(onSnapshot(query(collection(db, "organizations", organizationId, "children"), where("activeClassroomId", "==", room.id)), (snapshot) => {
+        for (const item of snapshot.docs) names.set(item.id, String(item.get("preferredName") ?? item.get("legalName") ?? "Child"));
+        for (const current of rowsByRoom.values()) for (const row of current) row.preferredName = names.get(row.childId) ?? row.preferredName;
+        publish();
+      }, () => setError("Child roster details are unavailable.")));
+    }
+    return () => stops.forEach((stop) => stop());
+  }, [admin, assignedRoomIds, organizationId, serviceId, userId, visibleRooms]);
+
+  async function advance(row: LiveQueueRow) {
+    if (!organizationId || !serviceId || busy || !["pre_checked_in", "checked_in"].includes(row.state)) return;
+    const action = row.state === "pre_checked_in" ? "arrive_on_site" : "confirm_handoff";
+    setBusy(row.childId); setError(null); setMessage(null);
+    try {
+      await transitionAttendanceCommand({ organizationId, serviceInstanceId: serviceId, childId: row.childId, action, classroomId: row.classroomId, idempotencyKey: crypto.randomUUID() });
+      setMessage(action === "arrive_on_site" ? "On-site check-in recorded; physical handoff remains pending." : "Physical classroom arrival confirmed; roster listeners will update.");
+    } catch { setError("The attendance record changed or this action is not authorized. Review the live row before retrying."); }
+    finally { setBusy(null); }
+  }
+
+  if (!userId || visibleRooms.length === 0) return <Card className="p-6 text-sm text-slate-600">No assigned live check-in rooms are available for this account.</Card>;
+  const filteredRows = rows.filter((row) => `${row.preferredName} ${row.classroomName}`.toLowerCase().includes(queryText.toLowerCase()));
+  return <div className="space-y-5">
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-extrabold">Live arrival queue</h2><Badge tone="success">Firestore live</Badge></div><p className="mt-1 text-sm text-slate-500">Pre-check-in is not physical attendance. Every transition is reauthorized by the server.</p></div><label className="grid gap-2 text-sm font-bold">Service<select className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" onChange={(event) => setServiceId(event.target.value)} value={serviceId}>{services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.status}</option>)}</select></label></div>
+      {message ? <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
+      {error ? <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800" role="alert">{error}</p> : null}
+    </Card>
+    <Card className="overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"><div><h2 className="text-lg font-extrabold">Arrival queue</h2><p className="mt-1 text-sm text-slate-500">{filteredRows.length} active synthetic attendance record{filteredRows.length === 1 ? "" : "s"}</p></div><label className="relative block sm:w-72"><span className="sr-only">Search live arrival records</span><Search aria-hidden="true" className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm outline-none focus:border-ocean-500 focus:ring-4 focus:ring-ocean-100" onChange={(event) => setQueryText(event.target.value)} placeholder="Search child or room" type="search" value={queryText} /></label></div>
+      <div className="divide-y divide-slate-100">{filteredRows.map((row) => <article className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6" key={row.childId}><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ocean-50 text-sm font-extrabold text-ocean-700">{row.preferredName.slice(0, 1)}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{row.preferredName}</h3><Badge tone={row.state === "pickup_requested" ? "warning" : row.state === "present" ? "success" : "info"}>{liveStateLabels[row.state]}</Badge></div><p className="mt-1 text-sm text-slate-500">{row.classroomName} · attendance revision {row.revision}</p></div><div className="flex flex-wrap gap-2">{row.state === "pre_checked_in" && admin ? <Button disabled={busy === row.childId} onClick={() => void advance(row)} size="sm" variant="secondary"><Check aria-hidden="true" className="size-4" /> Record on-site check-in</Button> : null}{row.state === "checked_in" && (admin || visibleRooms.some((room) => room.id === row.classroomId)) ? <Button disabled={busy === row.childId} onClick={() => void advance(row)} size="sm" variant="ocean"><Check aria-hidden="true" className="size-4" /> Confirm physical arrival</Button> : null}{row.state === "pickup_requested" ? <Button asChild size="sm" variant="secondary"><a href={`/pickup?service=${serviceId}&child=${row.childId}`}>Open secure pickup</a></Button> : null}</div></article>)}{filteredRows.length === 0 ? <p className="p-6 text-sm text-slate-600">No active arrival records match this service and room scope.</p> : null}</div>
+    </Card>
+  </div>;
+}
 
 const methods = [
   {
@@ -48,7 +175,7 @@ const initialQueue = [
   { id: "demo-c", family: "Demo Household 03", children: 3, time: "9:53 AM", status: "labels" }
 ] as const;
 
-export function CheckInConsole() {
+function PreviewCheckInConsole() {
   const [selectedMethod, setSelectedMethod] = useState("mobile");
   const [query, setQuery] = useState("");
   const [completed, setCompleted] = useState<string[]>([]);
@@ -194,4 +321,8 @@ export function CheckInConsole() {
       </aside>
     </div>
   );
+}
+
+export function CheckInConsole() {
+  return isFirebaseConfigured() ? <LiveCheckInConsole /> : <PreviewCheckInConsole />;
 }
