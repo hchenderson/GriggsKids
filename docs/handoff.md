@@ -10,6 +10,8 @@ Local browser verification: all eight role accounts reached the expected route (
 
 Verified local regression for this checkpoint: 42 unit tests, 31 Firestore/Storage rules tests, 23 callable integration workflows, 42 desktop/mobile browser and axe checks, typecheck, lint, Functions build, and production build. The local emulator smoke used synthetic records only. The next task is to use `npm run dev:local` in Antigravity for representative role review and then continue the outstanding live attendance/release verification gates.
 
+Release checkpoint: PR #31 merged by squash as `6d9edc4` after all six required checks passed. The exact commit is deployed to the existing App Hosting staging backend as rollout `build-2026-12-06-003`; non-sensitive HTTPS smoke confirms the staging environment marker on `/sign-in` and `/classrooms`. The repository remains private and `main` is the recoverable checkpoint. No Functions, rules, database, bucket, account, secret, or production resource was changed by this local-parity release.
+
 ## Live attendance integration checkpoint — 2026-12-06
 
 PR #30 merged by squash as `2d5c058` and deployed to the existing App Hosting backend as rollout `build-2026-12-06-002`; the existing Functions deployment was then updated successfully. The milestone adds live classroom roster listeners, parent pre-check-in through the existing transactional attendance callable, classroom transfer command wiring, and a staff checkout panel with QR-camera progressive enhancement, manual full-credential fallback, verification states, administrative exception controls, and final release revalidation. The sign-in form now uses an explicit POST fallback so delayed hydration cannot place credentials in the URL.

@@ -29,7 +29,7 @@ firebase apphosting:rollouts:create griggskids --project griggskids-abe36 --git-
 
 Never substitute an unchecked branch tip. Deploy rules/indexes/functions from the same verified source only after database/secret/IAM prerequisites pass. CI has no cloud deployment credentials. Do not enable automatic rollouts to bypass private-plan branch-rule limitations. Proposed hosting limit is three instances, minimum zero, 512 MiB, concurrency 40; this is not a spending cap or measured capacity guarantee.
 
-Current successful rollout `build-2026-12-04-001` serves `9144a023bc949357b79aa46ed9bab53faf886a98`, release `v0.8.0-staging-foundation`, after all PR #20 and post-merge checks passed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
+Latest successful rollout `build-2026-12-06-003` serves merged commit `6d9edc4` after PR #31 and all six post-merge checks passed. It adds local emulator parity documentation and the environment marker/classroom-route correction; no cloud data or Functions/rules infrastructure changed. See [handoff](handoff.md) for current status. CodeQL was replaced because its license does not authorize ordinary private Free-plan scanning; historical statements below are not current licensing guidance.
 
 ### Functions upload boundary
 
