@@ -184,7 +184,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
 - Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
-- Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; all 19 corrected Functions are active with restricted runtime identities.
+- Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; the current Functions set, including family administration callables, is active with restricted runtime identities.
 - App Hosting backend/rollout: existing `griggskids` backend is serving `build-2026-12-07-002` / merged commit `be37b30`.
 - Staging URL: https://griggskids--griggskids-abe36.us-east4.hosted.app
 - Production project/URL: none.
