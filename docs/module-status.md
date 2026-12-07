@@ -1,10 +1,10 @@
 # Module status
 
-## Attendance reconciliation and service closure — working checkpoint
+## Attendance reconciliation and service closure — 2026-12-07
 
-The operational slice now has server-backed `/operations` visibility, normal classroom headcount records/history, independent headcount reconciliation, and closure safeguards for active emergencies and unresolved headcounts. The existing attendance-correction two-person workflow remains authoritative for attendance amendments. Family change requests now have an administrative queue and a narrow approval command; unsupported guardian, custody, caregiver, pickup, medical, and sensitive changes are not approved by the generic queue.
+Verified at `86c0438`, merged through PR #37, tagged `v0.9.5-attendance-reconciliation-service-closure`, and deployed to the existing staging backend/App Hosting rollout. The operational slice now has server-backed `/operations` visibility, normal classroom headcount records/history, independent headcount reconciliation, and closure safeguards for active emergencies and unresolved headcounts. The existing attendance-correction two-person workflow remains authoritative for attendance amendments. Family change requests now have an administrative queue and a narrow approval command; unsupported guardian, custody, caregiver, pickup, medical, and sensitive changes are not approved by the generic queue.
 
-Evidence: 42 unit, 32 rules, 28 callable integration, and 42 browser/axe tests pass, together with typecheck, lint, Functions build/package, and production build. Local emulator verification is synthetic only. This working source is not yet merged, staged, or a release. Remaining Priority 1 gates include deployed supported-browser/App Check role acceptance, service-window/DST and recommendation/exception breadth, richer child/family detail presentation, and physical operations.
+Evidence: 42 unit, 32 rules, 28 callable integration, and 42 browser/axe tests pass, together with typecheck, lint, Functions build/package, production build, and all required PR checks. Staging HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`. Remaining Priority 1 gates include supported-browser/App Check role acceptance, service-window/DST and recommendation/exception breadth, richer child/family detail presentation, and physical operations.
 
 ## Family, guardian, caregiver, and child administration — 2026-12-07
 

@@ -1,12 +1,12 @@
 # Deployment runbook
 
-## 2026-12-07 operational working milestone
+## 2026-12-07 attendance reconciliation release
 
-The latest merged/deployed checkpoint remains `be37b30` / `v0.9.4-family-guardian-child-administration` / App Hosting rollout `build-2026-12-07-002`. The current unmerged working source adds attendance operations/headcount and family-change-review callables. Do not deploy it until focused PR checks pass; deploy only to the existing `griggskids-abe36` staging project. No production activation, real data, new project, or credential change is authorized.
+The latest verified checkpoint is `86c0438` / `v0.9.5-attendance-reconciliation-service-closure`, merged through PR #37. Firestore rules/indexes and Functions deployed successfully, and the App Hosting rollout from this exact commit completed on the existing `griggskids-abe36` staging backend. Staging HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`. No production activation, real data, new project, or credential change is authorized.
 
 ## Current staging configuration — 2026-12-07
 
-Latest verified rollout: PR #36 merged as `be37b30`, tagged `v0.9.4-family-guardian-child-administration`, and deployed successfully as `build-2026-12-07-002`. Firestore rules/indexes and all existing/new Functions were deployed to the existing synthetic-only project. Non-sensitive HTTPS smoke returned `/sign-in` and `/families` HTTP 200 with the staging marker. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
+Latest verified rollout: PR #37 merged as `86c0438`, tagged `v0.9.5-attendance-reconciliation-service-closure`, and deployed to the existing synthetic-only project. The App Hosting backend reports `reconciling: false`; non-sensitive HTTPS smoke returned `/sign-in`, `/operations`, and `/families/changes` HTTP 200. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
 
 Release gate update: PR #21 merged at `d9f3a57`, but merged-commit CI caught newly reported dependency advisories. That commit was **not tagged or deployed**. The corrective branch updates `websocket-driver` to 0.8.3 and the affected nested `minimatch` to 11.0.10. The Functions lockfile already had the fixed WebSocket dependency.
 
