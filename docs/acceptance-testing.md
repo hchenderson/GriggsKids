@@ -15,6 +15,18 @@ Use the environment indicator in the application header to confirm `Local Develo
 
 ## Role acceptance
 
+## Family and child administration acceptance
+
+Use only the synthetic local environment (`npm run dev:local`) until supported staging role/App Check acceptance is completed.
+
+- **Administrator:** open `/families`, create a synthetic household and child, select the child, grant an existing synthetic account guardian permissions, and authorize a caregiver. Confirm each action shows live persisted data and that the account ID—not a matching name or email—is required.
+- **Parent:** open `/family`. Confirm only explicitly granted children and active households appear. Sensitive information should appear only for a grant with sensitive access. Submit an information change and confirm it is shown as a review request rather than applied directly.
+- **Teacher/volunteer:** confirm classroom operations remain available while family directory and sensitive family administration stay unavailable unless the existing role permissions authorize them.
+- **Pending parent/restricted guardian:** confirm `/family` shows no unauthorized children and that pickup or change-request attempts fail closed.
+- **Caregiver:** confirm a temporary pickup-only grant does not expose the Family directory or sensitive records, expires at its effective deadline, and stops authorizing pickup after administrative revocation.
+
+Required negative cases: cross-organization household ID, cross-household child ID, inactive target account, stale household/child revision, revoked guardian grant, expired caregiver grant, and a parent attempt to edit a protected child field. Each must leave the protected record unchanged and create no broader permission.
+
 Account labels and email addresses are in the private credential manifests. The labels below intentionally omit passwords.
 
 | Role | Expected navigation and scenarios | Expected rejection |

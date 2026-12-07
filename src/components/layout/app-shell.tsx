@@ -66,6 +66,7 @@ const navigation: NavItem[] = [
   },
   { label: "Emergency mode", href: "/emergency", icon: ShieldAlert, feature: "emergency", anyPermissions: ["emergency.read"] },
   { label: "Families", href: "/families", icon: Users, feature: "families", anyPermissions: ["families.read"] },
+  { label: "My family", href: "/family", icon: Users, feature: "families", anyPermissions: ["attendance.precheck"] },
   { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers", anyPermissions: ["volunteers.read"] },
   { label: "Community", href: "/community", icon: MessageSquareText, feature: "community", anyPermissions: ["community.read"] },
   { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar", anyPermissions: ["events.read", "schedules.read"] },

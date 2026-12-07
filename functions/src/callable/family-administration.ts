@@ -1,0 +1,301 @@
+import {
+  CreateTemporaryCaregiverInputSchema,
+  RevokeTemporaryCaregiverInputSchema,
+  SaveChildProfileInputSchema,
+  SaveHouseholdInputSchema,
+  SubmitFamilyChangeRequestInputSchema,
+  UpdateChildAccessGrantInputSchema
+} from "@griggs-kids/domain";
+import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from "firebase-admin/firestore";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
+
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+
+const callableOptions = {
+  enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
+  consumeAppCheckToken: process.env.FUNCTIONS_EMULATOR !== "true"
+};
+
+function parseDate(value: string | null): Timestamp | null {
+  return value ? Timestamp.fromDate(new Date(value)) : null;
+}
+
+function requireRevision(actual: number, expected: number | undefined): void {
+  if (expected !== undefined && expected !== actual) {
+    throw new HttpsError("aborted", "This record changed. Refresh it before saving again.");
+  }
+}
+
+async function requireFamilyAdmin(transaction: Transaction, organizationRef: DocumentReference, uid: string) {
+  await requireActiveMembership(transaction, organizationRef.collection("members").doc(uid), "families.manage");
+  await requireFeatureEnabled(transaction, organizationRef, "families");
+}
+
+export const saveHousehold = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = SaveHouseholdInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Household details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const householdId = input.householdId ?? `household-${input.idempotencyKey.slice(0, 12)}`;
+  const householdRef = organizationRef.collection("households").doc(householdId);
+  const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, request.auth!.uid);
+    const operation = await transaction.get(operationRef);
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    const existing = await transaction.get(householdRef);
+    const revision = existing.exists ? Number(existing.get("revision")) || 0 : 0;
+    requireRevision(revision, input.expectedRevision);
+    if (input.household.status === "archived" && existing.exists) {
+      const childQuery = organizationRef.collection("children").where("householdIds", "array-contains", householdId).limit(1);
+      const children = await transaction.get(childQuery);
+      if (!children.empty && children.docs.some((child) => child.get("status") === "active")) {
+        throw new HttpsError("failed-precondition", "Archive the household's active child profiles first; historical records remain preserved.");
+      }
+    }
+    const result = { householdId, revision: revision + 1, alreadySaved: false };
+    transaction.set(householdRef, {
+      organizationId: input.organizationId,
+      ...input.household,
+      createdAt: existing.get("createdAt") ?? FieldValue.serverTimestamp(),
+      createdBy: existing.get("createdBy") ?? request.auth!.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: request.auth!.uid,
+      revision: revision + 1
+    }, { merge: true });
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(organizationRef.collection("auditLogs").doc(`household-${input.idempotencyKey}`), {
+      organizationId: input.organizationId, category: "families", action: existing.exists ? "household_updated" : "household_created",
+      actorId: request.auth!.uid, targetType: "household", targetId: householdId, createdAt: FieldValue.serverTimestamp()
+    });
+    return result;
+  });
+});
+
+export const saveChildProfile = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = SaveChildProfileInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Child profile details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const childId = input.childId ?? `child-${input.idempotencyKey.slice(0, 12)}`;
+  const childRef = organizationRef.collection("children").doc(childId);
+  const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, request.auth!.uid);
+    const operation = await transaction.get(operationRef);
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    const existing = await transaction.get(childRef);
+    const revision = existing.exists ? Number(existing.get("revision")) || 0 : 0;
+    requireRevision(revision, input.expectedRevision);
+    const householdSnapshots = await Promise.all(input.child.householdIds.map((id) => transaction.get(organizationRef.collection("households").doc(id))));
+    if (householdSnapshots.some((snapshot) => !snapshot.exists || snapshot.get("status") === "archived")) {
+      throw new HttpsError("failed-precondition", "Every child household must be an active organization record.");
+    }
+    if (input.child.activeClassroomId) {
+      const classroom = await transaction.get(organizationRef.collection("classrooms").doc(input.child.activeClassroomId));
+      if (!classroom.exists || classroom.get("status") !== "active") throw new HttpsError("failed-precondition", "The active classroom is unavailable.");
+    }
+    if (input.child.defaultClassroomId) {
+      const classroom = await transaction.get(organizationRef.collection("classrooms").doc(input.child.defaultClassroomId));
+      if (!classroom.exists || classroom.get("status") !== "active") throw new HttpsError("failed-precondition", "The default classroom is unavailable.");
+    }
+    if (input.child.status === "archived" && existing.get("activeClassroomId")) {
+      throw new HttpsError("failed-precondition", "Remove the child from active classroom operations before archiving the profile.");
+    }
+    const result = { childId, revision: revision + 1, alreadySaved: false };
+    transaction.set(childRef, {
+      organizationId: input.organizationId,
+      legalName: input.child.legalName,
+      preferredName: input.child.preferredName,
+      dateOfBirth: Timestamp.fromDate(new Date(input.child.dateOfBirth)),
+      grade: input.child.grade,
+      householdIds: input.child.householdIds,
+      activeClassroomId: input.child.activeClassroomId,
+      defaultClassroomId: input.child.defaultClassroomId,
+      placementException: input.child.placementException,
+      status: input.child.status,
+      photoConsent: input.child.photoConsent,
+      createdAt: existing.get("createdAt") ?? FieldValue.serverTimestamp(),
+      createdBy: existing.get("createdBy") ?? request.auth!.uid,
+      updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid, revision: revision + 1
+    }, { merge: true });
+    transaction.set(childRef.collection("private").doc("medical"), {
+      organizationId: input.organizationId, allergies: input.child.allergies, medicalInformation: input.child.medicalInformation,
+      emergencyResponseInformation: input.child.emergencyResponseInformation, emergencyContacts: input.child.emergencyContacts,
+      updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid
+    }, { merge: true });
+    transaction.set(childRef.collection("private").doc("accommodations"), {
+      organizationId: input.organizationId, accommodationNeeds: input.child.accommodationNeeds, communicationNeeds: input.child.communicationNeeds,
+      updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid
+    }, { merge: true });
+    for (const householdId of input.child.householdIds) {
+      transaction.set(organizationRef.collection("households").doc(householdId).collection("children").doc(childId), {
+        organizationId: input.organizationId, childId, status: input.child.status, linkedAt: FieldValue.serverTimestamp(), linkedBy: request.auth!.uid
+      }, { merge: true });
+    }
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(organizationRef.collection("auditLogs").doc(`child-${input.idempotencyKey}`), {
+      organizationId: input.organizationId, category: "children", action: existing.exists ? "child_profile_updated" : "child_profile_created",
+      actorId: request.auth!.uid, targetType: "child", targetId: childId, createdAt: FieldValue.serverTimestamp()
+    });
+    return result;
+  });
+});
+
+export const updateChildAccessGrant = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = UpdateChildAccessGrantInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Guardian access details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const childRef = organizationRef.collection("children").doc(input.childId);
+  const accessRef = childRef.collection("access").doc(input.targetUserId);
+  const householdAccessRef = organizationRef.collection("households").doc(input.householdId).collection("access").doc(input.targetUserId);
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, request.auth!.uid);
+    const operation = await transaction.get(organizationRef.collection("familyOperations").doc(input.idempotencyKey));
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    const [child, membership, existing] = await Promise.all([
+      transaction.get(childRef), transaction.get(organizationRef.collection("members").doc(input.targetUserId)), transaction.get(accessRef)
+    ]);
+    if (!child.exists || !(child.get("householdIds") as string[] | undefined)?.includes(input.householdId)) throw new HttpsError("not-found", "The child-household association was not found.");
+    if (!membership.exists || membership.get("status") !== "active") throw new HttpsError("failed-precondition", "The intended account is not an active organization member.");
+    const version = Number(existing.get("permissionVersion")) || 0;
+    requireRevision(version, input.expectedPermissionVersion);
+    const nextVersion = version + 1;
+    const result = { childId: input.childId, targetUserId: input.targetUserId, permissionVersion: nextVersion, alreadySaved: false };
+    transaction.set(accessRef, {
+      organizationId: input.organizationId, userId: input.targetUserId, childId: input.childId, householdId: input.householdId,
+      ...input.access, effectiveAt: parseDate(input.access.effectiveAt), expiresAt: parseDate(input.access.expiresAt), permissionVersion: nextVersion,
+      updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid
+    }, { merge: true });
+    transaction.set(householdAccessRef, { organizationId: input.organizationId, userId: input.targetUserId, status: input.access.status, recordViewAllowed: input.access.recordViewAllowed, manageHouseholdAllowed: false, permissionVersion: nextVersion, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    transaction.create(organizationRef.collection("familyOperations").doc(input.idempotencyKey), { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(organizationRef.collection("auditLogs").doc(`guardian-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "families", action: input.access.status === "active" ? "guardian_access_granted" : "guardian_access_revoked", actorId: request.auth!.uid, targetType: "child_access", targetId: `${input.childId}/${input.targetUserId}`, createdAt: FieldValue.serverTimestamp() });
+    return result;
+  });
+});
+
+export const createTemporaryCaregiver = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = CreateTemporaryCaregiverInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Temporary caregiver details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const authorizationRef = organizationRef.collection("temporaryCaregiverAuthorizations").doc(`caregiver-${input.idempotencyKey.slice(0, 12)}`);
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, request.auth!.uid);
+    const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+    const operation = await transaction.get(operationRef);
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    const caregiverMembership = await transaction.get(organizationRef.collection("members").doc(input.caregiverUserId));
+    if (!caregiverMembership.exists || caregiverMembership.get("status") !== "active") throw new HttpsError("failed-precondition", "The caregiver must have an active organization account.");
+    const childSnapshots = await Promise.all(input.childIds.map((id) => transaction.get(organizationRef.collection("children").doc(id))));
+    if (childSnapshots.some((child) => !child.exists || child.get("status") !== "active")) throw new HttpsError("not-found", "Every caregiver child must be an active profile.");
+    const now = FieldValue.serverTimestamp();
+    for (const childId of input.childIds) {
+      const accessRef = organizationRef.collection("children").doc(childId).collection("access").doc(input.caregiverUserId);
+      const existing = await transaction.get(accessRef);
+      transaction.set(accessRef, { organizationId: input.organizationId, userId: input.caregiverUserId, childId, relationship: "temporary_caregiver", caregiverAuthorizationId: authorizationRef.id, legalGuardian: false, recordViewAllowed: false, sensitiveInfoAllowed: false, updateInfoAllowed: false, checkInAllowed: input.checkInAllowed, pickupAllowed: input.pickupAllowed, consentAllowed: false, emergencyContactAllowed: input.emergencyContactAllowed, status: "active", effectiveAt: parseDate(input.effectiveAt), expiresAt: parseDate(input.expiresAt), permissionVersion: (Number(existing.get("permissionVersion")) || 0) + 1, approvedBy: request.auth!.uid, approvedAt: now }, { merge: true });
+    }
+    const result = { authorizationId: authorizationRef.id, status: "active", alreadyCreated: false };
+    transaction.create(authorizationRef, { organizationId: input.organizationId, caregiverUserId: input.caregiverUserId, childIds: input.childIds, relationship: input.relationship, serviceInstanceIds: input.serviceInstanceIds, effectiveAt: parseDate(input.effectiveAt), expiresAt: parseDate(input.expiresAt), status: "active", createdBy: request.auth!.uid, createdAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`caregiver-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "families", action: "temporary_caregiver_created", actorId: request.auth!.uid, targetType: "temporary_caregiver", targetId: authorizationRef.id, createdAt: now });
+    return result;
+  });
+});
+
+export const revokeTemporaryCaregiver = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = RevokeTemporaryCaregiverInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Caregiver revocation details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, request.auth!.uid);
+    const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+    const operation = await transaction.get(operationRef);
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    const authorizationRef = organizationRef.collection("temporaryCaregiverAuthorizations").doc(input.authorizationId);
+    const authorization = await transaction.get(authorizationRef);
+    if (!authorization.exists) throw new HttpsError("not-found", "The caregiver authorization was not found.");
+    const caregiverUserId = String(authorization.get("caregiverUserId"));
+    const childIds = (authorization.get("childIds") as string[] | undefined) ?? [];
+    for (const childId of childIds) {
+      const accessRef = organizationRef.collection("children").doc(childId).collection("access").doc(caregiverUserId);
+      const access = await transaction.get(accessRef);
+      if (access.exists && access.get("caregiverAuthorizationId") === input.authorizationId) transaction.update(accessRef, { status: "revoked", permissionVersion: (Number(access.get("permissionVersion")) || 0) + 1, revokedAt: FieldValue.serverTimestamp(), revokedBy: request.auth!.uid });
+    }
+    const result = { authorizationId: input.authorizationId, status: "revoked", alreadyRevoked: authorization.get("status") === "revoked" };
+    transaction.update(authorizationRef, { status: "revoked", revokedAt: FieldValue.serverTimestamp(), revokedBy: request.auth!.uid, revocationReason: input.reason });
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(organizationRef.collection("auditLogs").doc(`caregiver-revoke-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "families", action: "temporary_caregiver_revoked", actorId: request.auth!.uid, targetType: "temporary_caregiver", targetId: input.authorizationId, reason: input.reason, createdAt: FieldValue.serverTimestamp() });
+    return result;
+  });
+});
+
+export const submitFamilyChangeRequest = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = SubmitFamilyChangeRequestInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Family change details are invalid.");
+  const input = parsed.data;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  return db.runTransaction(async (transaction) => {
+    const membership = await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "attendance.read");
+    await requireFeatureEnabled(transaction, organizationRef, "families");
+    if (input.childId) {
+      const grant = await transaction.get(organizationRef.collection("children").doc(input.childId).collection("access").doc(request.auth!.uid));
+      if (!grant.exists || grant.get("status") !== "active" || grant.get("updateInfoAllowed") !== true) throw new HttpsError("permission-denied", "This account may not submit changes for that child.");
+    }
+    const requestRef = organizationRef.collection("familyChangeRequests").doc(input.idempotencyKey);
+    const existing = await transaction.get(requestRef);
+    if (existing.exists) return { requestId: requestRef.id, status: existing.get("status") as string, alreadySubmitted: true };
+    transaction.create(requestRef, { organizationId: input.organizationId, requesterUserId: request.auth!.uid, childId: input.childId ?? null, householdId: input.householdId ?? null, kind: input.kind, reason: input.reason, proposedChanges: input.proposedChanges, status: "submitted", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    transaction.create(organizationRef.collection("auditLogs").doc(`family-change-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "families", action: "family_change_requested", actorId: request.auth!.uid, targetType: "family_change_request", targetId: requestRef.id, createdAt: FieldValue.serverTimestamp() });
+    return { requestId: requestRef.id, status: "submitted", alreadySubmitted: false, requesterRoleCount: membership.roles.length };
+  });
+});
+
+export const getFamilyContext = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const organizationId = typeof request.data?.organizationId === "string" ? request.data.organizationId : "";
+  if (!organizationId) throw new HttpsError("invalid-argument", "An organization is required.");
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(organizationId);
+  const membership = await organizationRef.collection("members").doc(request.auth!.uid).get();
+  if (!membership.exists || membership.get("status") !== "active") throw new HttpsError("permission-denied", "Active organization membership is required.");
+  const accessSnapshots = await db.collectionGroup("access").where("userId", "==", request.auth!.uid).get();
+  const childAccess = accessSnapshots.docs.filter((snapshot) => snapshot.get("organizationId") === organizationId && snapshot.get("status") === "active" && snapshot.get("recordViewAllowed") === true && typeof snapshot.get("childId") === "string");
+  const children = await Promise.all(childAccess.map(async (access) => {
+    const child = await access.ref.parent.parent!.get();
+    if (!child.exists || child.get("status") !== "active" || access.get("status") !== "active") return null;
+    const data = child.data() ?? {};
+    const privateRecords: Record<string, unknown> = {};
+    if (access.get("sensitiveInfoAllowed") === true) {
+      const medical = await child.ref.collection("private").doc("medical").get();
+      const accommodations = await child.ref.collection("private").doc("accommodations").get();
+      if (medical.exists) privateRecords.medical = medical.data();
+      if (accommodations.exists) privateRecords.accommodations = accommodations.data();
+    }
+    return { id: child.id, preferredName: data.preferredName, legalName: data.legalName, dateOfBirth: data.dateOfBirth instanceof Timestamp ? data.dateOfBirth.toDate().toISOString().slice(0, 10) : null, grade: data.grade ?? null, householdIds: data.householdIds ?? [], activeClassroomId: data.activeClassroomId ?? null, photoConsent: data.photoConsent ?? "unknown", access: { relationship: access.get("relationship"), recordViewAllowed: access.get("recordViewAllowed") === true, updateInfoAllowed: access.get("updateInfoAllowed") === true, checkInAllowed: access.get("checkInAllowed") === true, pickupAllowed: access.get("pickupAllowed") === true, sensitiveInfoAllowed: access.get("sensitiveInfoAllowed") === true, expiresAt: access.get("expiresAt") instanceof Timestamp ? access.get("expiresAt").toDate().toISOString() : null }, privateRecords };
+  }));
+  const householdIds = [...new Set(children.flatMap((child) => child?.householdIds ?? []))];
+  const households = await Promise.all(householdIds.map(async (id) => {
+    const household = await organizationRef.collection("households").doc(id).get();
+    if (!household.exists || household.get("status") !== "active") return null;
+    const data = household.data() ?? {};
+    return { id, displayName: data.displayName, primaryContact: data.primaryContact ?? null, emergencyContacts: data.emergencyContacts ?? [], communicationPreferences: data.communicationPreferences ?? null };
+  }));
+  return { children: children.filter((child): child is NonNullable<typeof child> => child !== null), households: households.filter((household): household is NonNullable<typeof household> => household !== null) };
+});

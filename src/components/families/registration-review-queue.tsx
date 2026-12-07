@@ -224,6 +224,8 @@ function RegistrationRequestCard({
         relationship: "parent",
         legalGuardian: false,
         recordViewAllowed: false,
+        updateInfoAllowed: false,
+        sensitiveInfoAllowed: false,
         checkInAllowed: false,
         pickupAllowed: false,
         consentAllowed: false,
