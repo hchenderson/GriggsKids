@@ -1,10 +1,16 @@
 # Module status
 
+## Attendance reconciliation and service closure — working checkpoint
+
+The operational slice now has server-backed `/operations` visibility, normal classroom headcount records/history, independent headcount reconciliation, and closure safeguards for active emergencies and unresolved headcounts. The existing attendance-correction two-person workflow remains authoritative for attendance amendments. Family change requests now have an administrative queue and a narrow approval command; unsupported guardian, custody, caregiver, pickup, medical, and sensitive changes are not approved by the generic queue.
+
+Evidence: 42 unit, 32 rules, 28 callable integration, and 42 browser/axe tests pass, together with typecheck, lint, Functions build/package, and production build. Local emulator verification is synthetic only. This working source is not yet merged, staged, or a release. Remaining Priority 1 gates include deployed supported-browser/App Check role acceptance, service-window/DST and recommendation/exception breadth, richer child/family detail presentation, and physical operations.
+
 ## Family, guardian, caregiver, and child administration — 2026-12-07
 
 Verified at `be37b30`, merged through PR #36, tagged `v0.9.4-family-guardian-child-administration`, and deployed as rollout `build-2026-12-07-002`. The family directory is connected to live, bounded Firestore reads for authorized administrators and exposes household/child creation, archive/restore, explicit guardian assignment, and temporary-caregiver actions. Server callables provide revision checks, organization isolation, audited persistence, child-private medical/accommodation separation, active-household validation, and archive safeguards. Parent `/family` uses `getFamilyContext` rather than client-side enumeration and supports constrained, audited information-change requests. Pickup authority continues to use the existing versioned child-access model; caregiver expiry and revocation are checked by the existing pickup pipeline.
 
-Verification: 42 unit, 32 rules, 26 callable integration, and 42 desktop/mobile browser/axe tests pass; lint, strict typecheck, Functions build/package, production build, and all six PR checks pass. Staging `/sign-in` and `/families` return HTTP 200 with the staging marker. Remaining gaps in this module are richer relationship-history/duplicate-review screens, administrator approval UI for submitted family change requests, full child edit forms (including field-level admin presentation), annual verification, and supported-browser staging/App Check and physical acceptance.
+Verification: 42 unit, 32 rules, 26 callable integration, and 42 desktop/mobile browser/axe tests pass; lint, strict typecheck, Functions build/package, production build, and all six PR checks pass. Staging `/sign-in` and `/families` return HTTP 200 with the staging marker. Remaining gaps in this module are richer relationship-history/duplicate-review screens, full child edit forms (including field-level admin presentation), annual verification, stale-target revision capture for the review queue, and supported-browser staging/App Check and physical acceptance.
 
 ## Organization settings and staff administration — 2026-12-06
 

@@ -17,6 +17,18 @@ Use the environment indicator in the application header to confirm `Local Develo
 
 ## Family and child administration acceptance
 
+## Attendance reconciliation and service closure acceptance
+
+Use local connected development first. `/operations` is live only when Firebase is configured; disconnected preview mode intentionally shows no invented attendance counts.
+
+- **Classroom staff:** open `/operations`, select the synthetic open service, confirm the distinction between pre-check-in/awaiting arrival and physical presence, review room occupancy, and record a headcount using the observed child IDs. The operation must preserve the attendance state and create headcount history. A missing or unexpected child must remain a visible discrepancy.
+- **Administrator:** review the discrepancy, use the independent reconciliation action with a documented explanation, and confirm the service cannot close while a child is present, a pickup request is unresolved, a correction is pending, a headcount is unresolved, or an emergency is active. After every child is safely released and required reviews are resolved, close the service and confirm the historical service record remains available.
+- **Family reviewer:** open `/families/changes`, review the requesting account, target, proposed values, and reason. Approve only supported contact or low-risk child-profile values; reject or request information for unsupported, stale, guardian, custody, caregiver, pickup, medical, or sensitive changes. Confirm the parent sees the resulting status in `/family`.
+
+Required negative cases: teacher/volunteer outside the assigned classroom, stale headcount revision, direct Firestore headcount write, service closure with active supervision, service closure with an unresolved discrepancy, parent approval attempt, generic approval of a caregiver/custody change, cross-organization request, and duplicate review submission. These must fail closed without altering attendance or authorization records.
+
+The complete Sunday lifecycle remains classified separately: local emulator callable/browser evidence can verify software transitions and reconciliation; deployed App Check role acceptance, physical classroom arrival, camera/QR, iPhone/tablet, printer, FCM, and physical child handoff remain outstanding until actually performed.
+
 Use only the synthetic local environment (`npm run dev:local`) until supported staging role/App Check acceptance is completed.
 
 - **Administrator:** open `/families`, create a synthetic household and child, select the child, grant an existing synthetic account guardian permissions, and authorize a caregiver. Confirm each action shows live persisted data and that the account ID—not a matching name or email—is required.

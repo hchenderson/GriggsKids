@@ -50,6 +50,7 @@ type NavItem = {
 const navigation: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: Home },
   { label: "Check-in", href: "/check-in", icon: ScanLine, feature: "check_in", anyPermissions: ["attendance.checkin", "attendance.arrival.confirm"] },
+  { label: "Live operations", href: "/operations", icon: ClipboardCheck, feature: "check_in", anyPermissions: ["attendance.read"] },
   { label: "Pickup pass", href: "/pickup", icon: KeyRound, feature: "check_in", anyPermissions: ["attendance.precheck", "attendance.checkout"] },
   { label: "Classrooms", href: "/classrooms", icon: UsersRound, feature: "classrooms", anyPermissions: ["classrooms.read"] },
   {

@@ -219,6 +219,17 @@ service cloud.firestore {
           allow write: if false;
         }
 
+        match /classroomHeadcounts/{classroomId} {
+          allow get, list: if assignedRosterStaff(orgId, classroomId)
+            || hasGrant(orgId, 'attendance.read');
+          allow write: if false;
+
+          match /history/{historyId} {
+            allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.read');
+            allow write: if false;
+          }
+        }
+
         match /pickupReleases/{releaseId} {
           allow read: if isOrgAdmin(orgId) || hasGrant(orgId, 'attendance.read');
           allow write: if false;
