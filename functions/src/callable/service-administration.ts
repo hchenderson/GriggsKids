@@ -232,7 +232,11 @@ async function changeServiceInstanceStatus(
       transaction.create(operationRef, { result, actorId: request.auth!.uid, createdAt: FieldValue.serverTimestamp() });
       return result;
     }
-    const attendance = await transaction.get(serviceRef.collection("attendance"));
+    const [attendance, headcounts, activeEmergencies] = await Promise.all([
+      transaction.get(serviceRef.collection("attendance")),
+      transaction.get(serviceRef.collection("classroomHeadcounts")),
+      transaction.get(organizationRef.collection("emergencies").where("serviceInstanceId", "==", input.serviceInstanceId).where("status", "in", ["active", "reconciliation_pending"]).limit(1))
+    ]);
     const active = attendance.docs.some((doc) => activeAttendanceStates.has(doc.get("state")));
     if (active) {
       throw new HttpsError(
@@ -246,6 +250,12 @@ async function changeServiceInstanceStatus(
       serviceRef.collection("attendanceCorrectionRequests").where("status", "==", "pending")
     );
     if (!corrections.empty) throw new HttpsError("failed-precondition", "Resolve pending attendance corrections first.");
+    if (headcounts.docs.some((headcount) => headcount.get("status") !== "resolved")) {
+      throw new HttpsError("failed-precondition", "Resolve classroom headcount discrepancies before closing this service.");
+    }
+    if (!activeEmergencies.empty) {
+      throw new HttpsError("failed-precondition", "Resolve the active emergency operation before closing this service.");
+    }
     const status = action === "cancel" ? "cancelled" : "closed";
     transaction.update(serviceRef, { status, updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid });
     const result = { serviceInstanceId: input.serviceInstanceId, status, alreadyCompleted: false };

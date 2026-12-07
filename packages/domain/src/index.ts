@@ -469,6 +469,15 @@ export const SubmitFamilyChangeRequestInputSchema = z.object({
 });
 export type SubmitFamilyChangeRequestInput = z.infer<typeof SubmitFamilyChangeRequestInputSchema>;
 
+export const ReviewFamilyChangeRequestInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  requestId: DocumentIdSchema,
+  decision: z.enum(["approve", "reject", "request_information"]),
+  reason: z.string().trim().min(10).max(1000),
+  idempotencyKey: z.string().uuid()
+});
+export type ReviewFamilyChangeRequestInput = z.infer<typeof ReviewFamilyChangeRequestInputSchema>;
+
 export const attendanceStates = [
   "pre_checked_in",
   "checked_in",
@@ -1126,6 +1135,29 @@ export const ServiceInstanceCommandInputSchema = z.object({
   reason: z.string().trim().min(10).max(500).optional()
 });
 export type ServiceInstanceCommandInput = z.infer<typeof ServiceInstanceCommandInputSchema>;
+
+export const RecordClassroomHeadcountInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  serviceInstanceId: DocumentIdSchema,
+  classroomId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  observedChildIds: z.array(DocumentIdSchema).max(500),
+  unexpectedChildIds: z.array(DocumentIdSchema).max(500),
+  note: z.string().trim().min(3).max(1000),
+  idempotencyKey: z.string().uuid()
+});
+export type RecordClassroomHeadcountInput = z.infer<typeof RecordClassroomHeadcountInputSchema>;
+
+export const ReconcileClassroomHeadcountInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  serviceInstanceId: DocumentIdSchema,
+  classroomId: DocumentIdSchema,
+  expectedRevision: z.number().int().positive(),
+  resolution: z.enum(["resolved", "reopened"]),
+  note: z.string().trim().min(10).max(1000),
+  idempotencyKey: z.string().uuid()
+});
+export type ReconcileClassroomHeadcountInput = z.infer<typeof ReconcileClassroomHeadcountInputSchema>;
 
 export const ClassroomSchema = z.object({
   organizationId: z.string().min(1),

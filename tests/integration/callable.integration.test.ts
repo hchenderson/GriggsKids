@@ -2090,4 +2090,58 @@ describe("callable safeguarding workflows", () => {
       ).get("status")
     ).toBe("pending");
   });
+
+  it("records ordinary classroom headcounts without changing attendance and blocks unsafe closure", async () => {
+    const organizationId = `org-headcount-${randomUUID()}`;
+    const serviceInstanceId = "service-headcount";
+    const classroomId = "room-headcount";
+    const childId = "child-headcount";
+    const owner = await createVerifiedClient("headcount-owner");
+    const teacher = await createVerifiedClient("headcount-teacher");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(teacher.uid).set(membership({ organizationId, userId: teacher.uid, roles: ["teacher"], assignedClassroomIds: [classroomId] })),
+      organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Headcount Room", status: "active", maximumCapacity: 12 }),
+      organizationRef.collection("children").doc(childId).set({ organizationId, preferredName: "Headcount Child", status: "active" }),
+      serviceRef.set({ organizationId, name: "Headcount Service", status: "open" }),
+      serviceRef.collection("attendance").doc(childId).set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }))
+    ]);
+    await expect(teacher.call<{ status: string; discrepancy: boolean }>("recordClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 0, observedChildIds: [childId], unexpectedChildIds: [], note: "All present children physically counted.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "resolved", discrepancy: false });
+    expect((await serviceRef.collection("attendance").doc(childId).get()).get("state")).toBe("present");
+    const snapshot = await owner.call<{ counts: { present: number }; rooms: Array<{ id: string; revision: number }> }>("getOperationalSnapshot", { organizationId, serviceInstanceId });
+    expect(snapshot.counts.present).toBe(1);
+    expect(snapshot.rooms.find((room) => room.id === classroomId)?.revision).toBe(1);
+    await expect(teacher.call("recordClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 1, observedChildIds: [], unexpectedChildIds: [], note: "A child could not be located during the recount.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "submitted", discrepancy: true });
+    await expect(owner.call("closeServiceInstance", { organizationId, serviceInstanceId, idempotencyKey: randomUUID(), reason: "Closure must wait for headcount reconciliation." })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await expect(owner.call("reconcileClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 2, resolution: "resolved", note: "Independent administrator confirmed the child was safely accounted for.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "resolved" });
+    await serviceRef.collection("attendance").doc(childId).update({ state: "checked_out" });
+    await expect(owner.call("closeServiceInstance", { organizationId, serviceInstanceId, idempotencyKey: randomUUID(), reason: "All children released and classroom reconciliation completed." })).resolves.toMatchObject({ status: "closed" });
+  });
+
+  it("applies only supported family changes and keeps specialized safeguarding changes blocked", async () => {
+    const organizationId = `org-family-review-${randomUUID()}`;
+    const owner = await createVerifiedClient("family-review-owner");
+    const parent = await createVerifiedClient("family-review-parent");
+    const childId = "child-family-review";
+    const householdId = "household-family-review";
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      organizationRef.collection("households").doc(householdId).set({ organizationId, displayName: "Review Household", status: "active", revision: 1 }),
+      organizationRef.collection("children").doc(childId).set({ organizationId, preferredName: "Original Name", status: "active", revision: 1, householdIds: [householdId] }),
+      organizationRef.collection("children").doc(childId).collection("access").doc(parent.uid).set({ organizationId, userId: parent.uid, childId, status: "active", updateInfoAllowed: true, recordViewAllowed: true, permissionVersion: 1 })
+    ]);
+    const safeRequest = randomUUID();
+    await parent.call("submitFamilyChangeRequest", { organizationId, childId, kind: "child_profile", reason: "The preferred name needs to match the family record.", proposedChanges: { preferredName: "Updated Name" }, idempotencyKey: safeRequest });
+    await expect(owner.call("reviewFamilyChangeRequest", { organizationId, requestId: safeRequest, decision: "approve", reason: "Administrator verified the requested preferred name change.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "approved" });
+    expect((await organizationRef.collection("children").doc(childId).get()).get("preferredName")).toBe("Updated Name");
+    const restrictedRequest = randomUUID();
+    await parent.call("submitFamilyChangeRequest", { organizationId, childId, kind: "caregiver", reason: "A caregiver change needs administrative review.", proposedChanges: { caregiverUserId: "another-account" }, idempotencyKey: restrictedRequest });
+    await expect(owner.call("reviewFamilyChangeRequest", { organizationId, requestId: restrictedRequest, decision: "approve", reason: "This must use the specialized caregiver authorization workflow.", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+  });
 });

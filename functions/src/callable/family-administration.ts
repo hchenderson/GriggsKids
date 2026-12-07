@@ -3,6 +3,7 @@ import {
   RevokeTemporaryCaregiverInputSchema,
   SaveChildProfileInputSchema,
   SaveHouseholdInputSchema,
+  ReviewFamilyChangeRequestInputSchema,
   SubmitFamilyChangeRequestInputSchema,
   UpdateChildAccessGrantInputSchema
 } from "@griggs-kids/domain";
@@ -267,6 +268,71 @@ export const submitFamilyChangeRequest = onCall(callableOptions, async (request)
   });
 });
 
+export const reviewFamilyChangeRequest = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = ReviewFamilyChangeRequestInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Family change review details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const requestRef = organizationRef.collection("familyChangeRequests").doc(input.requestId);
+  const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+  return db.runTransaction(async (transaction) => {
+    await requireFamilyAdmin(transaction, organizationRef, uid);
+    const [operation, requestSnapshot] = await Promise.all([transaction.get(operationRef), transaction.get(requestRef)]);
+    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    if (!requestSnapshot.exists) throw new HttpsError("not-found", "The family change request was not found.");
+    const familyRequest = requestSnapshot.data() ?? {};
+    const status = String(familyRequest.status ?? "submitted");
+    if (!["submitted", "needs_information"].includes(status)) {
+      return { requestId: input.requestId, status, alreadyReviewed: true };
+    }
+    if (input.decision === "approve") {
+      const kind = String(familyRequest.kind ?? "");
+      const changes = (familyRequest.proposedChanges ?? {}) as Record<string, unknown>;
+      if (kind === "contact" && typeof familyRequest.householdId === "string") {
+        const householdRef = organizationRef.collection("households").doc(familyRequest.householdId);
+        const household = await transaction.get(householdRef);
+        if (!household.exists) throw new HttpsError("not-found", "The household no longer exists.");
+        const update: Record<string, unknown> = {};
+        if (changes.primaryContact && typeof changes.primaryContact === "object") update.primaryContact = changes.primaryContact;
+        if (changes.communicationPreferences && typeof changes.communicationPreferences === "object") update.communicationPreferences = changes.communicationPreferences;
+        if (Object.keys(update).length === 0 || Object.keys(changes).some((key) => !["primaryContact", "communicationPreferences"].includes(key))) {
+          throw new HttpsError("failed-precondition", "This request contains unsupported contact fields and requires a specialized administrator workflow.");
+        }
+        update.updatedAt = FieldValue.serverTimestamp();
+        update.updatedBy = uid;
+        update.revision = (Number(household.get("revision")) || 0) + 1;
+        transaction.update(householdRef, update);
+      } else if (kind === "child_profile" && typeof familyRequest.childId === "string") {
+        const childRef = organizationRef.collection("children").doc(familyRequest.childId);
+        const child = await transaction.get(childRef);
+        if (!child.exists || child.get("status") !== "active") throw new HttpsError("not-found", "The child profile is not active.");
+        const safeFields = ["preferredName", "grade", "photoConsent"];
+        if (Object.keys(changes).some((key) => !safeFields.includes(key)) || Object.keys(changes).length === 0) {
+          throw new HttpsError("failed-precondition", "Medical, custody, guardian, and pickup changes require their specialized safeguarded workflow.");
+        }
+        const safeUpdate: Record<string, unknown> = {};
+        if ("preferredName" in changes && (typeof changes.preferredName !== "string" || changes.preferredName.trim().length < 1 || changes.preferredName.trim().length > 120)) throw new HttpsError("invalid-argument", "The preferred name is invalid.");
+        if ("grade" in changes && changes.grade !== null && (typeof changes.grade !== "string" || changes.grade.trim().length > 40)) throw new HttpsError("invalid-argument", "The grade is invalid.");
+        if ("photoConsent" in changes && !["granted", "declined", "unknown"].includes(String(changes.photoConsent))) throw new HttpsError("invalid-argument", "The photography consent value is invalid.");
+        for (const key of safeFields) if (key in changes) safeUpdate[key] = key === "preferredName" || key === "grade" ? (changes[key] === null ? null : String(changes[key]).trim()) : changes[key];
+        transaction.update(childRef, { ...safeUpdate, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid, revision: (Number(child.get("revision")) || 0) + 1 });
+      } else {
+        throw new HttpsError("failed-precondition", "This request requires a specialized safeguarded workflow.");
+      }
+    }
+    const nextStatus = input.decision === "approve" ? "approved" : input.decision === "reject" ? "rejected" : "needs_information";
+    const now = FieldValue.serverTimestamp();
+    const result = { requestId: input.requestId, status: nextStatus, alreadyReviewed: false };
+    transaction.update(requestRef, { status: nextStatus, reviewedBy: uid, reviewedAt: now, reviewReason: input.reason, updatedAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: uid, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`family-change-review-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "families", action: `family_change_${nextStatus}`, actorId: uid, targetType: "family_change_request", targetId: input.requestId, reason: input.reason, createdAt: now });
+    return result;
+  });
+});
+
 export const getFamilyContext = onCall(callableOptions, async (request) => {
   requireVerifiedRequest(request);
   const organizationId = typeof request.data?.organizationId === "string" ? request.data.organizationId : "";
@@ -297,5 +363,6 @@ export const getFamilyContext = onCall(callableOptions, async (request) => {
     const data = household.data() ?? {};
     return { id, displayName: data.displayName, primaryContact: data.primaryContact ?? null, emergencyContacts: data.emergencyContacts ?? [], communicationPreferences: data.communicationPreferences ?? null };
   }));
-  return { children: children.filter((child): child is NonNullable<typeof child> => child !== null), households: households.filter((household): household is NonNullable<typeof household> => household !== null) };
+  const changeRequests = (await organizationRef.collection("familyChangeRequests").where("requesterUserId", "==", request.auth!.uid).limit(50).get()).docs.map((item) => ({ id: item.id, kind: item.get("kind"), status: item.get("status"), reason: item.get("reason"), reviewReason: item.get("reviewReason") ?? null }));
+  return { children: children.filter((child): child is NonNullable<typeof child> => child !== null), households: households.filter((household): household is NonNullable<typeof household> => household !== null), changeRequests };
 });

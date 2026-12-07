@@ -17,6 +17,11 @@ export {
   closeServiceInstance,
   saveServiceDefinition
 } from "./callable/service-administration.js";
+export {
+  getOperationalSnapshot,
+  recordClassroomHeadcount,
+  reconcileClassroomHeadcount
+} from "./callable/attendance-operations.js";
 export { saveClassroom } from "./callable/classroom-administration.js";
 export {
   getFamilyContext,
@@ -25,7 +30,8 @@ export {
   updateChildAccessGrant,
   createTemporaryCaregiver,
   revokeTemporaryCaregiver,
-  submitFamilyChangeRequest
+  submitFamilyChangeRequest,
+  reviewFamilyChangeRequest
 } from "./callable/family-administration.js";
 export {
   acceptStaffInvitation,

@@ -23,7 +23,10 @@ import type {
   UpdateChildAccessGrantInput,
   CreateTemporaryCaregiverInput,
   RevokeTemporaryCaregiverInput,
-  SubmitFamilyChangeRequestInput
+  SubmitFamilyChangeRequestInput,
+  ReviewFamilyChangeRequestInput,
+  RecordClassroomHeadcountInput,
+  ReconcileClassroomHeadcountInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -286,6 +289,7 @@ export type FamilyContext = {
     privateRecords: Record<string, unknown>;
   }>;
   households: Array<{ id: string; displayName: string; primaryContact: Record<string, string> | null; emergencyContacts: Array<Record<string, string>>; communicationPreferences: Record<string, boolean> | null }>;
+  changeRequests: Array<{ id: string; kind: string; status: string; reason: string; reviewReason: string | null }>;
 };
 
 export async function getFamilyContextCommand(input: { organizationId: string }): Promise<FamilyContext> {
@@ -321,6 +325,33 @@ export async function revokeTemporaryCaregiverCommand(input: RevokeTemporaryCare
 export async function submitFamilyChangeRequestCommand(input: SubmitFamilyChangeRequestInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SubmitFamilyChangeRequestInput, { requestId: string; status: string; alreadySubmitted: boolean }>(functions, "submitFamilyChangeRequest")(input)).data;
+}
+
+export async function reviewFamilyChangeRequestCommand(input: ReviewFamilyChangeRequestInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ReviewFamilyChangeRequestInput, { requestId: string; status: string; alreadyReviewed: boolean }>(functions, "reviewFamilyChangeRequest")(input)).data;
+}
+
+export type OperationalSnapshot = {
+  service: { id: string; name: string; status: string };
+  counts: { expected: number; preCheckedIn: number; present: number; pickupRequested: number; checkedOut: number; unresolvedCorrections: number; assistanceRequests: number; unresolvedHeadcounts: number };
+  rooms: Array<{ id: string; name: string; capacity: number; preCheckedIn: number; present: number; expectedChildIds: string[]; revision: number; headcountStatus: string; discrepancy: boolean }>;
+  updatedAt: string;
+};
+
+export async function getOperationalSnapshotCommand(input: { organizationId: string; serviceInstanceId: string }): Promise<OperationalSnapshot> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, OperationalSnapshot>(functions, "getOperationalSnapshot")(input)).data;
+}
+
+export async function recordClassroomHeadcountCommand(input: RecordClassroomHeadcountInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RecordClassroomHeadcountInput, { revision: number; status: string; discrepancy: boolean }>(functions, "recordClassroomHeadcount")(input)).data;
+}
+
+export async function reconcileClassroomHeadcountCommand(input: ReconcileClassroomHeadcountInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ReconcileClassroomHeadcountInput, { revision: number; status: string }>(functions, "reconcileClassroomHeadcount")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

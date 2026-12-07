@@ -51,6 +51,22 @@
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "pickupAllowed", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "emergencies",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "serviceInstanceId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "parentAssistanceRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "serviceInstanceId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

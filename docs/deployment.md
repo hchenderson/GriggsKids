@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## 2026-12-07 operational working milestone
+
+The latest merged/deployed checkpoint remains `be37b30` / `v0.9.4-family-guardian-child-administration` / App Hosting rollout `build-2026-12-07-002`. The current unmerged working source adds attendance operations/headcount and family-change-review callables. Do not deploy it until focused PR checks pass; deploy only to the existing `griggskids-abe36` staging project. No production activation, real data, new project, or credential change is authorized.
+
 ## Current staging configuration — 2026-12-07
 
 Latest verified rollout: PR #36 merged as `be37b30`, tagged `v0.9.4-family-guardian-child-administration`, and deployed successfully as `build-2026-12-07-002`. Firestore rules/indexes and all existing/new Functions were deployed to the existing synthetic-only project. Non-sensitive HTTPS smoke returned `/sign-in` and `/families` HTTP 200 with the staging marker. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
