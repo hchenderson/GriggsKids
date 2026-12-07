@@ -8,7 +8,7 @@ The new `/operations` route distinguishes expected, pre-checked-in/awaiting-arri
 
 Verification for this working source: 42 unit tests, 32 rules tests, 28 callable integration workflows, 42 desktop/mobile browser and axe tests, typecheck, lint, Functions build/package, and production build pass. The first integration attempt was blocked by sandbox port permissions; the escalated isolated-emulator run passed. This source has not yet been merged or deployed. Supported-browser App Check role acceptance, deployed role workflows, physical iPhone/tablet, QR/camera, printer, FCM, and complete physical child-release evidence remain open. The owner-reported staging digital pickup-pass success remains partial acceptance evidence only.
 
-Recoverable next action: commit this verified source on a focused branch, open and merge the PR after CI, deploy the existing staging project, smoke `/sign-in`, `/operations`, `/families`, and `/families/changes`, then record the exact release and rollout. Do not begin the separate security/operational review or kiosk/printing milestone in this checkpoint.
+Recoverable next action: branch commit `8720d7a` is open as PR #37. Local verification is complete; five PR checks passed and the callable-integration runner is currently stalled in GitHub with no test log. Do not merge while that required check is pending. After the runner is replaced or completes, merge only with all required checks green, deploy the existing staging project, smoke `/sign-in`, `/operations`, `/families`, and `/families/changes`, then record the exact release and rollout. Do not begin the separate security/operational review or kiosk/printing milestone in this checkpoint.
 
 ## Family, guardian, caregiver, and child administration checkpoint — 2026-12-07
 
