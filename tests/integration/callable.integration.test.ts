@@ -82,8 +82,8 @@ async function clearEmulators(): Promise<void> {
   }
 }
 
-async function createVerifiedClient(label: string): Promise<VerifiedClient> {
-  const email = `${label}-${randomUUID()}@example.invalid`;
+async function createVerifiedClient(label: string, requestedEmail?: string): Promise<VerifiedClient> {
+  const email = requestedEmail ?? `${label}-${randomUUID()}@example.invalid`;
   const password = "Synthetic-only-passphrase-2026!";
   const app = initializeApp(
     {
@@ -969,6 +969,65 @@ describe("callable safeguarding workflows", () => {
     })));
     expect(capacityResults.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(capacityResults.filter((result) => result.status === "rejected")).toHaveLength(1);
+
+    const ageService = organizationRef.collection("serviceInstances").doc("age-service");
+    await ageService.set({ organizationId, name: "Synthetic age service", status: "open", startsAt: Timestamp.fromDate(new Date("2030-01-07T15:00:00.000Z")) });
+    await organizationRef.collection("classrooms").doc("nursery").update({ maximumCapacity: 12, minimumAgeMonths: 36, maximumAgeMonths: 60, eligibleGrades: [] });
+    await organizationRef.collection("children").doc("age-child").set({ organizationId, preferredName: "Age Boundary Child", dateOfBirth: "2028-01-07", status: "active" });
+    await ageService.collection("attendance").doc("age-child").set({ ...attendanceRecord({ organizationId, serviceInstanceId: "age-service", childId: "age-child", classroomId: "nursery" }), state: "checked_in", checkedInAt: FieldValue.serverTimestamp(), presentAt: null });
+    await expect(owner.call("transitionAttendance", { organizationId, serviceInstanceId: "age-service", childId: "age-child", classroomId: "nursery", action: "confirm_handoff", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await organizationRef.collection("children").doc("age-child").update({ dateOfBirth: "2026-01-07" });
+    await expect(owner.call("transitionAttendance", { organizationId, serviceInstanceId: "age-service", childId: "age-child", classroomId: "nursery", action: "confirm_handoff", idempotencyKey: randomUUID() })).resolves.toMatchObject({ state: "present" });
+  });
+
+  it("protects organization settings, staff delegation, and one-time invitations", async () => {
+    const organizationId = `org-administration-${randomUUID()}`;
+    const owner = await createVerifiedClient("organization-owner");
+    const administrator = await createVerifiedClient("organization-administrator");
+    const parent = await createVerifiedClient("organization-parent");
+    const teacher = await createVerifiedClient("organization-teacher");
+    const classroomId = "administration-room";
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await organizationRef.set({ status: "active", name: "Synthetic Administration Org", features: { classrooms: true } });
+    await organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, status: "active", name: "Synthetic Admin Room" });
+    for (const [client, roles] of [[owner, ["organization_owner"]], [administrator, ["ministry_admin"]], [parent, ["parent"]], [teacher, ["teacher"]]] as const) {
+      await organizationRef.collection("members").doc(client.uid).set(membership({ organizationId, userId: client.uid, roles: [...roles] }));
+    }
+
+    const settings = {
+      organizationName: "Synthetic Administration Org Updated",
+      ministryName: "Synthetic Children Ministry",
+      timeZone: "America/New_York",
+      contact: { email: "synthetic-admin@example.invalid", phone: "555-0100", website: "" },
+      address: { line1: "100 Synthetic Way", line2: "", city: "Synthetic City", region: "NY", postalCode: "10000", country: "United States" },
+      defaultService: { durationMinutes: 90, startTime: "10:00", checkInOpenMinutesBefore: 90, checkInCloseMinutesAfter: 120, pickupOpenMinutesAfter: -5, pickupCloseMinutesAfter: 180 },
+      checkIn: { preCheckInEnabled: true, requirePhysicalArrival: true, allowLateArrival: true },
+      pickup: { requireCredential: true, administrativeExceptionsAllowed: false },
+      classroom: { recommendByAge: true, recommendByGrade: true, requireCapacity: true },
+      notifications: { inAppEnabled: true, neutralLockScreenContent: true }
+    };
+    const features = { families: true, check_in: true, classrooms: true, volunteers: true, scheduling: true, community: true, communications: true, calendar: true, events: true, curriculum: true, forms: true, reporting: true, branding: true, migration: true, kiosks: true, emergency: true, audit: true, system_health: true };
+    await expect(parent.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(administrator.call("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher", "volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], status: "active" })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features })).resolves.toMatchObject({ organizationId, revision: 1 });
+    expect((await organizationRef.get()).data()).toMatchObject({ name: "Synthetic Administration Org Updated", timeZone: "America/New_York", featureFlagsConfigured: true });
+
+    const roleChange = await owner.call<{ targetUserId: string; permissionVersion: number }>("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher", "volunteer"], additionalPermissions: ["attendance.checkin"], assignedClassroomIds: [classroomId], status: "active" });
+    expect(roleChange).toMatchObject({ targetUserId: teacher.uid, permissionVersion: 2 });
+    await expect(owner.call("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher"], additionalPermissions: [], assignedClassroomIds: [], status: "active" })).rejects.toMatchObject({ code: "functions/aborted" });
+
+    const invitation = await owner.call<{ invitationId: string; invitationToken: string }>("createStaffInvitation", { organizationId, idempotencyKey: randomUUID(), intendedEmail: "invited-staff@example.invalid", displayName: "Synthetic Invited Staff", roles: ["volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() });
+    const wrongRecipient = await createVerifiedClient("wrong-invite-recipient", "wrong-recipient@example.invalid");
+    await expect(wrongRecipient.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const invited = await createVerifiedClient("invited-staff", "invited-staff@example.invalid");
+    await expect(invited.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).resolves.toMatchObject({ organizationId, status: "active" });
+    await expect(invited.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    expect((await organizationRef.collection("members").doc(invited.uid).get()).data()).toMatchObject({ status: "active", roles: ["volunteer"], assignedClassroomIds: [classroomId] });
+
+    const disabledFeatures = { ...features, classrooms: false };
+    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: disabledFeatures })).resolves.toMatchObject({ revision: 2 });
+    await expect(owner.call("saveClassroom", { organizationId, classroomId: "blocked-room", idempotencyKey: randomUUID(), classroom: { name: "Blocked Room", description: "", location: "", minimumAgeMonths: null, maximumAgeMonths: null, eligibleGrades: [], maximumCapacity: 10, minimumStaffing: 1, status: "active", assignedTeacherIds: [], availableServiceIds: [], defaultRecommendation: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: { ...features, check_in: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
   });
 
   it("allows only one simultaneous claim of the final classroom space", async () => {

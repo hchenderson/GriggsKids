@@ -2,7 +2,7 @@ import { TransferAttendanceInputSchema } from "@griggs-kids/domain";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 export const transferAttendance = onCall(
   {
@@ -36,6 +36,7 @@ export const transferAttendance = onCall(
         organizationRef.collection("members").doc(uid),
         "attendance.transfer"
       );
+      await requireFeatureEnabled(transaction, organizationRef, "classrooms");
       const existingOperation = await transaction.get(operationRef);
       if (existingOperation.exists) {
         if (existingOperation.get("childId") !== input.childId) {

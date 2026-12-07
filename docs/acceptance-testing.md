@@ -29,6 +29,18 @@ Account labels and email addresses are in the private credential manifests. The 
 
 For every active role, verify: authentication succeeds; the organization is the expected synthetic organization; the permitted navigation appears; an authorized record/action succeeds where implemented; an unauthorized record/action is denied; sign-out returns to `/sign-in`; and the next role cannot inherit the previous role's in-memory state. A pending account must remain in onboarding and must not be treated as an active member.
 
+## Organization and staff administration acceptance
+
+These scenarios are available in local connected development at `/settings` after `npm run dev:local`. They are not yet staging-role acceptance evidence.
+
+- Owner: confirm organization profile, address, time zone, default service values, operational preferences, and feature flags save and reload. Verify the staff directory supports search, role changes, classroom scope, suspension/revocation, and private one-time invitations. Confirm the effective permission summary and audit entries update after each accepted change.
+- Administrator: verify settings that are delegated to ministry administrators can be reviewed or saved, while staff membership delegation, owner creation/removal, protected-account changes, and cross-organization records are rejected.
+- Teacher/volunteer: verify assigned classroom scope remains separate from household relationships and that `/settings` is unavailable.
+- Parent/pending/restricted guardian: verify organization settings, staff directory, invitations, classroom configuration, and other administrative records are not readable or actionable.
+- Security cases: attempt self-promotion, stale permission-version update, final-owner removal, invitation acceptance by the wrong email, invitation replay/expiry, disabled-feature callable access, unavailable classroom placement, and an age-boundary arrival. Each must fail closed without changing the protected record.
+
+When recording evidence, include environment, application commit, role label, browser, and outcome only. Do not record passwords, invitation tokens, medical details, or raw child data.
+
 ## Sunday morning synthetic rehearsal
 
 Use only the seeded rehearsal service and invented children. Record the environment, commit, browser/device, account label, and observed result without recording passwords, raw pickup credentials, medical details, or screenshots containing sensitive values.

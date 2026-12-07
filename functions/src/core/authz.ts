@@ -2,7 +2,8 @@ import {
   hasPermission,
   MembershipSchema,
   type Membership,
-  type Permission
+  type Permission,
+  type FeatureKey
 } from "@griggs-kids/domain";
 import type { DocumentReference, Transaction } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
@@ -27,6 +28,26 @@ export async function requireActiveMembership(
   }
 
   return parsed.data;
+}
+
+/**
+ * Feature flags are an organization policy layer, never an authorization
+ * replacement. Legacy fixtures without the migration marker remain enabled;
+ * once settings are saved, a false flag is enforced by the commands that use
+ * that feature.
+ */
+export async function requireFeatureEnabled(
+  transaction: Transaction,
+  organizationRef: DocumentReference,
+  feature: FeatureKey
+): Promise<void> {
+  const organization = await transaction.get(organizationRef);
+  if (!organization.exists || organization.get("status") !== "active") {
+    throw new HttpsError("failed-precondition", "This organization is not active.");
+  }
+  if (organization.get("featureFlagsConfigured") === true && organization.get(`features.${feature}`) !== true) {
+    throw new HttpsError("failed-precondition", "This organization has disabled that feature.");
+  }
 }
 
 export function requireVerifiedRequest(request: {

@@ -106,7 +106,12 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow get: if activeMember(orgId) && (request.auth.uid == uid || isOrgOwner(orgId));
-        allow list: if isOrgOwner(orgId);
+        allow list: if isOrgAdmin(orgId);
+        allow create, update, delete: if false;
+      }
+
+      match /staffInvitations/{invitationId} {
+        allow get, list: if isOrgAdmin(orgId);
         allow create, update, delete: if false;
       }
 

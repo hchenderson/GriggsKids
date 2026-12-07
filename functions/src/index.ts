@@ -19,6 +19,13 @@ export {
 } from "./callable/service-administration.js";
 export { saveClassroom } from "./callable/classroom-administration.js";
 export {
+  acceptStaffInvitation,
+  cancelStaffInvitation,
+  createStaffInvitation,
+  saveOrganizationSettings,
+  updateStaffMembership
+} from "./callable/organization-administration.js";
+export {
   proposeAttendanceCorrection,
   reviewAttendanceCorrection
 } from "./callable/attendance-corrections.js";

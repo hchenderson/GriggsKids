@@ -9,7 +9,7 @@ import {
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -77,6 +77,7 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
       organizationRef.collection("members").doc(uid),
       "attendance.override"
     );
+    await requireFeatureEnabled(transaction, organizationRef, "reporting");
 
     const existingCorrection = await transaction.get(correctionRef);
     if (existingCorrection.exists) {
@@ -218,6 +219,7 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
       organizationRef.collection("members").doc(uid),
       "attendance.override"
     );
+    await requireFeatureEnabled(transaction, organizationRef, "reporting");
     const correctionSnapshot = await transaction.get(correctionRef);
     if (!correctionSnapshot.exists) {
       throw new HttpsError("not-found", "The attendance correction was not found.");

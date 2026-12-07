@@ -163,6 +163,53 @@ export const FeatureFlagsSchema = z.object(
 
 export type FeatureFlags = z.infer<typeof FeatureFlagsSchema>;
 
+export const OrganizationSettingsSchema = z.object({
+  organizationName: z.string().min(2).max(120),
+  ministryName: z.string().min(2).max(120),
+  timeZone: z.string().min(3).max(80),
+  contact: z.object({
+    email: z.string().email().max(254).or(z.literal("")),
+    phone: z.string().max(40),
+    website: z.string().url().max(300).or(z.literal(""))
+  }),
+  address: z.object({
+    line1: z.string().max(120),
+    line2: z.string().max(120),
+    city: z.string().max(80),
+    region: z.string().max(80),
+    postalCode: z.string().max(20),
+    country: z.string().max(80)
+  }),
+  defaultService: z.object({
+    durationMinutes: z.number().int().min(15).max(480),
+    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    checkInOpenMinutesBefore: z.number().int().min(0).max(10080),
+    checkInCloseMinutesAfter: z.number().int().min(0).max(1440),
+    pickupOpenMinutesAfter: z.number().int().min(-120).max(1440),
+    pickupCloseMinutesAfter: z.number().int().min(1).max(2880)
+  }),
+  checkIn: z.object({
+    preCheckInEnabled: z.boolean(),
+    requirePhysicalArrival: z.boolean(),
+    allowLateArrival: z.boolean()
+  }),
+  pickup: z.object({
+    requireCredential: z.boolean(),
+    administrativeExceptionsAllowed: z.boolean()
+  }),
+  classroom: z.object({
+    recommendByAge: z.boolean(),
+    recommendByGrade: z.boolean(),
+    requireCapacity: z.boolean()
+  }),
+  notifications: z.object({
+    inAppEnabled: z.boolean(),
+    neutralLockScreenContent: z.boolean()
+  })
+});
+
+export type OrganizationSettings = z.infer<typeof OrganizationSettingsSchema>;
+
 export const OrganizationSchema = z.object({
   id: z.string().min(3).max(80),
   name: z.string().min(2).max(120),
@@ -170,6 +217,8 @@ export const OrganizationSchema = z.object({
   timeZone: z.string().min(3),
   status: z.enum(["active", "suspended", "archived"]),
   features: FeatureFlagsSchema,
+  featureFlagsConfigured: z.boolean().optional(),
+  settings: OrganizationSettingsSchema.optional(),
   branding: z.object({
     displayName: z.string().min(2).max(120),
     shortName: z.string().min(2).max(40),
@@ -184,6 +233,10 @@ export type Organization = z.infer<typeof OrganizationSchema>;
 export const MembershipSchema = z.object({
   organizationId: z.string().min(1),
   userId: z.string().min(1),
+  displayName: z.string().max(120).optional(),
+  email: z.string().email().max(254).optional(),
+  phone: z.string().max(40).optional(),
+  clearanceStatus: z.enum(["not_required", "pending", "current", "expired", "revoked"]).optional(),
   roles: z.array(z.enum(roles)).min(1),
   additionalPermissions: z.array(z.enum(permissions)).default([]),
   status: z.enum(["active", "suspended", "revoked"]),
@@ -192,6 +245,55 @@ export const MembershipSchema = z.object({
 });
 
 export type Membership = z.infer<typeof MembershipSchema>;
+
+export const ManagedStaffRoleSchema = z.enum([
+  "organization_owner",
+  "ministry_admin",
+  "teacher",
+  "volunteer",
+  "parent"
+]);
+
+export const SaveOrganizationSettingsInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  idempotencyKey: z.string().uuid(),
+  settings: OrganizationSettingsSchema,
+  features: FeatureFlagsSchema
+});
+
+export type SaveOrganizationSettingsInput = z.infer<typeof SaveOrganizationSettingsInputSchema>;
+
+export const UpdateStaffMembershipInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  targetUserId: z.string().min(1).max(128),
+  expectedPermissionVersion: z.number().int().nonnegative(),
+  idempotencyKey: z.string().uuid(),
+  roles: z.array(ManagedStaffRoleSchema).min(1),
+  additionalPermissions: z.array(z.enum(permissions)).default([]),
+  assignedClassroomIds: z.array(z.string().min(1).max(128)).max(50),
+  status: z.enum(["active", "suspended", "revoked"])
+});
+
+export type UpdateStaffMembershipInput = z.infer<typeof UpdateStaffMembershipInputSchema>;
+
+export const CreateStaffInvitationInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  idempotencyKey: z.string().uuid(),
+  intendedEmail: z.string().email().max(254),
+  displayName: z.string().min(2).max(120),
+  roles: z.array(ManagedStaffRoleSchema).min(1),
+  additionalPermissions: z.array(z.enum(permissions)).default([]),
+  assignedClassroomIds: z.array(z.string().min(1).max(128)).max(50),
+  expiresAt: z.string().datetime({ offset: true })
+});
+
+export type CreateStaffInvitationInput = z.infer<typeof CreateStaffInvitationInputSchema>;
+
+export const AcceptStaffInvitationInputSchema = z.object({
+  invitationToken: z.string().min(40).max(300)
+});
+
+export type AcceptStaffInvitationInput = z.infer<typeof AcceptStaffInvitationInputSchema>;
 
 export const childRelationshipKinds = [
   "parent",

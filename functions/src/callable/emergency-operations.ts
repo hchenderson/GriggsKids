@@ -10,7 +10,7 @@ import {
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 function isOrganizationAdministrator(membership: Membership): boolean {
   return membership.roles.some(
@@ -52,6 +52,7 @@ export const activateEmergency = onCall(
         organizationRef.collection("members").doc(uid),
         "emergency.activate"
       );
+      await requireFeatureEnabled(transaction, organizationRef, "emergency");
       if (!isOrganizationAdministrator(membership)) {
         throw new HttpsError("permission-denied", "Emergency activation requires an administrator.");
       }
@@ -251,6 +252,7 @@ export const reconcileEmergencySubject = onCall(
         organizationRef.collection("members").doc(uid),
         "emergency.reconcile"
       );
+      await requireFeatureEnabled(transaction, organizationRef, "emergency");
       const [operation, emergency, subject] = await Promise.all([
         transaction.get(operationRef),
         transaction.get(emergencyRef),
@@ -371,6 +373,7 @@ export const recordEmergencyHeadcount = onCall(
         organizationRef.collection("members").doc(uid),
         "emergency.reconcile"
       );
+      await requireFeatureEnabled(transaction, organizationRef, "emergency");
       const [operation, emergency, headcount, children, staff] = await Promise.all([
         transaction.get(operationRef),
         transaction.get(emergencyRef),
@@ -492,6 +495,7 @@ export const updateEmergency = onCall(
         organizationRef.collection("members").doc(uid),
         "emergency.manage"
       );
+      await requireFeatureEnabled(transaction, organizationRef, "emergency");
       if (!isOrganizationAdministrator(actingMembership)) {
         throw new HttpsError("permission-denied", "Emergency resolution requires an administrator.");
       }

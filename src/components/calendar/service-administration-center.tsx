@@ -2,7 +2,7 @@
 
 import { permissionsForRoles, roles as roleValues, type Permission, type Role } from "@griggs-kids/domain";
 import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarPlus, Check, CircleAlert, Clock3, Loader2, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -79,6 +79,7 @@ export function LiveServiceAdministration() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyInstance, setBusyInstance] = useState<string | null>(null);
+  const defaultApplied = useRef(false);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -91,13 +92,29 @@ export function LiveServiceAdministration() {
     const stopClassrooms = onSnapshot(collection(db, "organizations", organizationId, "classrooms"), (snapshot) => {
       setClassrooms(snapshot.docs.map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id), status: String(item.get("status") ?? "unknown") })));
     }, () => setError("Classrooms could not be loaded."));
+    const stopOrganization = onSnapshot(doc(db, "organizations", organizationId), (snapshot) => {
+      if (defaultApplied.current || !snapshot.exists()) return;
+      const stored = snapshot.get("settings.defaultService") as Partial<typeof initialForm> | undefined;
+      defaultApplied.current = true;
+      if (!stored) return;
+      setForm((current) => ({
+        ...current,
+        timeZone: String(snapshot.get("timeZone") ?? current.timeZone),
+        startTime: typeof stored.startTime === "string" ? stored.startTime : current.startTime,
+        durationMinutes: typeof stored.durationMinutes === "number" ? stored.durationMinutes : current.durationMinutes,
+        checkInOpenMinutesBefore: typeof stored.checkInOpenMinutesBefore === "number" ? stored.checkInOpenMinutesBefore : current.checkInOpenMinutesBefore,
+        checkInCloseMinutesAfter: typeof stored.checkInCloseMinutesAfter === "number" ? stored.checkInCloseMinutesAfter : current.checkInCloseMinutesAfter,
+        pickupOpenMinutesAfter: typeof stored.pickupOpenMinutesAfter === "number" ? stored.pickupOpenMinutesAfter : current.pickupOpenMinutesAfter,
+        pickupCloseMinutesAfter: typeof stored.pickupCloseMinutesAfter === "number" ? stored.pickupCloseMinutesAfter : current.pickupCloseMinutesAfter
+      }));
+    }, () => setError("Organization service defaults could not be loaded."));
     const stopMembership = auth.currentUser
       ? onSnapshot(doc(db, "organizations", organizationId, "members", auth.currentUser.uid), (snapshot) => {
           const validRoles = ((snapshot.get("roles") as string[] | undefined) ?? []).filter((role): role is Role => roleValues.includes(role as Role));
           setPermissions(permissionsForRoles(validRoles));
         })
       : () => undefined;
-    return () => { stopDefinitions(); stopInstances(); stopClassrooms(); stopMembership(); };
+    return () => { stopDefinitions(); stopInstances(); stopClassrooms(); stopOrganization(); stopMembership(); };
   }, [auth.currentUser, db, organizationId]);
 
   const canManage = permissions.has("schedules.manage");

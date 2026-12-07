@@ -1,5 +1,11 @@
 # Module status
 
+## Organization settings and staff administration — 2026-12-06
+
+Working source extends `f330613` / `v0.9.2-classroom-administration`. `/settings` now persists organization profile, contact/address, time-zone, default service, check-in/pickup/classroom preferences, and feature flags through an audited callable. Mandatory check-in, emergency, and audit protections cannot be disabled. New owner-controlled membership commands support role assignment/revocation, classroom scope, status changes, version conflicts, delegation boundaries, owner safeguards, and one-time recipient-bound staff invitations. Organization feature controls are enforced in the applicable backend commands and route/navigation guards.
+
+Physical-arrival eligibility now calculates age on the service date and rejects inactive, unavailable, ineligible, or full classrooms transactionally. Verification: 42 unit, 31 rules, 25 callable integration, and 42 desktop/mobile browser/axe tests pass; typecheck, lint, Functions build/package, and production build pass. Release/PR/deployment are still pending for this working tree. Normal staging App Check role acceptance and all physical gates remain unverified.
+
 ## Classroom administration and capacity enforcement — 2026-12-06
 
 Verified at application commit `f330613` on `main`, merged through PR #34, tagged `v0.9.2-classroom-administration`, and deployed as rollout `build-2026-12-06-006`. Owners and ministry administrators can create and edit live classroom configuration through an audited callable. The form preserves existing values and exposes status, location, age range, grade eligibility, capacity, minimum staffing, assigned staff, service availability, and recommendation metadata. Physical-arrival attendance now enforces active status, configured grade eligibility, and transactional capacity; one of two simultaneous final-seat claims succeeds.

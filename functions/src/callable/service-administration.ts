@@ -8,7 +8,7 @@ import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Trans
 import { DateTime } from "luxon";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -144,6 +144,7 @@ export const saveServiceDefinition = onCall(callableOptions, async (request) => 
       organizationRef.collection("members").doc(request.auth!.uid),
       "schedules.manage"
     );
+    await requireFeatureEnabled(transaction, organizationRef, "calendar");
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
     await assertClassrooms(transaction, organizationRef, definition.classroomIds);
@@ -218,6 +219,7 @@ async function changeServiceInstanceStatus(
       organizationRef.collection("members").doc(request.auth!.uid),
       "schedules.manage"
     );
+    await requireFeatureEnabled(transaction, organizationRef, "calendar");
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
     const serviceSnapshot = await transaction.get(serviceRef);

@@ -2,7 +2,7 @@ import { ClassroomSchema, SaveClassroomInputSchema } from "@griggs-kids/domain";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -25,6 +25,7 @@ export const saveClassroom = onCall(callableOptions, async (request) => {
   const operationRef = organizationRef.collection("classroomOperations").doc(input.idempotencyKey);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "classrooms.manage");
+    await requireFeatureEnabled(transaction, organizationRef, "classrooms");
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
     const existing = await transaction.get(classroomRef);

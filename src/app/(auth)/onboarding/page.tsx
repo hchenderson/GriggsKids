@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { ParentRegistrationForm } from "@/components/auth/parent-registration-form";
+import { StaffInvitationAcceptance } from "@/components/auth/staff-invitation-acceptance";
 
 export const metadata: Metadata = { title: "Family registration" };
 
@@ -12,6 +13,7 @@ export default function OnboardingPage() {
       title="Complete family registration"
       wide
     >
+      <StaffInvitationAcceptance />
       <ParentRegistrationForm />
     </AuthFrame>
   );
