@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { permissionsForRoles, roles as roleValues, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
+import { permissionsForRoles, roles as roleValues, type FeatureFlags, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
@@ -22,6 +22,7 @@ import {
   MessageSquareWarning,
   MessageSquareText,
   ScanLine,
+  Settings,
   ShieldAlert,
   Users,
   UsersRound,
@@ -34,7 +35,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo-mark";
-import { demoOrganization } from "@/lib/demo-data";
+import { allFeaturesEnabled, demoOrganization } from "@/lib/demo-data";
 import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
 
@@ -74,7 +75,8 @@ const navigation: NavItem[] = [
     href: "/attendance/corrections",
     icon: FileClock,
     feature: "reporting", anyPermissions: ["attendance.override"]
-  }
+  },
+  { label: "Organization settings", href: "/settings", icon: Settings, anyPermissions: ["organization.settings.manage"] }
 ];
 
 function canSeeItem(item: NavItem, permissions: Set<Permission> | null): boolean {
@@ -91,12 +93,12 @@ function isNavigationItemActive(pathname: string, href: string): boolean {
   );
 }
 
-function NavLinks({ onNavigate, permissions }: { onNavigate?: () => void; permissions: Set<Permission> | null }) {
+function NavLinks({ onNavigate, permissions, features }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Primary" className="space-y-1">
       {navigation
-        .filter((item) => (!item.feature || demoOrganization.features[item.feature]) && canSeeItem(item, permissions))
+        .filter((item) => (!item.feature || features[item.feature]) && canSeeItem(item, permissions))
         .map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
@@ -122,7 +124,7 @@ function NavLinks({ onNavigate, permissions }: { onNavigate?: () => void; permis
   );
 }
 
-function SidebarContent({ onNavigate, permissions }: { onNavigate?: () => void; permissions: Set<Permission> | null }) {
+function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags }) {
   return (
     <>
       <Link
@@ -138,7 +140,7 @@ function SidebarContent({ onNavigate, permissions }: { onNavigate?: () => void; 
           <span className="block text-xs font-medium text-slate-500">Ministry operations</span>
         </span>
       </Link>
-      <NavLinks permissions={permissions} {...(onNavigate ? { onNavigate } : {})} />
+      <NavLinks features={features} permissions={permissions} {...(onNavigate ? { onNavigate } : {})} />
       <div className="mt-auto rounded-2xl bg-ink p-4 text-white">
         <div className="mb-3 flex items-center gap-2 text-sm font-bold">
           <ShieldAlert aria-hidden="true" className="size-4 text-sun" />
@@ -158,11 +160,12 @@ function SidebarContent({ onNavigate, permissions }: { onNavigate?: () => void; 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Set<Permission> | null>(connected ? null : new Set<Permission>());
+  const [features, setFeatures] = useState<FeatureFlags>(allFeaturesEnabled);
 
   useEffect(() => {
     if (!connected) return;
@@ -170,6 +173,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!organizationId) { setPermissions(new Set()); return; }
     const { auth, db } = getFirebaseServices();
     let stopMembership: (() => void) | undefined;
+    const stopOrganization = onSnapshot(doc(db, "organizations", organizationId), (organization) => {
+      const stored = organization.get("features") as Partial<FeatureFlags> | undefined;
+      setFeatures(organization.get("featureFlagsConfigured") === true ? { ...allFeaturesEnabled, ...stored } : allFeaturesEnabled);
+    }, () => setFeatures(allFeaturesEnabled));
     const stopAuth = onAuthStateChanged(auth, (user) => {
       stopMembership?.();
       if (!user) { setPermissions(new Set()); return; }
@@ -182,8 +189,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         setPermissions(member.get("status") === "active" ? next : new Set());
       }, () => setPermissions(new Set()));
     });
-    return () => { stopAuth(); stopMembership?.(); };
+    return () => { stopAuth(); stopMembership?.(); stopOrganization(); };
   }, [connected]);
+
+  const currentFeature = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.feature;
+  const featureDisabled = connected && currentFeature !== undefined && !features[currentFeature];
 
   async function endSession() {
     setSessionError(null);
@@ -199,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
-        <SidebarContent permissions={permissions} />
+        <SidebarContent features={features} permissions={permissions} />
       </aside>
 
       <div className="min-w-0">
@@ -223,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <X aria-hidden="true" className="size-5" />
                     </Button>
                   </Dialog.Close>
-                  <SidebarContent onNavigate={() => setMobileOpen(false)} permissions={permissions} />
+                  <SidebarContent features={features} onNavigate={() => setMobileOpen(false)} permissions={permissions} />
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
@@ -296,7 +306,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
         >
           {sessionError ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{sessionError}</p> : null}
-          {unfinished ? (
+          {featureDisabled ? (
+            <section aria-labelledby="feature-disabled" className="max-w-2xl space-y-4 border-y border-slate-200 py-8"><h1 id="feature-disabled" className="text-2xl font-bold">Feature unavailable</h1><p>This organization has disabled this module. Mandatory safeguarding, audit, emergency, and child-release protections cannot be disabled through organization settings.</p></section>
+          ) : unfinished ? (
             <section aria-labelledby="integration-status" className="max-w-2xl space-y-4 border-y border-slate-200 py-8">
               <h1 id="integration-status" className="text-2xl font-bold">Staging integration in progress</h1>
               <p>This module is not connected to authoritative operations yet. Demonstration controls are unavailable here; no check-in, arrival, checkout, notification, or printing action has been completed.</p>
@@ -315,7 +327,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Quick actions"
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
       >
-        {navigation.filter((item) => (!item.feature || demoOrganization.features[item.feature]) && canSeeItem(item, permissions)).slice(0, 4).map((item) => {
+        {navigation.filter((item) => (!item.feature || features[item.feature]) && canSeeItem(item, permissions)).slice(0, 4).map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
           const Icon = item.icon;
           return (

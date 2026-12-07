@@ -6,7 +6,7 @@ import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { pickupRuntimeServiceAccount } from "../core/runtime.js";
 import { hashPickupSecret, safeHashEquals } from "../core/pickup-token.js";
 import { isCurrentPickupGrant, requireCurrentPickupCredential, requireOpenPickupService, requirePickupGuardian, requirePickupRoom } from "../core/pickup-authorization.js";
@@ -139,6 +139,7 @@ export const issuePickupCredential = onCall(credentialOptions, async (request) =
       orgRef.collection("members").doc(uid),
       "attendance.read"
     );
+    await requireFeatureEnabled(transaction, orgRef, "check_in");
     await requireOpenPickupService(transaction, serviceRef);
 
     const previousOperation = await transaction.get(operationRef);
@@ -269,6 +270,7 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
       orgRef.collection("members").doc(uid),
       "attendance.read"
     );
+    await requireFeatureEnabled(transaction, orgRef, "check_in");
     const serviceSnapshot = await transaction.get(serviceRef);
     if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
       throw new HttpsError("failed-precondition", "The selected service is unavailable.");
@@ -384,6 +386,7 @@ export const verifyPickupCredential = onCall(credentialOptions, async (request) 
       orgRef.collection("members").doc(uid),
       "attendance.checkout"
     );
+    await requireFeatureEnabled(transaction, orgRef, "check_in");
 
     const previousVerification = await transaction.get(verificationRef);
     if (previousVerification.exists) {
@@ -530,6 +533,7 @@ export const replacePickupCredential = onCall(credentialOptions, async (request)
       orgRef.collection("members").doc(uid),
       "attendance.read"
     );
+    await requireFeatureEnabled(transaction, orgRef, "check_in");
     await requireOpenPickupService(transaction, serviceRef);
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) {

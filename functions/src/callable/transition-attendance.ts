@@ -10,9 +10,10 @@ import {
   type AttendanceState
 } from "@griggs-kids/domain";
 import { FieldValue, getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
+import { DateTime } from "luxon";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { requireCurrentPickupCredential, requirePickupRoom } from "../core/pickup-authorization.js";
 
 const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecord>> = {
@@ -25,6 +26,16 @@ const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecor
 
 function timestampMillis(value: unknown): number | null {
   return value instanceof Timestamp ? value.toMillis() : null;
+}
+
+function ageInMonthsOnDate(dateOfBirth: unknown, serviceDate: unknown): number | null {
+  if (typeof dateOfBirth !== "string") return null;
+  const birth = DateTime.fromISO(dateOfBirth, { zone: "UTC" });
+  const service = serviceDate instanceof Timestamp ? DateTime.fromMillis(serviceDate.toMillis(), { zone: "UTC" }) : DateTime.utc();
+  if (!birth.isValid || !service.isValid || service < birth) return null;
+  let months = (service.year - birth.year) * 12 + service.month - birth.month;
+  if (service.day < birth.day) months -= 1;
+  return months;
 }
 
 function enforceServiceWindow(
@@ -82,6 +93,7 @@ export const transitionAttendance = onCall(
         membershipRef,
         requiredPermissionByAction[input.action]
       );
+      await requireFeatureEnabled(transaction, organizationRef, "check_in");
 
       const existingOperation = await transaction.get(operationRef);
       if (existingOperation.exists) {
@@ -181,6 +193,19 @@ export const transitionAttendance = onCall(
         const childGrade = childSnapshot.get("grade");
         if (Array.isArray(eligibleGrades) && eligibleGrades.length > 0 && (typeof childGrade !== "string" || !eligibleGrades.includes(childGrade))) {
           throw new HttpsError("failed-precondition", "The child is not eligible for the selected classroom.");
+        }
+        const availableServiceIds = classroomSnapshot.get("availableServiceIds");
+        if (Array.isArray(availableServiceIds) && availableServiceIds.length > 0 && !availableServiceIds.includes(input.serviceInstanceId)) {
+          throw new HttpsError("failed-precondition", "The selected classroom is not available for this service.");
+        }
+        const ageMonths = ageInMonthsOnDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"));
+        const minimumAgeMonths = classroomSnapshot.get("minimumAgeMonths");
+        const maximumAgeMonths = classroomSnapshot.get("maximumAgeMonths");
+        if (ageMonths === null && (typeof minimumAgeMonths === "number" || typeof maximumAgeMonths === "number")) {
+          throw new HttpsError("failed-precondition", "A valid date of birth is required for this classroom's age eligibility.");
+        }
+        if (ageMonths !== null && ((typeof minimumAgeMonths === "number" && ageMonths < minimumAgeMonths) || (typeof maximumAgeMonths === "number" && ageMonths > maximumAgeMonths))) {
+          throw new HttpsError("failed-precondition", "The child is not age-eligible for the selected classroom on this service date.");
         }
       }
 

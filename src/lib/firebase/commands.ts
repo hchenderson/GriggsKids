@@ -13,7 +13,11 @@ import type {
   TransitionAttendanceInput,
   TransferAttendanceInput,
   SaveServiceDefinitionInput,
-  SaveClassroomInput
+  SaveClassroomInput,
+  SaveOrganizationSettingsInput,
+  UpdateStaffMembershipInput,
+  CreateStaffInvitationInput,
+  AcceptStaffInvitationInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -235,6 +239,31 @@ export function closeServiceInstanceCommand(input: {
 export async function saveClassroomCommand(input: SaveClassroomInput): Promise<{ classroomId: string; alreadySaved: boolean }> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SaveClassroomInput, { classroomId: string; alreadySaved: boolean }>(functions, "saveClassroom")(input)).data;
+}
+
+export async function saveOrganizationSettingsCommand(input: SaveOrganizationSettingsInput): Promise<{ organizationId: string; revision: number; alreadySaved: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveOrganizationSettingsInput, { organizationId: string; revision: number; alreadySaved: boolean }>(functions, "saveOrganizationSettings")(input)).data;
+}
+
+export async function updateStaffMembershipCommand(input: UpdateStaffMembershipInput): Promise<{ targetUserId: string; permissionVersion: number; status: string; alreadySaved: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<UpdateStaffMembershipInput, { targetUserId: string; permissionVersion: number; status: string; alreadySaved: boolean }>(functions, "updateStaffMembership")(input)).data;
+}
+
+export async function createStaffInvitationCommand(input: CreateStaffInvitationInput): Promise<{ invitationId: string; invitationToken: string; expiresAt: string; alreadyCreated: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<CreateStaffInvitationInput, { invitationId: string; invitationToken: string; expiresAt: string; alreadyCreated: boolean }>(functions, "createStaffInvitation")(input)).data;
+}
+
+export async function cancelStaffInvitationCommand(input: { organizationId: string; invitationId: string; idempotencyKey: string }): Promise<{ invitationId: string; status: string; alreadyCancelled: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, { invitationId: string; status: string; alreadyCancelled: boolean }>(functions, "cancelStaffInvitation")(input)).data;
+}
+
+export async function acceptStaffInvitationCommand(input: AcceptStaffInvitationInput): Promise<{ organizationId: string; status: "active"; alreadyAccepted: boolean }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<AcceptStaffInvitationInput, { organizationId: string; status: "active"; alreadyAccepted: boolean }>(functions, "acceptStaffInvitation")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

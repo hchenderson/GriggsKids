@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Organization settings and staff administration checkpoint — 2026-12-06
+
+This working checkpoint extends `f330613` / `v0.9.2-classroom-administration`. It adds authoritative organization settings and feature controls through `saveOrganizationSettings`, with server-side validation, mandatory safeguarding-feature protection, audit history, and live `/settings` persistence. The same screen provides a searchable staff directory, effective role/permission summaries, classroom-scoped assignments, optimistic permission-version checks, protected-owner and last-owner safeguards, and secure single-use staff invitations whose raw token is returned only once and whose recipient email is checked at acceptance.
+
+Classroom age eligibility is now enforced at the physical-arrival transition using the child date of birth and the service start date; grade, service availability, active-room, and capacity checks remain transactional. Organization feature flags drive navigation/route guards and are enforced in service, classroom, attendance, pickup, emergency, correction, and parent-registration callables. Legacy organizations without `featureFlagsConfigured` retain the prior enabled behavior until an administrator saves settings; this compatibility rule is documented and does not bypass authorization.
+
+Verification on the working source: 42 unit tests, 31 Firestore/Storage security-rule tests, 25 callable integration workflows, 42 desktop/mobile browser and axe tests, typecheck, lint, Functions build/package, and production build all pass. The first browser attempt was an environment startup race with `ERR_CONNECTION_REFUSED`; rerunning with the development server listening passed 42/42. Staging has not yet been updated from rollout `build-2026-12-06-006`; normal App Check role acceptance, physical release/camera/tablet/printer/FCM evidence remain open. The owner-reported staging digital pickup-pass display remains partial acceptance evidence only.
+
+Recoverable next action: create the focused release branch, open and merge the organization-administration PR after CI, tag/deploy the verified staging commit, then begin the family, guardian, temporary-caregiver, and child-profile administration milestone.
+
 ## Classroom administration and capacity checkpoint — 2026-12-06
 
 This verified checkpoint is application commit `f330613` on `main`, merged through PR #34 and tagged `v0.9.2-classroom-administration`. It deployed successfully as App Hosting rollout `build-2026-12-06-006` to the existing staging backend. The `/classrooms` route now provides owner/administrator classroom create/edit operations through the audited `saveClassroom` callable, including status, location, age range, grade eligibility, capacity, minimum staffing, assigned staff, service availability, and recommendation metadata. Existing classroom settings are preserved when editing.

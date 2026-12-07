@@ -2,7 +2,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
-import { requireVerifiedRequest } from "../core/authz.js";
+import { requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 
 const registrationSchema = z.object({
   organizationId: z.string().min(1).max(128),
@@ -54,6 +54,7 @@ export const submitParentRegistration = onCall(
       if (!organization.exists || organization.get("status") !== "active") {
         throw new HttpsError("not-found", "This organization is not accepting registrations.");
       }
+      await requireFeatureEnabled(transaction, orgRef, "families");
 
       const existingMembership = await transaction.get(orgRef.collection("members").doc(uid));
       if (existingMembership.exists && existingMembership.get("status") === "active") {
