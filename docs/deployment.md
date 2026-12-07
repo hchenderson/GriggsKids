@@ -1,8 +1,8 @@
 # Deployment runbook
 
-## Current staging configuration — 2026-12-06
+## Current staging configuration — 2026-12-07
 
-Latest verified rollout: PR #33 merged as `6bf653e`, tagged `v0.9.1-service-administration`, and deployed successfully as `build-2026-12-06-005`. Non-sensitive HTTPS smoke returned `/sign-in` HTTP 200 with the staging marker and `/calendar` includes the Services route. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
+Latest verified rollout: PR #36 merged as `be37b30`, tagged `v0.9.4-family-guardian-child-administration`, and deployed successfully as `build-2026-12-07-002`. Firestore rules/indexes and all existing/new Functions were deployed to the existing synthetic-only project. Non-sensitive HTTPS smoke returned `/sign-in` and `/families` HTTP 200 with the staging marker. Supported-browser role/App Check acceptance and physical operational gates remain separate and open.
 
 Release gate update: PR #21 merged at `d9f3a57`, but merged-commit CI caught newly reported dependency advisories. That commit was **not tagged or deployed**. The corrective branch updates `websocket-driver` to 0.8.3 and the affected nested `minimatch` to 11.0.10. The Functions lockfile already had the fixed WebSocket dependency.
 
@@ -185,7 +185,7 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
 - Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
 - Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; all 19 corrected Functions are active with restricted runtime identities.
-- App Hosting backend/rollout: existing `griggskids` backend is serving `build-2026-12-06-004` / merged commit `d2a9e5f`.
+- App Hosting backend/rollout: existing `griggskids` backend is serving `build-2026-12-07-002` / merged commit `be37b30`.
 - Staging URL: https://griggskids--griggskids-abe36.us-east4.hosted.app
 - Production project/URL: none.
 - Required server secret: `PICKUP_TOKEN_PEPPER`; existing enabled version 1 is bound only to the pickup runtime identity on the three credential callables.
