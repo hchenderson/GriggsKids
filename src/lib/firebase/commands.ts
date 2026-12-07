@@ -17,7 +17,13 @@ import type {
   SaveOrganizationSettingsInput,
   UpdateStaffMembershipInput,
   CreateStaffInvitationInput,
-  AcceptStaffInvitationInput
+  AcceptStaffInvitationInput,
+  SaveHouseholdInput,
+  SaveChildProfileInput,
+  UpdateChildAccessGrantInput,
+  CreateTemporaryCaregiverInput,
+  RevokeTemporaryCaregiverInput,
+  SubmitFamilyChangeRequestInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -264,6 +270,57 @@ export async function cancelStaffInvitationCommand(input: { organizationId: stri
 export async function acceptStaffInvitationCommand(input: AcceptStaffInvitationInput): Promise<{ organizationId: string; status: "active"; alreadyAccepted: boolean }> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<AcceptStaffInvitationInput, { organizationId: string; status: "active"; alreadyAccepted: boolean }>(functions, "acceptStaffInvitation")(input)).data;
+}
+
+export type FamilyContext = {
+  children: Array<{
+    id: string;
+    preferredName: string;
+    legalName: string;
+    dateOfBirth: string | null;
+    grade: string | null;
+    householdIds: string[];
+    activeClassroomId: string | null;
+    photoConsent: string;
+    access: { relationship: string; recordViewAllowed: boolean; updateInfoAllowed: boolean; checkInAllowed: boolean; pickupAllowed: boolean; sensitiveInfoAllowed: boolean; expiresAt: string | null };
+    privateRecords: Record<string, unknown>;
+  }>;
+  households: Array<{ id: string; displayName: string; primaryContact: Record<string, string> | null; emergencyContacts: Array<Record<string, string>>; communicationPreferences: Record<string, boolean> | null }>;
+};
+
+export async function getFamilyContextCommand(input: { organizationId: string }): Promise<FamilyContext> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, FamilyContext>(functions, "getFamilyContext")(input)).data;
+}
+
+export async function saveHouseholdCommand(input: SaveHouseholdInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveHouseholdInput, { householdId: string; revision: number; alreadySaved: boolean }>(functions, "saveHousehold")(input)).data;
+}
+
+export async function saveChildProfileCommand(input: SaveChildProfileInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveChildProfileInput, { childId: string; revision: number; alreadySaved: boolean }>(functions, "saveChildProfile")(input)).data;
+}
+
+export async function updateChildAccessGrantCommand(input: UpdateChildAccessGrantInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<UpdateChildAccessGrantInput, { childId: string; targetUserId: string; permissionVersion: number; alreadySaved: boolean }>(functions, "updateChildAccessGrant")(input)).data;
+}
+
+export async function createTemporaryCaregiverCommand(input: CreateTemporaryCaregiverInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<CreateTemporaryCaregiverInput, { authorizationId: string; status: string; alreadyCreated: boolean }>(functions, "createTemporaryCaregiver")(input)).data;
+}
+
+export async function revokeTemporaryCaregiverCommand(input: RevokeTemporaryCaregiverInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RevokeTemporaryCaregiverInput, { authorizationId: string; status: string; alreadyRevoked: boolean }>(functions, "revokeTemporaryCaregiver")(input)).data;
+}
+
+export async function submitFamilyChangeRequestCommand(input: SubmitFamilyChangeRequestInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SubmitFamilyChangeRequestInput, { requestId: string; status: string; alreadySubmitted: boolean }>(functions, "submitFamilyChangeRequest")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

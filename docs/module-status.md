@@ -1,5 +1,11 @@
 # Module status
 
+## Family, guardian, caregiver, and child administration — 2026-12-07
+
+Working milestone based on `c2a24c7`. The family directory is now connected to live, bounded Firestore reads for authorized administrators and exposes household/child creation plus explicit guardian and temporary-caregiver actions. Server callables provide revision checks, organization isolation, audited persistence, child-private medical/accommodation separation, active-household validation, and archive safeguards. Parent `/family` uses `getFamilyContext` rather than client-side enumeration and supports constrained, audited information-change requests. Pickup authority continues to use the existing versioned child-access model; caregiver expiry and revocation are checked by the existing pickup pipeline.
+
+Verification: 42 unit, 31 rules, 26 callable integration, and 42 desktop/mobile browser/axe tests pass; lint, strict typecheck, Functions build/package, and production build pass. Remaining gaps in this module are richer relationship-history/duplicate-review screens, administrator approval UI for submitted family change requests, full child edit forms (including field-level admin presentation), annual verification, and supported-browser staging/App Check and physical acceptance.
+
 ## Organization settings and staff administration — 2026-12-06
 
 Verified at application commit `c2a24c7` on `main`, merged through PR #35, tagged `v0.9.3-organization-administration`, and deployed as rollout `build-2026-12-07-001`. `/settings` now persists organization profile, contact/address, time-zone, default service, check-in/pickup/classroom preferences, and feature flags through an audited callable. Mandatory check-in, emergency, and audit protections cannot be disabled. New owner-controlled membership commands support role assignment/revocation, classroom scope, status changes, version conflicts, delegation boundaries, owner safeguards, and one-time recipient-bound staff invitations. Organization feature controls are enforced in the applicable backend commands and route/navigation guards.

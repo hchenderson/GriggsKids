@@ -19,6 +19,15 @@ export {
 } from "./callable/service-administration.js";
 export { saveClassroom } from "./callable/classroom-administration.js";
 export {
+  getFamilyContext,
+  saveHousehold,
+  saveChildProfile,
+  updateChildAccessGrant,
+  createTemporaryCaregiver,
+  revokeTemporaryCaregiver,
+  submitFamilyChangeRequest
+} from "./callable/family-administration.js";
+export {
   acceptStaffInvitation,
   cancelStaffInvitation,
   createStaffInvitation,

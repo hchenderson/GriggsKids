@@ -383,6 +383,55 @@ describe("callable safeguarding workflows", () => {
     ).resolves.toMatchObject({ status: "approved", alreadyReviewed: true });
   });
 
+  it("keeps household, guardian, and temporary caregiver authority separate", async () => {
+    const organizationId = `org-family-${randomUUID()}`;
+    const owner = await createVerifiedClient("family-owner");
+    const parent = await createVerifiedClient("family-parent");
+    const caregiver = await createVerifiedClient("family-caregiver");
+    const otherParent = await createVerifiedClient("family-other");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await organizationRef.set({ status: "active" });
+    await Promise.all([
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      organizationRef.collection("members").doc(caregiver.uid).set(membership({ organizationId, userId: caregiver.uid, roles: ["parent"] })),
+      organizationRef.collection("members").doc(otherParent.uid).set(membership({ organizationId, userId: otherParent.uid, roles: ["parent"] }))
+    ]);
+    const household = await owner.call<{ householdId: string }>("saveHousehold", {
+      organizationId, idempotencyKey: randomUUID(), household: {
+        displayName: "Synthetic Multi-household Family", status: "active",
+        primaryContact: { name: "Synthetic Parent", email: "parent@example.invalid", phone: "555-0100" },
+        emergencyContacts: [], communicationPreferences: { email: true, sms: false, phone: true }
+      }
+    });
+    const child = await owner.call<{ childId: string }>("saveChildProfile", {
+      organizationId, idempotencyKey: randomUUID(), child: {
+        legalName: "Synthetic Child Profile", preferredName: "Sam", dateOfBirth: "2020-01-02", grade: "Pre-K",
+        householdIds: [household.householdId], activeClassroomId: null, defaultClassroomId: null, placementException: null,
+        status: "active", photoConsent: "unknown", emergencyResponseInformation: "", allergies: [], medicalInformation: "", accommodationNeeds: "", communicationNeeds: "", emergencyContacts: []
+      }
+    });
+    await expect(parent.call("saveHousehold", { organizationId, idempotencyKey: randomUUID(), household: { displayName: "Not authorized", status: "active", primaryContact: { name: "No", email: "", phone: "" }, emergencyContacts: [], communicationPreferences: { email: true, sms: false, phone: false } } })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await owner.call("updateChildAccessGrant", {
+      organizationId, childId: child.childId, householdId: household.householdId, targetUserId: parent.uid, idempotencyKey: randomUUID(),
+      access: { status: "active", relationship: "parent", legalGuardian: true, recordViewAllowed: true, updateInfoAllowed: true, sensitiveInfoAllowed: true, checkInAllowed: true, pickupAllowed: true, consentAllowed: true, emergencyContactAllowed: true, effectiveAt: null, expiresAt: null }
+    });
+    const familyContext = await parent.call<{ children: Array<{ id: string; access: { pickupAllowed: boolean; sensitiveInfoAllowed: boolean } }> }>("getFamilyContext", { organizationId });
+    expect(familyContext.children).toHaveLength(1);
+    expect(familyContext.children[0]).toMatchObject({ id: child.childId, access: { pickupAllowed: true, sensitiveInfoAllowed: true } });
+    await expect(otherParent.call("getFamilyContext", { organizationId })).resolves.toMatchObject({ children: [], households: [] });
+    const caregiverAuth = await owner.call<{ authorizationId: string }>("createTemporaryCaregiver", {
+      organizationId, idempotencyKey: randomUUID(), caregiverUserId: caregiver.uid, childIds: [child.childId], relationship: "Trusted caregiver",
+      effectiveAt: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 3_600_000).toISOString(), serviceInstanceIds: [], pickupAllowed: true, checkInAllowed: false, emergencyContactAllowed: false
+    });
+    const caregiverAccess = await organizationRef.collection("children").doc(child.childId).collection("access").doc(caregiver.uid).get();
+    expect(caregiverAccess.data()).toMatchObject({ relationship: "temporary_caregiver", pickupAllowed: true, recordViewAllowed: false, sensitiveInfoAllowed: false, status: "active" });
+    await owner.call("revokeTemporaryCaregiver", { organizationId, authorizationId: caregiverAuth.authorizationId, idempotencyKey: randomUUID(), reason: "Synthetic authorization ended" });
+    expect((await caregiverAccess.ref.get()).get("status")).toBe("revoked");
+    await parent.call("submitFamilyChangeRequest", { organizationId, childId: child.childId, kind: "child_profile", reason: "Synthetic parent update", proposedChanges: { preferredName: "Sammy" }, idempotencyKey: randomUUID() });
+    expect((await organizationRef.collection("familyChangeRequests").get()).size).toBe(1);
+  });
+
   it("persists invalid pickup attempts and allows only one simultaneous checkout", async () => {
     const organizationId = `org-pickup-${randomUUID()}`;
     const serviceInstanceId = "service-1";

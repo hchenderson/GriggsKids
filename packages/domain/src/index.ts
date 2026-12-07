@@ -314,6 +314,9 @@ export const ChildAccessGrantSchema = z.object({
   pickupAllowed: z.boolean(),
   consentAllowed: z.boolean(),
   emergencyContactAllowed: z.boolean(),
+  updateInfoAllowed: z.boolean().default(false),
+  sensitiveInfoAllowed: z.boolean().default(false),
+  caregiverAuthorizationId: z.string().max(128).nullable().optional(),
   effectiveAt: z.unknown().nullable(),
   expiresAt: z.unknown().nullable(),
   permissionVersion: z.number().int().positive()
@@ -372,6 +375,99 @@ export const ReviewRegistrationInputSchema = z.discriminatedUnion("decision", [
 ]);
 
 export type ReviewRegistrationInput = z.infer<typeof ReviewRegistrationInputSchema>;
+
+export const DocumentIdSchema = z.string().min(1).max(128).refine(
+  (value) => !value.includes("/") && value !== "." && value !== "..",
+  { message: "A single document identifier is required." }
+);
+
+export const HouseholdStatusSchema = z.enum(["active", "archived"]);
+export type HouseholdStatus = z.infer<typeof HouseholdStatusSchema>;
+
+export const SaveHouseholdInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  householdId: DocumentIdSchema.nullable().optional(),
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  household: z.object({
+    displayName: z.string().trim().min(2).max(120),
+    status: HouseholdStatusSchema,
+    primaryContact: z.object({ name: z.string().trim().max(120), email: z.string().email().max(254).or(z.literal("")), phone: z.string().max(40) }),
+    emergencyContacts: z.array(z.object({ name: z.string().trim().min(2).max(120), relationship: z.string().trim().max(80), phone: z.string().max(40), email: z.string().email().max(254).or(z.literal("")) })).max(12),
+    communicationPreferences: z.object({ email: z.boolean(), sms: z.boolean(), phone: z.boolean() })
+  })
+});
+export type SaveHouseholdInput = z.infer<typeof SaveHouseholdInputSchema>;
+
+export const SaveChildProfileInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  childId: DocumentIdSchema.nullable().optional(),
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  child: z.object({
+    legalName: z.string().trim().min(2).max(120),
+    preferredName: z.string().trim().min(1).max(80),
+    dateOfBirth: z.string().date(),
+    grade: z.string().trim().max(40).nullable(),
+    householdIds: z.array(DocumentIdSchema).min(1).max(10),
+    activeClassroomId: DocumentIdSchema.nullable(),
+    defaultClassroomId: DocumentIdSchema.nullable(),
+    placementException: z.string().trim().max(500).nullable(),
+    status: HouseholdStatusSchema,
+    photoConsent: z.enum(["granted", "declined", "unknown"]),
+    emergencyResponseInformation: z.string().max(2000),
+    allergies: z.array(z.string().trim().min(1).max(160)).max(20),
+    medicalInformation: z.string().max(4000),
+    accommodationNeeds: z.string().max(4000),
+    communicationNeeds: z.string().max(2000),
+    emergencyContacts: z.array(z.object({ name: z.string().trim().min(2).max(120), relationship: z.string().trim().max(80), phone: z.string().max(40) })).max(12)
+  })
+});
+export type SaveChildProfileInput = z.infer<typeof SaveChildProfileInputSchema>;
+
+export const UpdateChildAccessGrantInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  childId: DocumentIdSchema,
+  householdId: DocumentIdSchema,
+  targetUserId: z.string().min(1).max(128),
+  idempotencyKey: z.string().uuid(),
+  expectedPermissionVersion: z.number().int().nonnegative().optional(),
+  access: ChildAccessGrantSchema.omit({ status: true, effectiveAt: true, expiresAt: true, permissionVersion: true })
+    .extend({ effectiveAt: z.string().datetime({ offset: true }).nullable(), expiresAt: z.string().datetime({ offset: true }).nullable(), status: z.enum(["active", "revoked"]) })
+});
+export type UpdateChildAccessGrantInput = z.infer<typeof UpdateChildAccessGrantInputSchema>;
+
+export const CreateTemporaryCaregiverInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  caregiverUserId: z.string().min(1).max(128),
+  childIds: z.array(DocumentIdSchema).min(1).max(12),
+  relationship: z.string().trim().min(2).max(80),
+  effectiveAt: z.string().datetime({ offset: true }),
+  expiresAt: z.string().datetime({ offset: true }),
+  serviceInstanceIds: z.array(DocumentIdSchema).max(20),
+  pickupAllowed: z.boolean(),
+  checkInAllowed: z.boolean(),
+  emergencyContactAllowed: z.boolean()
+}).superRefine((input, ctx) => {
+  if (new Date(input.expiresAt) <= new Date(input.effectiveAt)) ctx.addIssue({ code: "custom", path: ["expiresAt"], message: "Expiration must be after the effective time." });
+  if (!input.pickupAllowed && !input.checkInAllowed && !input.emergencyContactAllowed) ctx.addIssue({ code: "custom", path: ["pickupAllowed"], message: "At least one narrowly scoped action is required." });
+});
+export type CreateTemporaryCaregiverInput = z.infer<typeof CreateTemporaryCaregiverInputSchema>;
+
+export const RevokeTemporaryCaregiverInputSchema = z.object({ organizationId: DocumentIdSchema, authorizationId: DocumentIdSchema, idempotencyKey: z.string().uuid(), reason: z.string().trim().min(3).max(500) });
+export type RevokeTemporaryCaregiverInput = z.infer<typeof RevokeTemporaryCaregiverInputSchema>;
+
+export const SubmitFamilyChangeRequestInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  childId: DocumentIdSchema.nullable().optional(),
+  householdId: DocumentIdSchema.nullable().optional(),
+  kind: z.enum(["contact", "child_profile", "guardian_access", "caregiver"]),
+  reason: z.string().trim().min(3).max(500),
+  proposedChanges: z.record(z.string().max(80), z.unknown()).refine((value) => Object.keys(value).length > 0 && Object.keys(value).length <= 20)
+});
+export type SubmitFamilyChangeRequestInput = z.infer<typeof SubmitFamilyChangeRequestInputSchema>;
 
 export const attendanceStates = [
   "pre_checked_in",
@@ -440,11 +536,6 @@ export function getNextAttendanceState(
 
   return transitionByAction[action][currentState] ?? null;
 }
-
-export const DocumentIdSchema = z.string().min(1).max(128).refine(
-  (value) => !value.includes("/") && value !== "." && value !== "..",
-  { message: "A single document identifier is required." }
-);
 
 export const TransitionAttendanceInputSchema = z
   .object({

@@ -320,6 +320,20 @@ describe("organization isolation rules", () => {
     await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
   });
 
+  it("allows only an explicit sensitive grant to read a child-private record", async () => {
+    await seed();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    const privateRecord = doc(parentDb, "organizations/org-a/children/child-2/private/medical");
+    await assertFails(getDoc(privateRecord));
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "organizations/org-a/children/child-2/access/parent-1"), {
+        organizationId: "org-a", userId: "parent-1", childId: "child-2", status: "active", recordViewAllowed: true, sensitiveInfoAllowed: true,
+        effectiveAt: null, expiresAt: null
+      });
+    });
+    await assertSucceeds(getDoc(privateRecord));
+  });
+
   it("limits classroom leaders to assigned classrooms", async () => {
     await seed();
     const db = environment

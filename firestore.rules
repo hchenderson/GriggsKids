@@ -142,7 +142,8 @@ service cloud.firestore {
         match /private/{recordType} {
           allow read: if isOrgAdmin(orgId)
             || (recordType == 'medical' && assignedToChild(orgId, childId))
-            || hasGrant(orgId, 'children.sensitive.read');
+            || hasGrant(orgId, 'children.sensitive.read')
+            || hasChildAccess(orgId, childId, 'sensitiveInfoAllowed');
           allow write: if false;
         }
       }
@@ -159,6 +160,18 @@ service cloud.firestore {
           allow list: if isOrgAdmin(orgId);
           allow write: if false;
         }
+      }
+
+      match /familyChangeRequests/{requestId} {
+        allow get: if isOrgAdmin(orgId)
+          || (verified() && resource.data.requesterUserId == request.auth.uid);
+        allow list: if isOrgAdmin(orgId);
+        allow write: if false;
+      }
+
+      match /temporaryCaregiverAuthorizations/{authorizationId} {
+        allow get, list: if isOrgAdmin(orgId);
+        allow write: if false;
       }
 
       match /classrooms/{classroomId} {
