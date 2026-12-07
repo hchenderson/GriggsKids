@@ -1,11 +1,11 @@
 # Requirements traceability
 
-Audit date: 2026-12-06 (organization settings and staff administration working checkpoint)
-Current verified application source: `f330613` on `main` (PR #34 merged; tagged `v0.9.2-classroom-administration`; deployed as `build-2026-12-06-006`). The working source extends this checkpoint; its release and deployment remain pending.
+Audit date: 2026-12-06 (organization settings and staff administration release)
+Current verified application source: `c2a24c7` on `main` (PR #35 merged; tagged `v0.9.3-organization-administration`; deployed as `build-2026-12-07-001`). Prior verified source was `f330613` / `v0.9.2-classroom-administration` / `build-2026-12-06-006`.
 Baseline: `7dd9801` / `v0.1.0-foundation`
 Application milestone: `main` at `ad72b547c75b6170c9c207cf5323ee4b493f966c` (PR #18), released as `v0.7.0-pickup-release-hardening`. Documentation-only follow-ups preserve this application identity.
 
-Organization administration evidence (2026-12-06): the working source adds audited settings persistence, server-enforced feature controls, owner-scoped membership administration, effective permission summaries, classroom assignments, invitation expiry/cancellation/recipient binding, protected-owner and last-owner safeguards, and service-date age eligibility. Forty-two unit, thirty-one rules, twenty-five callable, and forty-two desktop/mobile browser/axe checks pass, plus typecheck, lint, Functions build/package, and production build. This is local/emulator and browser evidence; release, deployed role/App Check acceptance, and physical-device evidence remain open.
+Organization administration evidence (2026-12-06): `c2a24c7` adds audited settings persistence, server-enforced feature controls, owner-scoped membership administration, effective permission summaries, classroom assignments, invitation expiry/cancellation/recipient binding, protected-owner and last-owner safeguards, and service-date age eligibility. Forty-two unit, thirty-one rules, twenty-five callable, and forty-two desktop/mobile browser/axe checks pass, plus typecheck, lint, Functions build/package, production build, and all six PR checks. Staging `/sign-in` and `/settings` smoke returned HTTP 200 with the staging marker. Deployed role/App Check acceptance and physical-device evidence remain open.
 
 Local parity evidence (2026-12-06): `npm run dev:local` uses only `demo-griggs-kids-local` and the emulators, remaps the bounded synthetic fixture to `synthetic-griggs-local`, creates eight local role accounts with a private `0600` access manifest, and starts the same application components as staging. The connected `/check-in` adapter and explicit `npm run reset:local -- --confirm` are in the source. This is emulator/browser evidence, not deployed role or physical-device evidence. The owner-reported staging digital pickup-pass success is partial user acceptance evidence only; the complete pickup/physical-release workflow remains open.
 
