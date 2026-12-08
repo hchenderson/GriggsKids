@@ -1,5 +1,11 @@
 # Deployment runbook
 
+## 2026-12-08 final Priority 1 software-remediation release
+
+PR #44 merged as `d886b41`, tagged `v0.9.9-final-priority1-remediation`, and deployed to the existing synthetic-only staging project. Firestore rules/indexes, Storage rules, and all Functions deployed successfully from the same merged source. App Hosting rollout `build-2026-12-08-004` reached `SUCCEEDED` with `reconciling: false`. Non-sensitive HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`.
+
+This is deployed source/build evidence only. Normal supported-browser App Check and role acceptance, operator/provider findings, physical adult identity/release, camera/tablet/printer/FCM behavior, backup restoration, and live operations remain unverified or blocked. No real data, production project, additional billable resource, credential, Auth export, or privileged authentication configuration was used.
+
 ## 2026-12-08 independent verification release
 
 PR #43 merged as `cf343a6`, tagged `v0.9.8-security-verification`, and deployed to the existing synthetic-only staging project. Firebase rules/indexes, Storage rules, and Functions deployed from the merged release. App Hosting rollout `build-2026-12-08-003` completed successfully from the exact merge commit. Non-sensitive HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`.
