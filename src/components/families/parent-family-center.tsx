@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -17,11 +18,22 @@ export function ParentFamilyCenter() {
   const [submitted, setSubmitted] = useState(false);
   useEffect(() => {
     if (!isFirebaseConfigured() || !organizationId) { setLoading(false); return; }
-    const { auth } = getFirebaseServices();
-    return onAuthStateChanged(auth, (user) => {
+    const { auth, db } = getFirebaseServices();
+    let generation = 0;
+    let stopMembership: (() => void) | undefined;
+    const clear = () => { generation += 1; setContext(null); setRequestText(""); setRequestChildId(null); setSubmitted(false); };
+    const stopAuth = onAuthStateChanged(auth, (user) => {
+      stopMembership?.(); clear(); setError(null);
       if (!user) { setError("Sign in to view your authorized family records."); setLoading(false); return; }
-      void getFamilyContextCommand({ organizationId }).then(setContext).catch(() => setError("Your family records are unavailable or still awaiting approval.")).finally(() => setLoading(false));
+      stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
+        clear();
+        if (member.get("status") !== "active") { setError("Your organization access is unavailable."); setLoading(false); return; }
+        const current = generation;
+        setLoading(true);
+        void getFamilyContextCommand({ organizationId }).then((next) => { if (current === generation) { setContext(next); setError(null); } }).catch(() => { if (current === generation) setError("Your family records are unavailable or still awaiting approval."); }).finally(() => { if (current === generation) setLoading(false); });
+      }, () => { clear(); setError("Your organization access is unavailable."); setLoading(false); });
     });
+    return () => { generation += 1; stopAuth(); stopMembership?.(); };
   }, [organizationId]);
   async function submitRequest() {
     if (!organizationId || !requestChildId || requestText.trim().length < 3) return;

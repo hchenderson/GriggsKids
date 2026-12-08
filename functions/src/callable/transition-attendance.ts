@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import {
   AttendanceRecordSchema,
   getNextAttendanceState,
-  hasPermission,
   requiredPermissionByAction,
   TransitionAttendanceInputSchema,
   type AttendanceRecord,
@@ -15,6 +14,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { requireCurrentPickupCredential, requirePickupRoom } from "../core/pickup-authorization.js";
+import { requireCaregiverScope } from "../core/current-access.js";
 
 const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecord>> = {
   pre_checked_in: "preCheckedInAt",
@@ -29,8 +29,8 @@ function timestampMillis(value: unknown): number | null {
 }
 
 function ageInMonthsOnDate(dateOfBirth: unknown, serviceDate: unknown): number | null {
-  if (typeof dateOfBirth !== "string") return null;
-  const birth = DateTime.fromISO(dateOfBirth, { zone: "UTC" });
+  if (typeof dateOfBirth !== "string" && !(dateOfBirth instanceof Timestamp)) return null;
+  const birth = dateOfBirth instanceof Timestamp ? DateTime.fromMillis(dateOfBirth.toMillis(), { zone: "UTC" }) : DateTime.fromISO(dateOfBirth, { zone: "UTC" });
   const service = serviceDate instanceof Timestamp ? DateTime.fromMillis(serviceDate.toMillis(), { zone: "UTC" }) : DateTime.utc();
   if (!birth.isValid || !service.isValid || service < birth) return null;
   let months = (service.year - birth.year) * 12 + service.month - birth.month;
@@ -48,7 +48,6 @@ function enforceServiceWindow(
   const checkInOpensAt = timestampMillis(serviceSnapshot.get("checkInOpensAt"));
   const checkInClosesAt = timestampMillis(serviceSnapshot.get("checkInClosesAt"));
   const pickupOpensAt = timestampMillis(serviceSnapshot.get("pickupOpensAt"));
-  const pickupClosesAt = timestampMillis(serviceSnapshot.get("pickupClosesAt"));
   const within = (open: number | null, close: number | null, message: string) => {
     if ((open !== null && now < open) || (close !== null && now > close)) {
       throw new HttpsError("failed-precondition", message);
@@ -59,7 +58,8 @@ function enforceServiceWindow(
   } else if (["arrive_on_site", "confirm_handoff"].includes(action)) {
     within(checkInOpensAt, checkInClosesAt, "On-site check-in is outside the configured service window.");
   } else if (["request_pickup", "cancel_pickup_request", "complete_checkout"].includes(action)) {
-    within(pickupOpensAt, pickupClosesAt, "Pickup is outside the configured service window.");
+    // A scheduled ending must never strand a child still under supervision.
+    within(pickupOpensAt, null, "Pickup is outside the configured service window.");
   }
 }
 
@@ -111,7 +111,7 @@ export const transitionAttendance = onCall(
       }
 
       const serviceSnapshot = await transaction.get(serviceRef);
-      if (!serviceSnapshot.exists || serviceSnapshot.get("status") === "cancelled") {
+      if (!serviceSnapshot.exists || ["cancelled", "closed"].includes(serviceSnapshot.get("status"))) {
         throw new HttpsError("failed-precondition", "The selected service is unavailable.");
       }
       enforceServiceWindow(serviceSnapshot, input.action);
@@ -149,6 +149,7 @@ export const transitionAttendance = onCall(
         ) {
           throw new HttpsError("permission-denied", "You are not authorized to check in this child.");
         }
+        await requireCaregiverScope(transaction, organizationRef, accessSnapshot, input.childId, uid, input.serviceInstanceId);
       }
 
       // Never let an attendance transition silently become a room transfer.
@@ -212,36 +213,10 @@ export const transitionAttendance = onCall(
       let verifiedGuardianId: string | null = null;
       let verifiedCredentialId: string | null = null;
       if (input.action === "complete_checkout") {
-        const canOverride = hasPermission(
-          membership.roles,
-          "attendance.override",
-          membership.additionalPermissions
-        );
-        if (!input.pickupVerificationId && (!canOverride || !input.reason)) {
-          throw new HttpsError(
-            "failed-precondition",
-            "A verified pickup credential or documented administrative exception is required."
-          );
+        if (input.pickupRelease?.verificationMethod === "manual_exception") {
+          throw new HttpsError("failed-precondition", "Manual exceptions are unavailable until an independently reviewed guardian-identity workflow is implemented. Use a current authorized credential.");
         }
-
-        if (
-          input.pickupRelease?.verificationMethod === "manual_exception" &&
-          input.pickupVerificationId
-        ) {
-          throw new HttpsError(
-            "invalid-argument",
-            "A verified credential cannot be recorded as a manual exception."
-          );
-        }
-        if (
-          input.pickupRelease?.verificationMethod !== "manual_exception" &&
-          !input.pickupVerificationId
-        ) {
-          throw new HttpsError(
-            "failed-precondition",
-            "The selected verification method requires a verified pickup credential."
-          );
-        }
+        if (!input.pickupVerificationId) throw new HttpsError("failed-precondition", "A current verified pickup credential is required.");
 
         const restrictionSnapshot = await transaction.get(
           organizationRef

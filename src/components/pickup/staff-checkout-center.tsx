@@ -8,7 +8,7 @@ import {
   query,
   where
 } from "firebase/firestore";
-import { Camera, CheckCircle2, KeyRound, LockKeyhole, ShieldAlert, XCircle } from "lucide-react";
+import { Camera, CheckCircle2, KeyRound, LockKeyhole, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +63,6 @@ export function StaffCheckoutCenter() {
   const organizationId = getConfiguredOrganizationId();
   const live = isFirebaseConfigured() && Boolean(organizationId);
   const [active, setActive] = useState(false);
-  const [canOverride, setCanOverride] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -73,8 +72,6 @@ export function StaffCheckoutCenter() {
   const [credential, setCredential] = useState("");
   const [adultName, setAdultName] = useState("");
   const [relationship, setRelationship] = useState("");
-  const [exceptionReason, setExceptionReason] = useState("");
-  const [manualException, setManualException] = useState(false);
   const [status, setStatus] = useState<ReleaseStatus>("idle");
   const [verificationId, setVerificationId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -94,7 +91,6 @@ export function StaffCheckoutCenter() {
       stopServices?.();
       stopRooms?.();
       setActive(false);
-      setCanOverride(false);
       setServices([]);
       setRooms([]);
       if (!user) return;
@@ -104,7 +100,6 @@ export function StaffCheckoutCenter() {
           const roles = (snapshot.get("roles") as string[] | undefined) ?? [];
           const isStaff = snapshot.exists() && snapshot.get("status") === "active" && roles.some((role) => staffRoles.has(role));
           setActive(isStaff);
-          setCanOverride(roles.some((role) => role === "organization_owner" || role === "ministry_admin"));
           if (!isStaff) return;
           stopServices?.();
           stopRooms?.();
@@ -226,7 +221,7 @@ export function StaffCheckoutCenter() {
 
   async function release() {
     if (!organizationId || !serviceId || !selected || adultName.trim().length < 2 || status === "releasing") return;
-    if (!manualException && !verificationId) return;
+    if (!verificationId) return;
     setStatus("releasing");
     setError(null);
     try {
@@ -235,9 +230,8 @@ export function StaffCheckoutCenter() {
         serviceInstanceId: serviceId,
         childId: selected.childId,
         action: "complete_checkout",
-        pickupVerificationId: manualException ? undefined : verificationId ?? undefined,
-        pickupRelease: { verificationMethod: manualException ? "manual_exception" : "digital_credential", receivingAdultName: adultName.trim(), receivingAdultRelationship: relationship.trim() || undefined },
-        reason: manualException ? exceptionReason.trim() : undefined,
+        pickupVerificationId: verificationId,
+        pickupRelease: { verificationMethod: "digital_credential", receivingAdultName: adultName.trim(), receivingAdultRelationship: relationship.trim() || undefined },
         idempotencyKey: crypto.randomUUID()
       });
       setStatus("complete");
@@ -286,7 +280,7 @@ export function StaffCheckoutCenter() {
           <label className="grid gap-2 text-sm font-bold">Receiving adult name<input className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" onChange={(event) => setAdultName(event.target.value)} value={adultName} /></label>
           <label className="grid gap-2 text-sm font-bold">Relationship (optional)<input className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" onChange={(event) => setRelationship(event.target.value)} value={relationship} /></label>
           <Button className="w-full" disabled={status !== "verified" || adultName.trim().length < 2} onClick={() => void release()} variant="primary"><CheckCircle2 aria-hidden="true" className="size-4" /> Confirm authorized release</Button>
-          {canOverride ? <div className="border-t border-slate-200 pt-4"><Button onClick={() => { setManualException((current) => !current); setStatus("idle"); setVerificationId(null); }} size="sm" variant="secondary">{manualException ? "Cancel administrative exception" : "Administrative exception"}</Button>{manualException ? <><p className="mt-2 text-xs leading-5 text-slate-600">Use only when policy permits. This does not accept a short code and requires a documented reason.</p><label className="mt-3 grid gap-2 text-sm font-bold">Reason<textarea className="min-h-20 rounded-xl border border-slate-200 bg-white px-3 py-2" onChange={(event) => setExceptionReason(event.target.value)} value={exceptionReason} /></label><Button className="mt-3 w-full" disabled={status === "releasing" || adultName.trim().length < 2 || exceptionReason.trim().length < 3} onClick={() => void release()} variant="danger"><XCircle aria-hidden="true" className="size-4" /> Record exception release</Button></> : null}</div> : null}
+          <p className="border-t border-slate-200 pt-4 text-xs text-slate-600">Credential-free exceptions are unavailable. Use a current authorized pass or stop and follow the approved safeguarding procedure.</p>
         </div>
       </div>
     </Card>

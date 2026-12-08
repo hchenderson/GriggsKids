@@ -3,6 +3,7 @@ import { Timestamp, type DocumentReference, type DocumentSnapshot, type Transact
 import { HttpsError } from "firebase-functions/v2/https";
 
 import { requireActiveMembership } from "./authz.js";
+import { requireCaregiverScope } from "./current-access.js";
 
 export function isCurrentPickupGrant(snapshot: DocumentSnapshot, now: number): boolean {
   const effectiveAt: unknown = snapshot.get("effectiveAt");
@@ -37,7 +38,8 @@ export async function requirePickupGuardian(
   orgRef: DocumentReference,
   childId: string,
   guardianId: string,
-  now: number
+  now: number,
+  serviceId: string
 ) {
   const membership = await requireActiveMembership(transaction, orgRef.collection("members").doc(guardianId), "attendance.read");
   const childRef = orgRef.collection("children").doc(childId);
@@ -50,6 +52,7 @@ export async function requirePickupGuardian(
   if (restriction!.get("releaseBlocked") === true) {
     throw new HttpsError("failed-precondition", "Staff safeguarding review is required before release.");
   }
+  await requireCaregiverScope(transaction, orgRef, access!, childId, guardianId, serviceId, now);
   return { membershipVersion: membership.permissionVersion, grantVersion: access!.get("permissionVersion") as number };
 }
 
@@ -69,7 +72,7 @@ export async function requireCurrentPickupCredential(
     typeof guardianId !== "string" || !guardianId || guardianId.includes("/")) {
     throw new HttpsError("failed-precondition", "Pickup credential is no longer valid. Scan a current pass.");
   }
-  const authority = await requirePickupGuardian(transaction, orgRef, childId, guardianId, now);
+  const authority = await requirePickupGuardian(transaction, orgRef, childId, guardianId, now, credential.ref.parent.parent!.id);
   const versions = credential.get("grantVersions") as Record<string, number> | undefined;
   if (credential.get("membershipVersion") !== authority.membershipVersion || versions?.[childId] !== authority.grantVersion) {
     throw new HttpsError("failed-precondition", "Pickup permissions have changed. Replace the pass and verify again.");

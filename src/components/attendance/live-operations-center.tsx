@@ -47,7 +47,7 @@ export function LiveOperationsCenter() {
     try {
       const next = await getOperationalSnapshotCommand({ organizationId, serviceInstanceId: serviceId });
       setSnapshot(next);
-      setObserved((current) => Object.fromEntries(next.rooms.map((room) => [room.id, current[room.id] ?? room.expectedChildIds.join(", ")])))
+      setObserved((current) => Object.fromEntries(next.rooms.map((room) => [room.id, current[room.id] ?? ""])))
     } catch { setError("The live operational projection is unavailable. Refresh your session and try again."); }
     finally { setBusy(null); }
   }, [organizationId, serviceId]);

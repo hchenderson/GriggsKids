@@ -1,5 +1,24 @@
 # Requirements traceability
 
+## Independent review override — 2026-12-07
+
+[Independent review findings and release evidence](security-review-v0.9.5.md) supersede broader historical completion/verification claims below. Counts are evidence of executed tests, not comprehensive security coverage.
+
+| Requirements | Current discrepancy / required gate |
+| --- | --- |
+| AUTH-002, ORG-002 | SR-09 fixes stale invitation authority; staging MFA is disabled (SR-12), recovery and session policy remain unverified. |
+| FAM-001/002/004/007 | SR-01/02/03/05/07 fix household privacy, grant validity, caregiver scope/atomic revocation and target-revision review. Guardian delegation provenance and named/effective custody restrictions remain open. |
+| FAM-005, CLS-002, ATT-007 | SR-10: activeClassroomId is not maintained by physical transitions/transfers; per-service minimal projections and authoritative archive guards are still required. |
+| PICK-005 | SR-04: credential-free administrative exception disabled. Full-credential manual entry remains supported. SR-13: physical adult identity/copy resistance is not established by a valid QR. |
+| ATT-001/008/010/011 | SR-06/08 tighten closed-service transitions, late release, historical reactivation and current independent headcount review. Closure checklist/reopening policy and full race matrix remain open. |
+| ATT-009, FAM-007, UI-001/002 | SR-17: /family, /families, /families/changes and /operations remain absent from AppShell liveRoutes; components/callables and HTTP 200 are not proof of a usable connected workflow. |
+| SVC-001/002, CLS-001 | SR-14: scheduled future-service activation, DST/local date and transfer/arrival eligibility parity are incomplete. SR-15 fixes Timestamp birth-date evaluation only. |
+| ATT-006, PWA-002 | SR-11/16: all-module session cleanup and uncertain-response/idempotency recovery remain incomplete. |
+| SEC-001/002, OPS-001/002, DEP-002 | Source/emulator review does not replace normal-browser App Check, privileged MFA/recovery, restore, leadership-approved outage/identity policy or physical device/release evidence. |
+
+Do not advance these rows to complete based on this review. The next milestone is Priority 1 authorization projections and operational lifecycle; kiosk/printing is deferred. Live ministry activation is blocked.
+
+
 Audit date: 2026-12-07 (attendance reconciliation and service closure release)
 Current verified application source: `86c0438` on `main`, merged through PR #37 and tagged `v0.9.5-attendance-reconciliation-service-closure`, is the latest merged/deployed checkpoint. Firestore rules/indexes and Functions were deployed to `griggskids-abe36`; App Hosting rollout creation completed and staging HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`.
 Baseline: `7dd9801` / `v0.1.0-foundation`

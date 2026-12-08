@@ -201,13 +201,14 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
   const invitationToken = `${encodedOrganizationId}.${invitationRef.id}.${secret}`;
   const result = { invitationId: invitationRef.id, invitationToken, expiresAt: expiresAt.toISOString(), alreadyCreated: false };
   return db.runTransaction(async (transaction) => {
-    await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
+    const issuer = await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
     const classroomSnapshots = await Promise.all(input.assignedClassroomIds.map((classroomId) => transaction.get(organizationRef.collection("classrooms").doc(classroomId))));
     if (classroomSnapshots.some((snapshot) => !snapshot.exists || snapshot.get("status") !== "active")) throw new HttpsError("failed-precondition", "Every assigned classroom must be active.");
     transaction.create(invitationRef, {
       organizationId: input.organizationId,
+      issuerPermissionVersion: issuer.permissionVersion,
       intendedEmail: normalizedEmail(input.intendedEmail),
       displayName: input.displayName,
       roles: input.roles,
@@ -268,6 +269,7 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
   }
   const db = getFirestore();
   const authUser = await getAuth().getUser(request.auth!.uid);
+  if (!authUser.emailVerified || authUser.disabled) throw new HttpsError("permission-denied", "A currently verified account is required.");
   const email = normalizedEmail(authUser.email ?? String(request.auth!.token.email ?? ""));
   const organizationRef = db.collection("organizations").doc(organizationId);
   const invitationRef = organizationRef.collection("staffInvitations").doc(invitationId);
@@ -280,6 +282,10 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
       transaction.get(memberRef)
     ]);
     if (!invitationSnapshot.exists || invitationSnapshot.get("status") !== "pending") throw new HttpsError("failed-precondition", "This invitation is no longer available.");
+    const organization = await transaction.get(organizationRef);
+    if (organization.get("status") !== "active") throw new HttpsError("permission-denied", "This organization is not active.");
+    const issuer = await requireActiveMembership(transaction, organizationRef.collection("members").doc(String(invitationSnapshot.get("createdBy"))), "organization.members.manage");
+    if (invitationSnapshot.get("issuerPermissionVersion") !== issuer.permissionVersion) throw new HttpsError("failed-precondition", "The inviting authority changed. Request a new invitation.");
     const expiresAt = invitationSnapshot.get("expiresAt") as Timestamp | undefined;
     if (!expiresAt || expiresAt.toMillis() <= Date.now()) {
       transaction.update(invitationRef, { status: "expired", expiredAt: FieldValue.serverTimestamp() });

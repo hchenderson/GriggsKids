@@ -23,6 +23,10 @@ function requireRoomScope(membership: Membership, classroomId: string): void {
   }
 }
 
+function rosterVersion(snapshots: DocumentSnapshot[], classroomId: string): string {
+  return JSON.stringify(snapshots.filter((item) => item.get("classroomId") === classroomId).map((item) => [item.id, item.get("revision")]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+}
+
 function idsForRoom(snapshots: DocumentSnapshot[], classroomId: string): string[] {
   return snapshots
     .filter((snapshot) => snapshot.get("classroomId") === classroomId)
@@ -54,10 +58,11 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
       transaction.get(operationRef),
       transaction.get(serviceRef),
       transaction.get(headcountRef),
-      transaction.get(serviceRef.collection("attendance").where("state", "in", ["present", "pickup_requested"]).limit(500))
+      transaction.get(serviceRef.collection("attendance").where("classroomId", "==", input.classroomId).where("state", "in", ["present", "pickup_requested"]).limit(501))
     ]);
     if (operation.exists) return operation.get("result") as Record<string, unknown>;
-    if (!service.exists || service.get("status") === "cancelled") throw new HttpsError("not-found", "The service is unavailable.");
+    if (!service.exists || ["cancelled", "closed"].includes(service.get("status"))) throw new HttpsError("not-found", "The service is unavailable.");
+    if (attendance.size > 500) throw new HttpsError("resource-exhausted", "Roster exceeds the supported headcount size.");
     const expectedChildIds = idsForRoom(attendance.docs, input.classroomId);
     const observed = [...new Set(input.observedChildIds)].sort();
     const unexpected = [...new Set(input.unexpectedChildIds)].sort();
@@ -74,13 +79,14 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
       missingChildIds: missing,
       unexpectedChildIds: unexpected,
       discrepancy,
-      status: discrepancy ? "submitted" : "resolved",
+      status: discrepancy || (current.exists && current.get("status") !== "resolved") ? "submitted" : "resolved",
       revision
     };
     const now = FieldValue.serverTimestamp();
     transaction.set(headcountRef, {
       organizationId: input.organizationId,
       ...result,
+      rosterVersion: rosterVersion(attendance.docs, input.classroomId),
       note: input.note,
       recordedBy: uid,
       recordedAt: now,
@@ -89,6 +95,7 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
     transaction.create(headcountRef.collection("history").doc(input.idempotencyKey), {
       organizationId: input.organizationId,
       ...result,
+      rosterVersion: rosterVersion(attendance.docs, input.classroomId),
       note: input.note,
       recordedBy: uid,
       recordedAt: now
@@ -122,12 +129,15 @@ export const reconcileClassroomHeadcount = onCall(callableOptions, async (reques
   const operationRef = serviceRef.collection("attendanceOperations").doc(input.idempotencyKey);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(uid), "attendance.override");
-    await requireFeatureEnabled(transaction, organizationRef, "reporting");
+    await requireFeatureEnabled(transaction, organizationRef, "check_in");
     const [operation, headcount] = await Promise.all([transaction.get(operationRef), transaction.get(headcountRef)]);
     if (operation.exists) return operation.get("result") as Record<string, unknown>;
     if (!headcount.exists) throw new HttpsError("not-found", "No headcount is awaiting reconciliation.");
     const revision = Number(headcount.get("revision")) || 0;
     if (revision !== input.expectedRevision) throw new HttpsError("aborted", "The headcount changed. Refresh before reviewing.");
+    if (headcount.get("recordedBy") === uid) throw new HttpsError("permission-denied", "A different authorized administrator must review this headcount.");
+    const attendance = await transaction.get(serviceRef.collection("attendance").where("classroomId", "==", input.classroomId).where("state", "in", ["present", "pickup_requested"]).limit(501));
+    if (attendance.size > 500 || headcount.get("rosterVersion") !== rosterVersion(attendance.docs, input.classroomId)) throw new HttpsError("aborted", "The roster changed. Record a new physical headcount before review.");
     const now = FieldValue.serverTimestamp();
     const result = { serviceInstanceId: input.serviceInstanceId, classroomId: input.classroomId, status: input.resolution, revision: revision + 1 };
     transaction.update(headcountRef, { status: input.resolution, revision: revision + 1, resolutionNote: input.note, resolvedBy: uid, resolvedAt: now, updatedAt: now });
@@ -153,12 +163,13 @@ export const getOperationalSnapshot = onCall(callableOptions, async (request) =>
   const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
   const [service, attendance, classrooms, headcounts, corrections, assistance] = await Promise.all([
     serviceRef.get(),
-    serviceRef.collection("attendance").limit(250).get(),
-    organizationRef.collection("classrooms").limit(100).get(),
-    serviceRef.collection("classroomHeadcounts").limit(100).get(),
-    serviceRef.collection("attendanceCorrectionRequests").where("status", "==", "pending").limit(100).get(),
-    organizationRef.collection("parentAssistanceRequests").where("serviceInstanceId", "==", serviceInstanceId).where("status", "in", ["open", "acknowledged", "escalated"]).limit(50).get()
+    serviceRef.collection("attendance").limit(251).get(),
+    organizationRef.collection("classrooms").limit(101).get(),
+    serviceRef.collection("classroomHeadcounts").limit(101).get(),
+    serviceRef.collection("attendanceCorrectionRequests").where("status", "==", "pending").limit(101).get(),
+    organizationRef.collection("parentAssistanceRequests").where("serviceInstanceId", "==", serviceInstanceId).where("status", "in", ["open", "acknowledged", "escalated"]).limit(51).get()
   ]);
+  if (attendance.size > 250 || classrooms.size > 100 || headcounts.size > 100 || corrections.size > 100 || assistance.size > 50) throw new HttpsError("resource-exhausted", "This service exceeds the supported operations projection size. Use supervised reconciliation.");
   if (!service.exists) throw new HttpsError("not-found", "The service was not found.");
   const allowedRooms = new Set(isAdmin(membership) ? classrooms.docs.map((room) => room.id) : membership.assignedClassroomIds);
   const roster = attendance.docs.filter((child) => allowedRooms.has(String(child.get("classroomId")))).map((child) => ({ childId: child.id, state: String(child.get("state")), classroomId: child.get("classroomId") ?? null, revision: Number(child.get("revision")) || 0 }));

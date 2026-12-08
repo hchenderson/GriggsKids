@@ -70,6 +70,15 @@ service cloud.firestore {
           && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
     }
 
+    function hasHouseholdAccess(orgId, householdId) {
+      let path = /databases/$(database)/documents/organizations/$(orgId)/households/$(householdId)/access/$(request.auth.uid);
+      return activeMember(orgId) && exists(path)
+        && get(path).data.status == 'active'
+        && get(path).data.recordViewAllowed == true
+        && (!('effectiveAt' in get(path).data) || get(path).data.effectiveAt == null || get(path).data.effectiveAt <= request.time)
+        && (!('expiresAt' in get(path).data) || get(path).data.expiresAt == null || get(path).data.expiresAt > request.time);
+    }
+
     function assignedRosterStaff(orgId, classroomId) {
       return isOrgAdmin(orgId)
         || (hasRole(orgId, ['teacher', 'volunteer'])
@@ -150,8 +159,7 @@ service cloud.firestore {
 
       match /households/{householdId} {
         allow get: if isOrgAdmin(orgId)
-          || (activeMember(orgId)
-            && exists(/databases/$(database)/documents/organizations/$(orgId)/households/$(householdId)/access/$(request.auth.uid)));
+          || hasHouseholdAccess(orgId, householdId);
         allow list: if isOrgAdmin(orgId) || hasGrant(orgId, 'families.read');
         allow create, update, delete: if false;
 
@@ -245,7 +253,9 @@ service cloud.firestore {
 
       match /parentAssistanceRequests/{requestId} {
         allow get, list: if (activeMember(orgId)
-            && request.auth.uid in resource.data.recipientUserIds)
+            && request.auth.uid in resource.data.recipientUserIds
+            && (hasChildAccess(orgId, resource.data.childId, 'recordViewAllowed')
+              || hasChildAccess(orgId, resource.data.childId, 'emergencyContactAllowed')))
           || assignedAssistanceStaff(orgId, resource.data.classroomId)
           || hasGrant(orgId, 'assistance.read');
         allow create, update, delete: if false;

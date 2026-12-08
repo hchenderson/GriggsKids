@@ -1,5 +1,10 @@
 # Security and safeguarding
 
+## Independent review checkpoint — 2026-12-07
+
+See [security-review-v0.9.5.md](security-review-v0.9.5.md) for current defects, remediation and verification limits. Read-only staging inspection confirms Firestore/Storage App Check ENFORCED, administrative MFA DISABLED, PITR DISABLED, dedicated business/pickup runtime identities and residual legacy Editor grants. Normal supported-browser/physical acceptance and restore remain open. Credential-free administrative release is disabled; manual entry of a full authorized credential remains available. Historical risk/verification statements below are not production certification.
+
+
 Synthetic provisioning is an explicit operator action limited to the approved staging project. It refuses unrelated existing users/organizations and emulator overrides, uses create-only atomic Firestore writes, and never resets passwords or re-enables existing disabled users. Credential manifests are exclusive-created, symlink-rejected and owner-only 0600; no values are logged. Synthetic email verification bypass is confined to invented `.invalid` fixture accounts and is not evidence of real verification/recovery delivery. Service-account address correction preserves the same least-privilege roles; no permission expansion is used to fix the CLI's shorthand failure.
 
 2026-12-05 staging IAM: dedicated business and pickup runtime identities have only database-conditioned `datastore.user` on `(default)` and App Check token verification. Only pickup identity can read the application pepper, generated directly in Secret Manager; zero user-managed keys. Source pins identities and only three credential callables bind the pepper; context reads do not. Artifact tests assert identity/secret isolation. Runtime/API evidence remains required after deployment; Admin SDK still bypasses client rules, so per-command authorization remains mandatory.

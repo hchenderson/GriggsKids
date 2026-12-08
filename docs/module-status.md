@@ -1,5 +1,10 @@
 # Module status
 
+## Independent review correction — 2026-12-07
+
+The [independent review](security-review-v0.9.5.md) supersedes historical readiness claims below. Confirmed release/privacy defects were found despite the previous green suite; focused remediation and exact verification are recorded there. In configured mode, AppShell still guards /family, /families, /families/changes and /operations as unfinished, so the existence of their components and callable tests must not be described as completed live integration. Independent/current headcount review and caregiver service scope were also incomplete in `86c0438` and are hardened in this review. Continue Priority 1 security/operational completion; defer kiosk/printing and live activation.
+
+
 ## Attendance reconciliation and service closure — 2026-12-07
 
 Verified at `86c0438`, merged through PR #37, tagged `v0.9.5-attendance-reconciliation-service-closure`, and deployed to the existing staging backend/App Hosting rollout. The operational slice now has server-backed `/operations` visibility, normal classroom headcount records/history, independent headcount reconciliation, and closure safeguards for active emergencies and unresolved headcounts. The existing attendance-correction two-person workflow remains authoritative for attendance amendments. Family change requests now have an administrative queue and a narrow approval command; unsupported guardian, custody, caregiver, pickup, medical, and sensitive changes are not approved by the generic queue.

@@ -1,5 +1,12 @@
 # Phase III handoff
 
+## Independent security review — 2026-12-07
+
+Read [security-review-v0.9.5.md](security-review-v0.9.5.md) before using older checkpoint claims. Reviewed application `86c0438` and documentation `8a84032`; remote main had no subsequent application change. The review records 3 Critical, 10 High, 5 Medium, 1 Low and 3 Informational findings. Eight new callable exploit regressions failed while all 28 original workflows passed. Focused fixes address household disclosure/revocation, service-scoped caregivers, unsafe manual release, stale family approval, closed/late attendance transitions, multi-child revocation, headcount review and invitation authority. Detailed status, coverage and release evidence are in the review.
+
+Continue with **Priority 1 authorization projections and operational lifecycle**, not kiosk/printing. Remaining blockers include roster/private-data projection drift, shared-device session boundaries, future-service activation and transfer policy, retry recovery, connected family/operations route guards, MFA, copied-pass adult identity, backup/restore, normal-provider App Check and physical acceptance. Credential-free manual release is intentionally unavailable; old staff invitations need reissue, and old headcounts need a fresh observation before review. Real ministry operation remains prohibited.
+
+
 ## Attendance reconciliation and service-closure checkpoint — 2026-12-07
 
 This verified milestone is application commit `86c0438`, merged through PR #37 and tagged `v0.9.5-attendance-reconciliation-service-closure`. It extends `be37b30` with a server-authoritative live operations projection, revisioned ordinary classroom headcounts, administrative headcount reconciliation, stronger service-closure gates, and a specialized family-change review command/queue. New callable endpoints are `getOperationalSnapshot`, `recordClassroomHeadcount`, `reconcileClassroomHeadcount`, and `reviewFamilyChangeRequest`. Headcounts preserve attendance state and history; discrepancies remain open until an authorized administrator resolves them. Service closure refuses active supervision, pending attendance corrections, unresolved headcounts, and active emergency operations.
