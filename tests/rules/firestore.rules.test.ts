@@ -339,7 +339,9 @@ describe("organization isolation rules", () => {
     const db = environment
       .authenticatedContext("teacher-1", { email_verified: true })
       .firestore();
-    await assertSucceeds(getDoc(doc(db, "organizations/org-a/children/child-1")));
+    // Staff receive child names through the server-authorized classroom projection;
+    // the broad child document is no longer directly readable by classroom staff.
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-1")));
     await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
     await assertFails(
       getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-2"))
@@ -352,20 +354,13 @@ describe("organization isolation rules", () => {
       .authenticatedContext("volunteer-1", { email_verified: true })
       .firestore();
     await assertFails(getDoc(doc(db, "organizations/org-a/children/child-1")));
-    await assertSucceeds(getDoc(doc(db, "organizations/org-a/children/child-2")));
+    // Volunteers likewise use role-scoped projections and cannot read child profiles.
+    await assertFails(getDoc(doc(db, "organizations/org-a/children/child-2")));
     await assertFails(
       getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-1"))
     );
     await assertSucceeds(
       getDoc(doc(db, "organizations/org-a/serviceInstances/service-1/attendance/child-2"))
-    );
-    await assertSucceeds(
-      getDocs(
-        query(
-          collection(db, "organizations/org-a/children"),
-          where("activeClassroomId", "==", "room-b")
-        )
-      )
     );
     await assertSucceeds(
       getDocs(

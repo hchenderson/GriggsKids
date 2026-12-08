@@ -16,6 +16,8 @@
     "dev:next": "npm run build -w @griggs-kids/domain && next dev",
     "dev:local": "node scripts/run-local-dev.mjs",
     "reset:local": "node scripts/reset-local-emulator.mjs",
+    "inspect:auth-safe": "node scripts/safe-auth-inspection.mjs",
+    "rotate:staging-test-credentials": "node scripts/rotate-staging-test-credentials.mjs",
     "build": "npm run build -w @griggs-kids/domain && next build",
     "start": "next start",
     "lint": "eslint . --max-warnings=0",

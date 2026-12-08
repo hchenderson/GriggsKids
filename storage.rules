@@ -69,7 +69,7 @@ service firebase.storage {
     }
 
     match /organizations/{orgId}/children/{childId}/profile/{fileName} {
-      allow read: if isOrgAdmin(orgId) || assignedTeacher(orgId, childId) || hasChildAccess(orgId, childId);
+      allow read: if isOrgAdmin(orgId) || hasChildAccess(orgId, childId);
       // Profile images require the same metadata-removal and derivative pipeline as
       // community photographs. Clients cannot bypass that processor.
       allow write: if false;

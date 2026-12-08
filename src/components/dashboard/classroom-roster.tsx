@@ -27,7 +27,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured
 } from "@/lib/firebase/client";
-import { transferAttendanceCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { getClassroomRosterCommand, transferAttendanceCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
 
 const stateLabels: Record<AttendanceState, string> = {
   pre_checked_in: "Pre-checked",
@@ -77,6 +77,8 @@ function LiveClassroomRoster() {
       setRoles([]);
       setRooms([]);
       setService(null);
+      setRowsByRoom({});
+      setNames({});
       if (!user) return;
       stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
         if (!member.exists() || member.get("status") !== "active") return;
@@ -109,11 +111,20 @@ function LiveClassroomRoster() {
       stops.push(onSnapshot(query(attendance, where("classroomId", "==", room.id)), (snapshot) => {
         setRowsByRoom((current) => ({ ...current, [room.id]: snapshot.docs.map((item) => ({ childId: item.id, preferredName: "Child", classroomId: room.id, state: String(item.get("state") ?? "checked_in") as AttendanceState, revision: Number(item.get("revision") ?? 0) })) }));
       }, () => setError("The live classroom roster is unavailable.")));
-      stops.push(onSnapshot(query(collection(db, "organizations", organizationId, "children"), where("activeClassroomId", "==", room.id)), (snapshot) => {
-        setNames((current) => ({ ...current, ...Object.fromEntries(snapshot.docs.map((item) => [item.id, String(item.get("preferredName") ?? "Child")])) }));
-      }, () => setError("Child roster details are unavailable.")));
     }
     return () => stops.forEach((stop) => stop());
+  }, [organizationId, service, userId, visibleRooms]);
+
+  useEffect(() => {
+    if (!organizationId || !service || !userId || visibleRooms.length === 0) return;
+    let cancelled = false;
+    void Promise.all(visibleRooms.map((room) => getClassroomRosterCommand({ organizationId, serviceInstanceId: service.id, classroomId: room.id })))
+      .then((projections) => {
+        if (cancelled) return;
+        setNames(Object.fromEntries(projections.flatMap((projection) => projection.rows.map((row) => [row.childId, row.preferredName]))));
+      })
+      .catch(() => { if (!cancelled) setError("The authorized roster projection is unavailable."); });
+    return () => { cancelled = true; };
   }, [organizationId, service, userId, visibleRooms]);
 
   useEffect(() => {

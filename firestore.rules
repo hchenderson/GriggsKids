@@ -131,15 +131,9 @@ service cloud.firestore {
       }
 
       match /children/{childId} {
-        allow get: if assignedToChild(orgId, childId)
-          || (resource.data.activeClassroomId is string
-            && assignedRosterStaff(orgId, resource.data.activeClassroomId))
-          || hasGrant(orgId, 'children.read')
+        allow get: if hasGrant(orgId, 'children.read')
           || hasChildAccess(orgId, childId, 'recordViewAllowed');
-        allow list: if assignedToChild(orgId, childId)
-          || (resource.data.activeClassroomId is string
-            && assignedRosterStaff(orgId, resource.data.activeClassroomId))
-          || hasGrant(orgId, 'children.read');
+        allow list: if hasGrant(orgId, 'children.read');
         allow create, update, delete: if false;
 
         match /access/{uid} {
@@ -150,7 +144,6 @@ service cloud.firestore {
 
         match /private/{recordType} {
           allow read: if isOrgAdmin(orgId)
-            || (recordType == 'medical' && assignedToChild(orgId, childId))
             || hasGrant(orgId, 'children.sensitive.read')
             || hasChildAccess(orgId, childId, 'sensitiveInfoAllowed');
           allow write: if false;

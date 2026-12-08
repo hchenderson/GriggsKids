@@ -1,5 +1,17 @@
 # Phase III handoff
 
+## Security remediation checkpoint — 2026-12-08
+
+The current working tree extends the merged `v0.9.6-security-hardening` checkpoint (`6b86819`, PR #38, rollout `build-2026-12-08-001`). This is an uncommitted, recoverable remediation slice; do not treat it as released until focused tests, CI, merge, and staging deployment complete.
+
+The authoritative register is [security-remediation-register.md](security-remediation-register.md). SR-22 is partially contained but remains open: the documented incident category is Firebase Auth/Identity Platform hash-configuration metadata; no sensitive values are reproduced, and no individual hashes/salts/tokens/OAuth/service-account keys were found in the controlled local inspection. The safe metadata inspector and synthetic staging credential-rotation command are present, but the authorized provider path still rejects the rotation request after the existing Identity Toolkit API was enabled. Operator/provider follow-up is required; no staging password or protected local manifest was changed by that attempt.
+
+Current implementation work includes server-authorized classroom roster projections, removal of broad direct child-profile reads for classroom staff, session-boundary cleanup on auth/membership changes, idempotent scheduled service activation, service-date transfer eligibility, and stable staff-checkout operation keys. New operational documentation covers copied-pass identity procedure and backup/restore readiness. No kiosk/printing work has begun.
+
+Exact next task: run the affected rules/integration/browser regression checks, fix only findings exposed by those checks, then update this checkpoint with the final commit, PR, release, and staging evidence. Keep SR-12, SR-13, SR-18, SR-19, SR-20, SR-22 and physical acceptance gates open unless actual evidence changes their status.
+
+Focused evidence now complete on the working tree: 42 unit tests, 34 Firestore/Storage rules tests, 39 callable integration workflows, 42 desktop/mobile Playwright and axe checks, typecheck, lint, production build, Functions build/package, and the isolated Functions artifact/App Check boundary suite. The first parallel browser attempt was discarded as a `.next` build race; the sequential single-worker rerun passed 42/42.
+
 ## Independent security review — 2026-12-07
 
 Read [security-review-v0.9.5.md](security-review-v0.9.5.md) before using older checkpoint claims. Reviewed application `86c0438` and documentation `8a84032`; remote main had no subsequent application change. The review records 3 Critical, 11 High, 4 Medium, 1 Low and 3 Informational findings. Eight new callable exploit regressions failed while all 28 original workflows passed. Focused fixes address household disclosure/revocation, service-scoped caregivers, unsafe manual release, stale family approval, closed/late attendance transitions, multi-child revocation, headcount review and invitation authority. Detailed status, coverage and release evidence are in the review.

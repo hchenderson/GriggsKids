@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { permissionsForRoles, roles as roleValues, type FeatureFlags, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
-import { onAuthStateChanged } from "firebase/auth";
+import { onIdTokenChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import {
@@ -38,6 +38,7 @@ import { LogoMark } from "@/components/ui/logo-mark";
 import { allFeaturesEnabled, demoOrganization } from "@/lib/demo-data";
 import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
+import { advanceSessionBoundary } from "@/lib/firebase/session-boundary";
 
 type NavItem = {
   label: string;
@@ -162,7 +163,7 @@ function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: ()
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families/registrations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -175,12 +176,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!organizationId) { setPermissions(new Set()); return; }
     const { auth, db } = getFirebaseServices();
     let stopMembership: (() => void) | undefined;
+    let previousMembershipActive: boolean | null = null;
     const stopOrganization = onSnapshot(doc(db, "organizations", organizationId), (organization) => {
       const stored = organization.get("features") as Partial<FeatureFlags> | undefined;
       setFeatures(organization.get("featureFlagsConfigured") === true ? { ...allFeaturesEnabled, ...stored } : allFeaturesEnabled);
     }, () => setFeatures(allFeaturesEnabled));
-    const stopAuth = onAuthStateChanged(auth, (user) => {
+    let previousUid: string | null = null;
+    const stopAuth = onIdTokenChanged(auth, (user) => {
       stopMembership?.();
+      const nextUid = user?.uid ?? null;
+      if (previousUid !== null && previousUid !== nextUid) advanceSessionBoundary(nextUid ? "account-switched" : "signed-out");
+      previousUid = nextUid;
+      previousMembershipActive = null;
       if (!user) { setPermissions(new Set()); return; }
       stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
         const roles = (member.get("roles") as Role[] | undefined) ?? [];
@@ -188,8 +195,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         const validRoles = roles.filter((role): role is Role => roleValues.includes(role as Role));
         const next = permissionsForRoles(validRoles);
         for (const permission of additional) next.add(permission);
-        setPermissions(member.get("status") === "active" ? next : new Set());
-      }, () => setPermissions(new Set()));
+        const active = member.get("status") === "active";
+        setPermissions(active ? next : new Set());
+        if (previousMembershipActive === true && !active) advanceSessionBoundary("membership-revoked");
+        previousMembershipActive = active;
+      }, () => { setPermissions(new Set()); if (previousMembershipActive === true) advanceSessionBoundary("membership-unavailable"); previousMembershipActive = false; });
     });
     return () => { stopAuth(); stopMembership?.(); stopOrganization(); };
   }, [connected]);
@@ -201,6 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSessionError(null);
     try {
       if (isFirebaseConfigured()) await signOut(getFirebaseServices().auth);
+      advanceSessionBoundary("signed-out");
       // A full navigation discards every mounted module's in-memory private state.
       window.location.replace("/sign-in");
     } catch {

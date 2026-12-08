@@ -1,5 +1,11 @@
 # Requirements traceability
 
+## Security remediation override — 2026-12-08
+
+The documented review backlog remains authoritative. Current remediation status is tracked in [security-remediation-register.md](security-remediation-register.md). This working slice addresses the independently actionable portions of SR-10, SR-11, SR-14, SR-16, and SR-17, while SR-12, SR-13, SR-18, SR-19, SR-20, and SR-22 retain their provider, operator, policy, independent-verification, or physical gates. No requirement is promoted to fully verified solely from source changes.
+
+The next evidence gate is the focused rules/callable/browser regression run for roster privacy, account/session boundaries, scheduled activation, service-date transfer eligibility, and uncertain-response retry recovery. Kiosk/printing remains deferred.
+
 ## Independent review override — 2026-12-07
 
 [Independent review findings and release evidence](security-review-v0.9.5.md) supersede broader historical completion/verification claims below. Counts are evidence of executed tests, not comprehensive security coverage.

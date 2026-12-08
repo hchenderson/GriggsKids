@@ -1220,6 +1220,13 @@ describe("callable safeguarding workflows", () => {
     });
     await serviceRef.set({ status: "open" });
     for (const childId of ["child-a", "child-b"]) {
+      await organizationRef.collection("children").doc(childId).set({
+        organizationId,
+        childId,
+        preferredName: childId,
+        status: "active",
+        householdIds: []
+      });
       await serviceRef
         .collection("attendance")
         .doc(childId)

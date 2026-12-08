@@ -25,7 +25,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured
 } from "@/lib/firebase/client";
-import { transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { getClassroomRosterCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
 
 type LiveQueueRow = {
   childId: string;
@@ -52,6 +52,7 @@ function LiveCheckInConsole() {
   const [serviceId, setServiceId] = useState("");
   const [rooms, setRooms] = useState<Array<{ id: string; name: string }>>([]);
   const [rows, setRows] = useState<LiveQueueRow[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [queryText, setQueryText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +67,7 @@ function LiveCheckInConsole() {
     const stopAuth = onAuthStateChanged(auth, (user) => {
       stopMembership?.(); stopServices?.(); stopRooms?.();
       setUserId(user?.uid ?? null); setRows([]); setServices([]); setRooms([]);
+      setNames({});
       setAssignedRoomIds([]); setAdmin(false); setServiceId("");
       if (!user) return;
       stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
@@ -98,7 +100,6 @@ function LiveCheckInConsole() {
     const { db } = getFirebaseServices();
     const stops: Array<() => void> = [];
     const rowsByRoom = new Map<string, LiveQueueRow[]>();
-    const names = new Map<string, string>();
     const publish = () => setRows(Array.from(rowsByRoom.values()).flat().sort((a, b) => a.preferredName.localeCompare(b.preferredName)));
     for (const room of visibleRooms) {
       const attendance = collection(db, "organizations", organizationId, "serviceInstances", serviceId, "attendance");
@@ -106,18 +107,25 @@ function LiveCheckInConsole() {
         rowsByRoom.set(room.id, snapshot.docs.flatMap((item) => {
           const state = String(item.get("state") ?? "") as LiveQueueRow["state"];
           if (!["pre_checked_in", "checked_in", "present", "pickup_requested"].includes(state)) return [];
-          return [{ childId: item.id, preferredName: names.get(item.id) ?? "Child", classroomId: room.id, classroomName: room.name, state, revision: Number(item.get("revision") ?? 0) }];
+          return [{ childId: item.id, preferredName: "Child", classroomId: room.id, classroomName: room.name, state, revision: Number(item.get("revision") ?? 0) }];
         }));
         publish();
       }, () => setError("The live arrival queue is unavailable.")));
-      stops.push(onSnapshot(query(collection(db, "organizations", organizationId, "children"), where("activeClassroomId", "==", room.id)), (snapshot) => {
-        for (const item of snapshot.docs) names.set(item.id, String(item.get("preferredName") ?? item.get("legalName") ?? "Child"));
-        for (const current of rowsByRoom.values()) for (const row of current) row.preferredName = names.get(row.childId) ?? row.preferredName;
-        publish();
-      }, () => setError("Child roster details are unavailable.")));
     }
     return () => stops.forEach((stop) => stop());
   }, [admin, assignedRoomIds, organizationId, serviceId, userId, visibleRooms]);
+
+  useEffect(() => {
+    if (!organizationId || !userId || !serviceId || visibleRooms.length === 0) return;
+    let cancelled = false;
+    void Promise.all(visibleRooms.map((room) => getClassroomRosterCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id })))
+      .then((projections) => {
+        if (cancelled) return;
+        setNames(Object.fromEntries(projections.flatMap((projection) => projection.rows.map((row) => [row.childId, row.preferredName]))));
+      })
+      .catch(() => { if (!cancelled) setError("The authorized roster projection is unavailable."); });
+    return () => { cancelled = true; };
+  }, [organizationId, serviceId, userId, visibleRooms]);
 
   async function advance(row: LiveQueueRow) {
     if (!organizationId || !serviceId || busy || !["pre_checked_in", "checked_in"].includes(row.state)) return;
@@ -131,7 +139,7 @@ function LiveCheckInConsole() {
   }
 
   if (!userId || visibleRooms.length === 0) return <Card className="p-6 text-sm text-slate-600">No assigned live check-in rooms are available for this account.</Card>;
-  const filteredRows = rows.filter((row) => `${row.preferredName} ${row.classroomName}`.toLowerCase().includes(queryText.toLowerCase()));
+  const filteredRows = rows.map((row) => ({ ...row, preferredName: names[row.childId] ?? row.preferredName })).filter((row) => `${row.preferredName} ${row.classroomName}`.toLowerCase().includes(queryText.toLowerCase()));
   return <div className="space-y-5">
     <Card className="p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-extrabold">Live arrival queue</h2><Badge tone="success">Firestore live</Badge></div><p className="mt-1 text-sm text-slate-500">Pre-check-in is not physical attendance. Every transition is reauthorized by the server.</p></div><label className="grid gap-2 text-sm font-bold">Service<select className="min-h-11 rounded-xl border border-slate-200 bg-white px-3" onChange={(event) => setServiceId(event.target.value)} value={serviceId}>{services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.status}</option>)}</select></label></div>
