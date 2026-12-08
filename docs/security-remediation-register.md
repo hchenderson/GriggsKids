@@ -28,22 +28,22 @@ The provider-supported guidance is to limit hash-configuration access to tightly
 
 ## Finding status
 
-| ID | Severity | Current status | Evidence / limitation | Blocks kiosk? | Blocks production? |
-|---|---|---|---|---|---|
-| SR-01–SR-09 | Critical/High | Remediated and regression-tested | `v0.9.6-security-hardening`, prior CI and security suites; independent re-verification remains separate | No | Yes until release review |
-| SR-10 | High | Partially remediated | Server classroom roster projection and staff child-document isolation added; physical-attendance projection drift and emergency snapshot parity remain | No | Yes |
-| SR-11 | High | Partially remediated | Session-boundary remount and app-key cleanup added; deployed/browser and service-worker persistence review remains | No | Yes |
-| SR-12 | High | Open; awaiting provider/operator decision | MFA and recovery posture require supported Firebase configuration and physical enrollment/recovery procedures | No | Yes |
-| SR-13 | High | Awaiting physical acceptance/policy | Software requires credential plus receiving-adult confirmation; church identity-verification procedure is documented separately | No | Yes |
-| SR-14 | High | Partially remediated | Idempotent scheduled activation and transfer-policy checks added; DST/late-policy and deployed scheduler evidence remain | No | Yes |
-| SR-15 | High | Remediated and regression-tested | Included in `v0.9.6-security-hardening`; independent re-verification remains separate | No | Yes until release review |
-| SR-16 | Medium | Partially remediated | Staff checkout retries now reuse operation keys; full operation-key matrix and response-loss tests remain | No | Yes |
-| SR-17 | Medium | Remediated and regression-tested | Live route allowlist and server projections added; connected role acceptance remains open | No | Yes until acceptance |
-| SR-18 | Medium | Open; operator follow-up | Recovery runbook added; usable backup/restore rehearsal and IAM/logging review remain | No | Yes |
-| SR-19 | Informational | Awaiting independent verification | Normal supported-browser App Check acceptance remains open | No | Yes until acceptance |
-| SR-20 | Low | Open | Invitation-token retention and CI action pinning remain | No | Yes |
-| SR-21 | Informational | Remediated and regression-tested | Checkpoint documentation corrected; independent review may still identify stale claims | No | No |
-| SR-22 | Informational | Partially contained; awaiting operator/provider | See containment section above; no values reproduced | No | Yes |
+| ID | Severity | Current status | Remediation commit | Verification evidence | Remaining limitation / external dependency | Blocks kiosk? | Blocks production? |
+|---|---|---|---|---|---|---|---|
+| SR-01–SR-09 | Critical/High | Remediated and regression-tested | `6b86819` | Prior CI/security suites; current 42/34/39/42 regression suites | Independent re-verification remains separate | No | Yes until release review |
+| SR-10 | High | Partially remediated | `9ba1003` | Scoped roster callable, child/profile rule tests, 34 rules and 39 callable tests | Physical-attendance projection drift and emergency snapshot parity remain; deployed role verification needed | No | Yes |
+| SR-11 | High | Partially remediated | `9ba1003` | Session-boundary code, 42 browser/axe checks, account-switch cleanup path | Deployed/browser and service-worker persistence review remains | No | Yes |
+| SR-12 | High | Open; awaiting provider/operator decision | — | Provider capability reviewed; no unsafe recovery bypass added | MFA/recovery configuration and physical enrollment/recovery procedure require operator/provider decision | No | Yes |
+| SR-13 | High | Awaiting physical acceptance/policy | `9ba1003` | Software requires full credential plus receiving-adult confirmation; procedure documented | Church must approve adult identity and exceptional-release procedure; physical rehearsal outstanding | No | Yes |
+| SR-14 | High | Partially remediated | `9ba1003` | Idempotent scheduled activation and transfer policy checks; 39 callable tests | DST/late-policy breadth and deployed scheduler evidence remain | No | Yes |
+| SR-15 | High | Remediated and regression-tested | `6b86819` | Prior CI/security suites; current regression suite | Independent re-verification remains separate | No | Yes until release review |
+| SR-16 | Medium | Partially remediated | `9ba1003` | Stable staff checkout operation keys; 39 callable and 42 browser tests | Full operation-key matrix and response-loss tests for every consequential command remain | No | Yes |
+| SR-17 | Medium | Remediated and regression-tested | `9ba1003` | Route allowlist, server projections, 42 browser/axe checks | Connected deployed role acceptance remains open | No | Yes until acceptance |
+| SR-18 | Medium | Open; operator follow-up | `9ba1003` | Recovery runbook added; no destructive restore performed | Usable backup/restore rehearsal, IAM review, logging/retention and monitoring remain | No | Yes |
+| SR-19 | Informational | Awaiting independent verification | — | App Check boundary suite rejects missing/invalid/replayed attestations | Normal supported-browser App Check acceptance remains open | No | Yes until acceptance |
+| SR-20 | Low | Open | — | No token value collected; source review remains the evidence | Invitation-token retention and CI action pinning remain | No | Yes |
+| SR-21 | Informational | Remediated and regression-tested | `9ba1003`, `013a11a` | Handoff, module, traceability, deployment and register checkpoints corrected | Future review may identify stale claims | No | No |
+| SR-22 | Informational | Partially contained; awaiting operator/provider | `9ba1003` | Safe inspector/rotation tooling and redacted local inspection; provider rejection recorded | Operator must rotate synthetic accounts or obtain provider-supported disposition; incident evidence remains sensitive | No | Yes |
 
 ## Readiness
 
