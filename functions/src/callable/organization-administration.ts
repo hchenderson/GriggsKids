@@ -14,6 +14,7 @@ import { getAuth } from "firebase-admin/auth";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -77,6 +78,8 @@ export const saveOrganizationSettings = onCall(callableOptions, async (request) 
   const db = getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const operationRef = organizationRef.collection("organizationOperations").doc(input.idempotencyKey);
+  const command = "save_organization_settings";
+  const hash = requestHash(request.auth!.uid, command, input);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.settings.manage");
     const [organizationSnapshot, existingOperation] = await Promise.all([
@@ -86,7 +89,7 @@ export const saveOrganizationSettings = onCall(callableOptions, async (request) 
     if (!organizationSnapshot.exists || organizationSnapshot.get("status") !== "active") {
       throw new HttpsError("failed-precondition", "This organization is not active.");
     }
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     const result = { organizationId: input.organizationId, revision: Number(organizationSnapshot.get("revision") ?? 0) + 1, alreadySaved: false };
     transaction.set(organizationRef, {
       name: settings.organizationName,
@@ -100,6 +103,8 @@ export const saveOrganizationSettings = onCall(callableOptions, async (request) 
     }, { merge: true });
     transaction.create(operationRef, {
       organizationId: input.organizationId,
+      command,
+      requestHash: hash,
       actorId: request.auth!.uid,
       result,
       createdAt: FieldValue.serverTimestamp()
@@ -131,6 +136,8 @@ export const updateStaffMembership = onCall(callableOptions, async (request) => 
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const memberRef = organizationRef.collection("members").doc(input.targetUserId);
   const operationRef = organizationRef.collection("memberOperations").doc(input.idempotencyKey);
+  const command = "update_staff_membership";
+  const hash = requestHash(request.auth!.uid, command, input);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
     const [memberSnapshot, existingOperation, assignedClassroomSnapshots] = await Promise.all([
@@ -138,7 +145,7 @@ export const updateStaffMembership = onCall(callableOptions, async (request) => 
       transaction.get(operationRef),
       Promise.all(input.assignedClassroomIds.map((classroomId) => transaction.get(organizationRef.collection("classrooms").doc(classroomId))))
     ]);
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     if (!memberSnapshot.exists) throw new HttpsError("not-found", "The staff account is not an organization member.");
     const existing = memberSnapshot.data() as Membership;
     if (existing.roles.some((role) => role === "platform_admin" || role === "kiosk" || role === "printing_agent")) {
@@ -166,7 +173,7 @@ export const updateStaffMembership = onCall(callableOptions, async (request) => 
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: request.auth!.uid
     });
-    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, targetUserId: input.targetUserId, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: request.auth!.uid, targetUserId: input.targetUserId, result, createdAt: FieldValue.serverTimestamp() });
     transaction.create(organizationRef.collection("auditLogs").doc(`membership-${input.idempotencyKey}`), {
       organizationId: input.organizationId,
       category: "organization_membership",
@@ -194,6 +201,8 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
   const db = getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const operationRef = organizationRef.collection("invitationOperations").doc(input.idempotencyKey);
+  const command = "create_staff_invitation";
+  const hash = requestHash(request.auth!.uid, command, input);
   const invitationRef = organizationRef.collection("staffInvitations").doc();
   const invitationSecretRef = invitationRef.collection("private").doc("secret");
   const secret = randomBytes(32).toString("base64url");
@@ -203,7 +212,7 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
   return db.runTransaction(async (transaction) => {
     const issuer = await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
     const existingOperation = await transaction.get(operationRef);
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     const classroomSnapshots = await Promise.all(input.assignedClassroomIds.map((classroomId) => transaction.get(organizationRef.collection("classrooms").doc(classroomId))));
     if (classroomSnapshots.some((snapshot) => !snapshot.exists || snapshot.get("status") !== "active")) throw new HttpsError("failed-precondition", "Every assigned classroom must be active.");
     transaction.create(invitationRef, {
@@ -220,7 +229,7 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
       createdBy: request.auth!.uid
     });
     transaction.create(invitationSecretRef, { tokenHash: hashToken(secret), createdAt: FieldValue.serverTimestamp() });
-    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
     transaction.create(organizationRef.collection("auditLogs").doc(`invitation-create-${input.idempotencyKey}`), {
       organizationId: input.organizationId,
       category: "organization_membership",
@@ -242,14 +251,16 @@ export const cancelStaffInvitation = onCall(callableOptions, async (request) => 
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const invitationRef = organizationRef.collection("staffInvitations").doc(input.invitationId);
   const operationRef = organizationRef.collection("invitationOperations").doc(input.idempotencyKey);
+  const command = "cancel_staff_invitation";
+  const hash = requestHash(request.auth!.uid, command, input);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
     const [invitation, existingOperation] = await Promise.all([transaction.get(invitationRef), transaction.get(operationRef)]);
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     if (!invitation.exists || invitation.get("status") !== "pending") throw new HttpsError("failed-precondition", "This invitation is no longer pending.");
     const result = { invitationId: input.invitationId, status: "cancelled", alreadyCancelled: false };
     transaction.update(invitationRef, { status: "cancelled", cancelledAt: FieldValue.serverTimestamp(), cancelledBy: request.auth!.uid });
-    transaction.create(operationRef, { organizationId: input.organizationId, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
     transaction.create(organizationRef.collection("auditLogs").doc(`invitation-cancel-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "organization_membership", action: "staff_invitation_cancelled", actorId: request.auth!.uid, targetType: "staff_invitation", targetId: input.invitationId, createdAt: FieldValue.serverTimestamp() });
     return result;
   });

@@ -7,6 +7,7 @@ import { FieldValue, getFirestore, type DocumentSnapshot } from "firebase-admin/
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -45,6 +46,8 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
   const serviceRef = organizationRef.collection("serviceInstances").doc(input.serviceInstanceId);
   const headcountRef = serviceRef.collection("classroomHeadcounts").doc(input.classroomId);
   const operationRef = serviceRef.collection("attendanceOperations").doc(input.idempotencyKey);
+  const command = "record_classroom_headcount";
+  const hash = requestHash(uid, command, input);
 
   return db.runTransaction(async (transaction) => {
     const membership = await requireActiveMembership(
@@ -60,7 +63,7 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
       transaction.get(headcountRef),
       transaction.get(serviceRef.collection("attendance").where("state", "in", ["present", "pickup_requested"]).limit(501))
     ]);
-    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    if (operation.exists) { assertIdempotentReplay(operation, { actorId: uid, command, requestHash: hash }); return operation.get("result") as Record<string, unknown>; }
     if (!service.exists || ["cancelled", "closed"].includes(service.get("status"))) throw new HttpsError("not-found", "The service is unavailable.");
     if (attendance.size > 500) throw new HttpsError("resource-exhausted", "Roster exceeds the supported headcount size.");
     const expectedChildIds = idsForRoom(attendance.docs, input.classroomId);
@@ -100,7 +103,7 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
       recordedBy: uid,
       recordedAt: now
     });
-    transaction.create(operationRef, { organizationId: input.organizationId, command: "record_classroom_headcount", actorId: uid, result, createdAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, actorId: uid, requestHash: hash, result, createdAt: now });
     transaction.create(organizationRef.collection("auditLogs").doc(`classroom-headcount-${input.idempotencyKey}`), {
       organizationId: input.organizationId,
       category: "attendance",
@@ -127,11 +130,13 @@ export const reconcileClassroomHeadcount = onCall(callableOptions, async (reques
   const serviceRef = organizationRef.collection("serviceInstances").doc(input.serviceInstanceId);
   const headcountRef = serviceRef.collection("classroomHeadcounts").doc(input.classroomId);
   const operationRef = serviceRef.collection("attendanceOperations").doc(input.idempotencyKey);
+  const command = "reconcile_classroom_headcount";
+  const hash = requestHash(uid, command, input);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(transaction, organizationRef.collection("members").doc(uid), "attendance.override");
     await requireFeatureEnabled(transaction, organizationRef, "check_in");
     const [operation, headcount] = await Promise.all([transaction.get(operationRef), transaction.get(headcountRef)]);
-    if (operation.exists) return operation.get("result") as Record<string, unknown>;
+    if (operation.exists) { assertIdempotentReplay(operation, { actorId: uid, command, requestHash: hash }); return operation.get("result") as Record<string, unknown>; }
     if (!headcount.exists) throw new HttpsError("not-found", "No headcount is awaiting reconciliation.");
     const revision = Number(headcount.get("revision")) || 0;
     if (revision !== input.expectedRevision) throw new HttpsError("aborted", "The headcount changed. Refresh before reviewing.");
@@ -142,7 +147,7 @@ export const reconcileClassroomHeadcount = onCall(callableOptions, async (reques
     const result = { serviceInstanceId: input.serviceInstanceId, classroomId: input.classroomId, status: input.resolution, revision: revision + 1 };
     transaction.update(headcountRef, { status: input.resolution, revision: revision + 1, resolutionNote: input.note, resolvedBy: uid, resolvedAt: now, updatedAt: now });
     transaction.create(headcountRef.collection("history").doc(input.idempotencyKey), { organizationId: input.organizationId, ...result, note: input.note, recordedBy: uid, recordedAt: now });
-    transaction.create(operationRef, { organizationId: input.organizationId, command: "reconcile_classroom_headcount", actorId: uid, result, createdAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, actorId: uid, requestHash: hash, result, createdAt: now });
     transaction.create(organizationRef.collection("auditLogs").doc(`classroom-headcount-review-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "attendance", action: "classroom_headcount_reconciled", actorId: uid, targetType: "classroom_headcount", targetId: `${input.serviceInstanceId}:${input.classroomId}`, resolution: input.resolution, createdAt: now });
     return { ...result, alreadyCompleted: false };
   });

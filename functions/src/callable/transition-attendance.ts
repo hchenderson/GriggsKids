@@ -9,12 +9,13 @@ import {
   type AttendanceState
 } from "@griggs-kids/domain";
 import { FieldValue, getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
-import { DateTime } from "luxon";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { requireCurrentPickupCredential, requirePickupRoom } from "../core/pickup-authorization.js";
 import { requireCaregiverScope } from "../core/current-access.js";
+import { ageInMonthsOnServiceDate } from "../core/eligibility.js";
+import { requireEmergencyAttendanceCoordination } from "../core/emergency-coordination.js";
 
 const stateTimestampField: Partial<Record<AttendanceState, keyof AttendanceRecord>> = {
   pre_checked_in: "preCheckedInAt",
@@ -28,19 +29,10 @@ function timestampMillis(value: unknown): number | null {
   return value instanceof Timestamp ? value.toMillis() : null;
 }
 
-function ageInMonthsOnDate(dateOfBirth: unknown, serviceDate: unknown): number | null {
-  if (typeof dateOfBirth !== "string" && !(dateOfBirth instanceof Timestamp)) return null;
-  const birth = dateOfBirth instanceof Timestamp ? DateTime.fromMillis(dateOfBirth.toMillis(), { zone: "UTC" }) : DateTime.fromISO(dateOfBirth, { zone: "UTC" });
-  const service = serviceDate instanceof Timestamp ? DateTime.fromMillis(serviceDate.toMillis(), { zone: "UTC" }) : DateTime.utc();
-  if (!birth.isValid || !service.isValid || service < birth) return null;
-  let months = (service.year - birth.year) * 12 + service.month - birth.month;
-  if (service.day < birth.day) months -= 1;
-  return months;
-}
-
 function enforceServiceWindow(
   serviceSnapshot: DocumentSnapshot,
   action: string,
+  membership: { roles: readonly string[]; additionalPermissions: readonly string[] },
   now = Date.now()
 ): void {
   const configuration = serviceSnapshot.get("configurationSnapshot") as Record<string, unknown> | undefined;
@@ -48,6 +40,7 @@ function enforceServiceWindow(
   const checkInOpensAt = timestampMillis(serviceSnapshot.get("checkInOpensAt"));
   const checkInClosesAt = timestampMillis(serviceSnapshot.get("checkInClosesAt"));
   const pickupOpensAt = timestampMillis(serviceSnapshot.get("pickupOpensAt"));
+  const pickupClosesAt = timestampMillis(serviceSnapshot.get("pickupClosesAt"));
   const within = (open: number | null, close: number | null, message: string) => {
     if ((open !== null && now < open) || (close !== null && now > close)) {
       throw new HttpsError("failed-precondition", message);
@@ -56,7 +49,16 @@ function enforceServiceWindow(
   if (action === "precheck") {
     within(preCheckInOpensAt, checkInClosesAt, "Pre-check-in is outside the configured service window.");
   } else if (["arrive_on_site", "confirm_handoff"].includes(action)) {
-    within(checkInOpensAt, checkInClosesAt, "On-site check-in is outside the configured service window.");
+    if (checkInOpensAt !== null && now < checkInOpensAt) throw new HttpsError("failed-precondition", "On-site check-in is not open yet.");
+    if (checkInClosesAt !== null && now > checkInClosesAt) {
+      const policy = (configuration?.lateArrivalPolicy ?? "deny") as string;
+      if (policy === "deny") throw new HttpsError("failed-precondition", "Late arrival is not permitted for this service.");
+      if (policy === "staff_review" && action === "arrive_on_site") throw new HttpsError("failed-precondition", "A staff member must review this late arrival.");
+      if (policy === "staff_review" && action === "confirm_handoff" && !membership.roles.some((role) => ["organization_owner", "ministry_admin", "teacher"].includes(role))) {
+        throw new HttpsError("permission-denied", "Only assigned ministry staff may review a late arrival.");
+      }
+      if (pickupClosesAt !== null && now > pickupClosesAt) throw new HttpsError("failed-precondition", "The service has ended and cannot accept a late arrival.");
+    }
   } else if (["request_pickup", "cancel_pickup_request", "complete_checkout"].includes(action)) {
     // A scheduled ending must never strand a child still under supervision.
     within(pickupOpensAt, null, "Pickup is outside the configured service window.");
@@ -114,7 +116,14 @@ export const transitionAttendance = onCall(
       if (!serviceSnapshot.exists || ["cancelled", "closed"].includes(serviceSnapshot.get("status"))) {
         throw new HttpsError("failed-precondition", "The selected service is unavailable.");
       }
-      enforceServiceWindow(serviceSnapshot, input.action);
+      await requireEmergencyAttendanceCoordination(
+        transaction,
+        organizationRef,
+        input.serviceInstanceId,
+        input.childId,
+        input.action
+      );
+      enforceServiceWindow(serviceSnapshot, input.action, membership);
       if (input.action === "complete_checkout" && serviceSnapshot.get("status") !== "open") {
         throw new HttpsError("failed-precondition", "The selected service is not open for pickup.");
       }
@@ -199,7 +208,7 @@ export const transitionAttendance = onCall(
         if (Array.isArray(availableServiceIds) && availableServiceIds.length > 0 && !availableServiceIds.includes(input.serviceInstanceId)) {
           throw new HttpsError("failed-precondition", "The selected classroom is not available for this service.");
         }
-        const ageMonths = ageInMonthsOnDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"));
+        const ageMonths = ageInMonthsOnServiceDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"), String(serviceSnapshot.get("timeZone") ?? "UTC"));
         const minimumAgeMonths = classroomSnapshot.get("minimumAgeMonths");
         const maximumAgeMonths = classroomSnapshot.get("maximumAgeMonths");
         if (ageMonths === null && (typeof minimumAgeMonths === "number" || typeof maximumAgeMonths === "number")) {

@@ -25,7 +25,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured
 } from "@/lib/firebase/client";
-import { getClassroomRosterCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { getAuthorizedClassroomsCommand, getClassroomRosterCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
 
 type LiveQueueRow = {
   childId: string;
@@ -85,9 +85,8 @@ function LiveCheckInConsole() {
           setServices(next);
           setServiceId((current) => next.some((item) => item.id === current) ? current : next.find((item) => item.status === "open")?.id ?? next[0]?.id ?? "");
         }, () => setError("Service information is unavailable."));
-        stopRooms = onSnapshot(collection(db, "organizations", organizationId, "classrooms"), (snapshot) => {
-          setRooms(snapshot.docs.filter((item) => item.get("status") === "active").map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id) })));
-        }, () => setError("Classroom configuration is unavailable."));
+        stopRooms = () => undefined;
+        void getAuthorizedClassroomsCommand({ organizationId }).then(({ classrooms }) => setRooms(classrooms)).catch(() => setError("Classroom configuration is unavailable."));
       }, () => setError("Live check-in access could not be verified."));
     });
     return () => { stopAuth(); stopMembership?.(); stopServices?.(); stopRooms?.(); };

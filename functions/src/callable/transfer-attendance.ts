@@ -1,18 +1,11 @@
 import { TransferAttendanceInputSchema } from "@griggs-kids/domain";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { DateTime } from "luxon";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
-
-function ageInMonthsOnDate(dateOfBirth: unknown, serviceDate: unknown): number | null {
-  const birth = typeof dateOfBirth === "string" ? DateTime.fromISO(dateOfBirth, { zone: "UTC" }) : dateOfBirth && typeof dateOfBirth === "object" && "toMillis" in dateOfBirth ? DateTime.fromMillis(Number((dateOfBirth as { toMillis: () => number }).toMillis()), { zone: "UTC" }) : null;
-  const service = serviceDate && typeof serviceDate === "object" && "toMillis" in serviceDate ? DateTime.fromMillis(Number((serviceDate as { toMillis: () => number }).toMillis()), { zone: "UTC" }) : null;
-  if (!birth?.isValid || !service?.isValid || service < birth) return null;
-  let months = (service.year - birth.year) * 12 + service.month - birth.month;
-  if (service.day < birth.day) months -= 1;
-  return months;
-}
+import { ageInMonthsOnServiceDate } from "../core/eligibility.js";
+import { requireEmergencyAttendanceCoordination } from "../core/emergency-coordination.js";
+import { requestHash } from "../core/idempotency.js";
 
 export const transferAttendance = onCall(
   {
@@ -39,6 +32,7 @@ export const transferAttendance = onCall(
     const operationRef = serviceRef
       .collection("roomTransferOperations")
       .doc(input.idempotencyKey);
+    const hash = requestHash(uid, "transfer_attendance", input);
 
     return db.runTransaction(async (transaction) => {
       const membership = await requireActiveMembership(
@@ -49,7 +43,7 @@ export const transferAttendance = onCall(
       await requireFeatureEnabled(transaction, organizationRef, "classrooms");
       const existingOperation = await transaction.get(operationRef);
       if (existingOperation.exists) {
-        if (existingOperation.get("childId") !== input.childId) {
+        if (existingOperation.get("childId") !== input.childId || existingOperation.get("actorId") !== uid || existingOperation.get("requestHash") !== hash) {
           throw new HttpsError(
             "already-exists",
             "This idempotency key was already used for another transfer."
@@ -70,6 +64,13 @@ export const transferAttendance = onCall(
       if (!serviceSnapshot.exists || ["closed", "cancelled"].includes(serviceSnapshot.get("status"))) {
         throw new HttpsError("failed-precondition", "The service is not open for transfers.");
       }
+      await requireEmergencyAttendanceCoordination(
+        transaction,
+        organizationRef,
+        input.serviceInstanceId,
+        input.childId,
+        "transfer"
+      );
       if (!attendanceSnapshot.exists) {
         throw new HttpsError("not-found", "The attendance record was not found.");
       }
@@ -81,7 +82,7 @@ export const transferAttendance = onCall(
       if (Array.isArray(eligibleGrades) && eligibleGrades.length > 0 && (typeof childSnapshot.get("grade") !== "string" || !eligibleGrades.includes(childSnapshot.get("grade")))) throw new HttpsError("failed-precondition", "The child is not eligible for the destination classroom.");
       const availableServiceIds = classroomSnapshot.get("availableServiceIds");
       if (Array.isArray(availableServiceIds) && availableServiceIds.length > 0 && !availableServiceIds.includes(input.serviceInstanceId)) throw new HttpsError("failed-precondition", "The destination classroom is not available for this service.");
-      const ageMonths = ageInMonthsOnDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"));
+      const ageMonths = ageInMonthsOnServiceDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"), String(serviceSnapshot.get("timeZone") ?? "UTC"));
       const minimumAgeMonths = classroomSnapshot.get("minimumAgeMonths");
       const maximumAgeMonths = classroomSnapshot.get("maximumAgeMonths");
       if (ageMonths === null && (typeof minimumAgeMonths === "number" || typeof maximumAgeMonths === "number")) throw new HttpsError("failed-precondition", "A valid date of birth is required for the destination classroom.");
@@ -141,6 +142,14 @@ export const transferAttendance = onCall(
         updatedAt: now,
         updatedBy: uid
       });
+      // Keep the legacy child summary aligned with the authoritative physical
+      // attendance projection. Direct staff access no longer relies on this
+      // field, but other derived workflows must not retain the old room.
+      transaction.update(childSnapshot.ref, {
+        activeClassroomId: input.toClassroomId,
+        updatedAt: now,
+        updatedBy: uid
+      });
       transaction.create(
         attendanceRef.collection("transfers").doc(input.idempotencyKey),
         {
@@ -156,6 +165,8 @@ export const transferAttendance = onCall(
       );
       transaction.create(operationRef, {
         actorId: uid,
+        command: "transfer_attendance",
+        requestHash: hash,
         childId: input.childId,
         result,
         createdAt: now

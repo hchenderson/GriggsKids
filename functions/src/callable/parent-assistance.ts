@@ -19,6 +19,7 @@ import {
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 function isActiveAt(data: DocumentData, nowMillis: number): boolean {
   const effectiveAt = data.effectiveAt as Timestamp | null | undefined;
@@ -110,6 +111,8 @@ export const createParentAssistanceRequest = onCall(
     const assistanceRef = organizationRef
       .collection("parentAssistanceRequests")
       .doc(input.idempotencyKey);
+    const command = "create_parent_assistance_request";
+    const operationHash = requestHash(uid, command, input);
 
     return db.runTransaction(async (transaction) => {
       const membership = await requireActiveMembership(
@@ -119,6 +122,9 @@ export const createParentAssistanceRequest = onCall(
       );
       const existing = await transaction.get(assistanceRef);
       if (existing.exists) {
+        if (existing.get("command") !== command || existing.get("requestHash") !== operationHash || existing.get("actorId") !== uid) {
+          throw new HttpsError("already-exists", "This idempotency key was already used for another assistance request.");
+        }
         if (
           existing.get("serviceInstanceId") !== input.serviceInstanceId ||
           existing.get("childId") !== input.childId ||
@@ -174,6 +180,9 @@ export const createParentAssistanceRequest = onCall(
         String(classroom.get("name") ?? input.classroomId).trim() || input.classroomId;
 
       transaction.create(assistanceRef, {
+        command,
+        requestHash: operationHash,
+        actorId: uid,
         organizationId: input.organizationId,
         serviceInstanceId: input.serviceInstanceId,
         childId: input.childId,
@@ -273,6 +282,8 @@ export const updateParentAssistanceRequest = onCall(
     const operationRef = organizationRef
       .collection("parentAssistanceOperations")
       .doc(input.idempotencyKey);
+    const command = "update_parent_assistance_request";
+    const operationHash = requestHash(uid, command, input);
 
     return db.runTransaction(async (transaction) => {
       const permission = input.action === "acknowledge" ? "assistance.acknowledge" : "assistance.manage";
@@ -286,6 +297,7 @@ export const updateParentAssistanceRequest = onCall(
         transaction.get(assistanceRef)
       ]);
       if (existingOperation.exists) {
+        assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: operationHash });
         if (
           existingOperation.get("requestId") !== input.requestId ||
           existingOperation.get("action") !== input.action
@@ -416,6 +428,8 @@ export const updateParentAssistanceRequest = onCall(
       }
       const result = { requestId: input.requestId, status, revision };
       transaction.create(operationRef, {
+        command,
+        requestHash: operationHash,
         organizationId: input.organizationId,
         requestId: input.requestId,
         action: input.action,

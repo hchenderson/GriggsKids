@@ -26,7 +26,8 @@ import type {
   SubmitFamilyChangeRequestInput,
   ReviewFamilyChangeRequestInput,
   RecordClassroomHeadcountInput,
-  ReconcileClassroomHeadcountInput
+  ReconcileClassroomHeadcountInput,
+  GetAuthorizedClassroomsInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -362,6 +363,20 @@ export async function recordClassroomHeadcountCommand(input: RecordClassroomHead
 export async function reconcileClassroomHeadcountCommand(input: ReconcileClassroomHeadcountInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<ReconcileClassroomHeadcountInput, { revision: number; status: string }>(functions, "reconcileClassroomHeadcount")(input)).data;
+}
+
+export type AuthorizedClassroom = {
+  id: string;
+  name: string;
+  maximumCapacity: number | null;
+  minimumAgeMonths: number | null;
+  maximumAgeMonths: number | null;
+  eligibleGrades: string[];
+};
+
+export async function getAuthorizedClassroomsCommand(input: GetAuthorizedClassroomsInput): Promise<{ classrooms: AuthorizedClassroom[] }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetAuthorizedClassroomsInput, { classrooms: AuthorizedClassroom[] }>(functions, "getAuthorizedClassrooms")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

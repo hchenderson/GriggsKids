@@ -36,6 +36,7 @@ import {
 } from "@/lib/firebase/client";
 import {
   createParentAssistanceRequestCommand,
+  getAuthorizedClassroomsCommand,
   getClassroomRosterCommand,
   updateParentAssistanceRequestCommand
 } from "@/lib/firebase/commands";
@@ -257,16 +258,12 @@ export function ParentAssistanceCenter() {
             setServiceId((current) => current || nextServices.find((item) => item.status === "open")?.id || nextServices[0]?.id || "");
           }
         ),
-        onSnapshot(
-          collection(db, "organizations", configuredOrganizationId, "classrooms"),
-          (snapshot) =>
-            setClassrooms(
-              snapshot.docs.map((item) => ({
-                id: item.id,
-                name: typeof item.get("name") === "string" ? item.get("name") : item.id
-              }))
-            )
-        )
+        (() => {
+          void getAuthorizedClassroomsCommand({ organizationId: configuredOrganizationId })
+            .then(({ classrooms }) => setClassrooms(classrooms))
+            .catch(() => setError("Classroom configuration is unavailable."));
+          return () => undefined;
+        })()
       );
     });
     return () => {

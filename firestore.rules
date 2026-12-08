@@ -176,7 +176,8 @@ service cloud.firestore {
       }
 
       match /classrooms/{classroomId} {
-        allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow read: if isOrgAdmin(orgId)
+          || assignedRosterStaff(orgId, classroomId);
         allow write: if false;
       }
 

@@ -1,5 +1,11 @@
 # Module status
 
+## Final Priority 1 software remediation — 2026-12-08
+
+Working-tree checkpoint after `cf343a6` / `v0.9.8-security-verification`; release and staging deployment remain pending. SR-10 now has an authorized classroom projection, transfer/archival consistency, and emergency attendance coordination guard. SR-11 has central session generation, bfcache/visibility and inactivity cleanup, and service-worker private-cache clearing. SR-14 has recoverable scheduled activation and shared time-zone/late-arrival eligibility enforcement. SR-16 has canonical actor/command/payload retry binding across the updated administrative, family, attendance, pickup, service, classroom, headcount, assistance, and incident operations.
+
+Evidence: 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests; typecheck, lint, production build, and Functions packaging passed. Final callable regression evidence is being completed after the last operation-envelope change. Deployed role/App Check, SR-12/18/19/20/22 operator work, and physical gates remain open. Next exact task: commit and CI-gate this remediation slice, then deploy a verified synthetic staging release; do not start kiosk/printing in this checkpoint.
+
 ## Priority 1 security remediation — 2026-12-08
 
 Verified at `9ba1003`, merged through PR #39, tagged `v0.9.7-security-remediation`, and deployed as App Hosting rollout `build-2026-12-08-002`. See [security-remediation-register.md](security-remediation-register.md) for finding-by-finding status.

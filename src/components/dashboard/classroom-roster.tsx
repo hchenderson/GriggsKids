@@ -27,7 +27,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured
 } from "@/lib/firebase/client";
-import { getClassroomRosterCommand, transferAttendanceCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { getAuthorizedClassroomsCommand, getClassroomRosterCommand, transferAttendanceCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
 
 const stateLabels: Record<AttendanceState, string> = {
   pre_checked_in: "Pre-checked",
@@ -106,9 +106,8 @@ function LiveClassroomRoster() {
             .filter((item) => item.status !== "cancelled");
           setService((current) => next.find((item) => item.id === current?.id) ?? next.find((item) => item.status === "open") ?? next[0] ?? null);
         }, () => setError("Service information is unavailable."));
-        stopRooms = onSnapshot(collection(db, "organizations", organizationId, "classrooms"), (snapshot) => {
-          setRooms(snapshot.docs.filter((item) => item.get("status") === "active").map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id), maximumCapacity: typeof item.get("maximumCapacity") === "number" ? item.get("maximumCapacity") : null })));
-        }, () => setError("Classroom configuration is unavailable."));
+        stopRooms = () => undefined;
+        void getAuthorizedClassroomsCommand({ organizationId }).then(({ classrooms }) => setRooms(classrooms)).catch(() => setError("Classroom configuration is unavailable."));
       }, () => setError("Roster access could not be verified."));
     });
     return () => { stopAuth(); stopMembership?.(); stopServices?.(); stopRooms?.(); };
