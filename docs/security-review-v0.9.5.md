@@ -38,7 +38,7 @@ For the entries below, “development” means unrelated feature development; se
 - **Preconditions:** An active member with one record-view grant; another household linked to that child, or an expired/future grant.
 - **Evidence:** Original regression returned both households; current regression returns only the explicitly accessible household and no children for an expired grant.
 - **Impact:** Protected household contact disclosure; continued child/private access beyond authorization.
-- **Remediation:** Use current explicit grants for each household and child, canonical organization paths, and a transactionally consistent membership/grant/data snapshot. Implemented.
+- **Remediation:** Use current explicit grants for each household and child, canonical organization paths, and a transactionally consistent membership/grant/data snapshot. Implemented using the existing deployed access composite index; incomplete legacy grants without an explicit pickupAllowed boolean are omitted until reviewed. No new index resource is required.
 - **Required regression:** Multi-household, expired/future grants, sensitive-data denial and concurrent revocation; implemented test covers multi-household and expiry.
 - **Blocks development:** No after correction. **Blocks production:** Yes until verified rollout.
 
@@ -274,7 +274,7 @@ For the entries below, “development” means unrelated feature development; se
 
 - **Component/source:** `docs/module-status.md:5; docs/requirements-traceability.md:12; docs/threat-model.md:126`.
 - **Status/reproduction:** Confirmed documentation discrepancy; corrected by review override.
-- **Description:** Historical counts, obsolete open-risk statements and later checkpoint narratives coexist. Independent headcount review, service policy breadth and live route readiness were overstated. Reported 42 browser/axe tests are preview tests; four live emulator browser tests are a separate suite.
+- **Description:** Historical counts, obsolete open-risk statements and later checkpoint narratives coexist. Independent headcount review, service policy breadth and live route readiness were overstated. Reported 42 browser/axe tests are preview tests; four live emulator browser workflows (eight desktop/mobile cases) are a separate suite.
 - **Preconditions:** Reader treats summary counts or HTTP smoke as comprehensive assurance.
 - **Evidence:** Original 28 workflows all passed while eight focused exploit regressions failed. AppShell omissions confirmed.
 - **Impact:** False confidence and premature production/kiosk milestone.

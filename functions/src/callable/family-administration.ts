@@ -361,7 +361,9 @@ export const getFamilyContext = onCall(callableOptions, async (request) => {
   return db.runTransaction(async (transaction) => {
   const membership = await transaction.get(organizationRef.collection("members").doc(request.auth!.uid));
   if (!membership.exists || membership.get("status") !== "active") throw new HttpsError("permission-denied", "Active organization membership is required.");
-  const accessSnapshots = await transaction.get(db.collectionGroup("access").where("organizationId", "==", organizationId).where("userId", "==", request.auth!.uid));
+  // Reuse the deployed organization/user/status/pickup index. Incomplete legacy
+  // grants without an explicit pickup boolean fail closed until reviewed.
+  const accessSnapshots = await transaction.get(db.collectionGroup("access").where("organizationId", "==", organizationId).where("userId", "==", request.auth!.uid).where("status", "==", "active").where("pickupAllowed", "in", [true, false]));
   const childAccess = accessSnapshots.docs.filter((snapshot) => snapshot.ref.parent.parent?.parent.path === `${organizationRef.path}/children` && isCurrentAccess(snapshot, "recordViewAllowed"));
   const children = await Promise.all(childAccess.map(async (access) => {
     const child = await transaction.get(access.ref.parent.parent!);

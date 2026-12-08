@@ -58,7 +58,7 @@ export const recordClassroomHeadcount = onCall(callableOptions, async (request) 
       transaction.get(operationRef),
       transaction.get(serviceRef),
       transaction.get(headcountRef),
-      transaction.get(serviceRef.collection("attendance").where("classroomId", "==", input.classroomId).where("state", "in", ["present", "pickup_requested"]).limit(501))
+      transaction.get(serviceRef.collection("attendance").where("state", "in", ["present", "pickup_requested"]).limit(501))
     ]);
     if (operation.exists) return operation.get("result") as Record<string, unknown>;
     if (!service.exists || ["cancelled", "closed"].includes(service.get("status"))) throw new HttpsError("not-found", "The service is unavailable.");
@@ -136,7 +136,7 @@ export const reconcileClassroomHeadcount = onCall(callableOptions, async (reques
     const revision = Number(headcount.get("revision")) || 0;
     if (revision !== input.expectedRevision) throw new HttpsError("aborted", "The headcount changed. Refresh before reviewing.");
     if (headcount.get("recordedBy") === uid) throw new HttpsError("permission-denied", "A different authorized administrator must review this headcount.");
-    const attendance = await transaction.get(serviceRef.collection("attendance").where("classroomId", "==", input.classroomId).where("state", "in", ["present", "pickup_requested"]).limit(501));
+    const attendance = await transaction.get(serviceRef.collection("attendance").where("state", "in", ["present", "pickup_requested"]).limit(501));
     if (attendance.size > 500 || headcount.get("rosterVersion") !== rosterVersion(attendance.docs, input.classroomId)) throw new HttpsError("aborted", "The roster changed. Record a new physical headcount before review.");
     const now = FieldValue.serverTimestamp();
     const result = { serviceInstanceId: input.serviceInstanceId, classroomId: input.classroomId, status: input.resolution, revision: revision + 1 };
