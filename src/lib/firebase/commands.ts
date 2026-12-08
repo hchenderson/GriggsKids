@@ -282,8 +282,6 @@ export type FamilyContext = {
     legalName: string;
     dateOfBirth: string | null;
     grade: string | null;
-    householdIds: string[];
-    activeClassroomId: string | null;
     photoConsent: string;
     access: { relationship: string; recordViewAllowed: boolean; updateInfoAllowed: boolean; checkInAllowed: boolean; pickupAllowed: boolean; sensitiveInfoAllowed: boolean; expiresAt: string | null };
     privateRecords: Record<string, unknown>;

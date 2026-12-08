@@ -365,20 +365,38 @@ export const getFamilyContext = onCall(callableOptions, async (request) => {
   // grants without an explicit pickup boolean fail closed until reviewed.
   const accessSnapshots = await transaction.get(db.collectionGroup("access").where("organizationId", "==", organizationId).where("userId", "==", request.auth!.uid).where("status", "==", "active").where("pickupAllowed", "in", [true, false]));
   const childAccess = accessSnapshots.docs.filter((snapshot) => snapshot.ref.parent.parent?.parent.path === `${organizationRef.path}/children` && isCurrentAccess(snapshot, "recordViewAllowed"));
+  const childHouseholdIds = new Map<string, string[]>();
   const children = await Promise.all(childAccess.map(async (access) => {
     const child = await transaction.get(access.ref.parent.parent!);
     if (!child.exists || child.get("status") !== "active" || access.get("status") !== "active") return null;
     const data = child.data() ?? {};
+    childHouseholdIds.set(child.id, Array.isArray(data.householdIds) ? data.householdIds.filter((id): id is string => typeof id === "string") : []);
     const privateRecords: Record<string, unknown> = {};
     if (access.get("sensitiveInfoAllowed") === true) {
       const medical = await transaction.get(child.ref.collection("private").doc("medical"));
       const accommodations = await transaction.get(child.ref.collection("private").doc("accommodations"));
-      if (medical.exists) privateRecords.medical = medical.data();
-      if (accommodations.exists) privateRecords.accommodations = accommodations.data();
+      if (medical.exists) {
+        const medicalData = medical.data() ?? {};
+        privateRecords.medical = {
+          allergies: medicalData.allergies ?? [],
+          medicalInformation: medicalData.medicalInformation ?? "",
+          emergencyResponseInformation: medicalData.emergencyResponseInformation ?? "",
+          ...(access.get("emergencyContactAllowed") === true
+            ? { emergencyContacts: medicalData.emergencyContacts ?? [] }
+            : {})
+        };
+      }
+      if (accommodations.exists) {
+        const accommodationsData = accommodations.data() ?? {};
+        privateRecords.accommodations = {
+          accommodationNeeds: accommodationsData.accommodationNeeds ?? "",
+          communicationNeeds: accommodationsData.communicationNeeds ?? ""
+        };
+      }
     }
-    return { id: child.id, preferredName: data.preferredName, legalName: data.legalName, dateOfBirth: data.dateOfBirth instanceof Timestamp ? data.dateOfBirth.toDate().toISOString().slice(0, 10) : null, grade: data.grade ?? null, householdIds: data.householdIds ?? [], activeClassroomId: data.activeClassroomId ?? null, photoConsent: data.photoConsent ?? "unknown", access: { relationship: access.get("relationship"), recordViewAllowed: access.get("recordViewAllowed") === true, updateInfoAllowed: access.get("updateInfoAllowed") === true, checkInAllowed: access.get("checkInAllowed") === true, pickupAllowed: access.get("pickupAllowed") === true, sensitiveInfoAllowed: access.get("sensitiveInfoAllowed") === true, expiresAt: access.get("expiresAt") instanceof Timestamp ? access.get("expiresAt").toDate().toISOString() : null }, privateRecords };
+    return { id: child.id, preferredName: data.preferredName, legalName: data.legalName, dateOfBirth: data.dateOfBirth instanceof Timestamp ? data.dateOfBirth.toDate().toISOString().slice(0, 10) : null, grade: data.grade ?? null, photoConsent: data.photoConsent ?? "unknown", access: { relationship: access.get("relationship"), recordViewAllowed: access.get("recordViewAllowed") === true, updateInfoAllowed: access.get("updateInfoAllowed") === true, checkInAllowed: access.get("checkInAllowed") === true, pickupAllowed: access.get("pickupAllowed") === true, sensitiveInfoAllowed: access.get("sensitiveInfoAllowed") === true, expiresAt: access.get("expiresAt") instanceof Timestamp ? access.get("expiresAt").toDate().toISOString() : null }, privateRecords };
   }));
-  const householdIds = [...new Set(children.flatMap((child) => child?.householdIds ?? []))];
+  const householdIds = [...new Set([...childHouseholdIds.values()].flat())];
   const households = await Promise.all(householdIds.map(async (id) => {
     const householdRef = organizationRef.collection("households").doc(id);
     const grant = await transaction.get(householdRef.collection("access").doc(request.auth!.uid));

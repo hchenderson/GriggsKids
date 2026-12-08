@@ -7,6 +7,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { z } from "zod";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+import { requireCaregiverScope } from "../core/current-access.js";
 import { pickupRuntimeServiceAccount } from "../core/runtime.js";
 import { hashPickupSecret, safeHashEquals } from "../core/pickup-token.js";
 import { isCurrentPickupGrant, requireCurrentPickupCredential, requireOpenPickupService, requirePickupGuardian, requirePickupRoom } from "../core/pickup-authorization.js";
@@ -284,7 +285,7 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
       .where("pickupAllowed", "==", true)
       .limit(50));
     const now = Date.now();
-    const accessRecords = accessSnapshot.docs.filter((snapshot) => {
+    const candidateAccessRecords = accessSnapshot.docs.filter((snapshot) => {
       const segments = snapshot.ref.path.split("/");
       return (
         segments.length === 6 &&
@@ -296,6 +297,18 @@ export const getPickupContext = onCall(baseOptions, async (request) => {
         isCurrentPickupGrant(snapshot, now)
       );
     });
+    const accessRecords: typeof candidateAccessRecords = [];
+    for (const snapshot of candidateAccessRecords) {
+      const childId = snapshot.ref.parent.parent!.id;
+      try {
+        await requireCaregiverScope(transaction, orgRef, snapshot, childId, uid, serviceRef.id, now);
+        accessRecords.push(snapshot);
+      } catch (error) {
+        if (!(error instanceof HttpsError) || error.code !== "permission-denied") throw error;
+        // A temporary caregiver may be valid for another service only. Do not
+        // expose that child in a service-scoped pickup projection.
+      }
+    }
     const childIds = [...new Set(accessRecords.map((snapshot) => snapshot.ref.parent.parent!.id))];
     const [childSnapshots, attendanceSnapshots, credentialSnapshots, restrictions] = await Promise.all([
       Promise.all(childIds.map((childId) => transaction.get(orgRef.collection("children").doc(childId)))),

@@ -75,13 +75,27 @@ function LiveClassroomRoster() {
       stopRooms?.();
       setUserId(user?.uid ?? null);
       setRoles([]);
+      setAssignedRoomIds([]);
       setRooms([]);
       setService(null);
       setRowsByRoom({});
       setNames({});
       if (!user) return;
       stopMembership = onSnapshot(doc(db, "organizations", organizationId, "members", user.uid), (member) => {
-        if (!member.exists() || member.get("status") !== "active") return;
+        if (!member.exists() || member.get("status") !== "active") {
+          stopServices?.();
+          stopRooms?.();
+          stopServices = undefined;
+          stopRooms = undefined;
+          setRoles([]);
+          setAssignedRoomIds([]);
+          setRooms([]);
+          setService(null);
+          setRowsByRoom({});
+          setNames({});
+          setError("Roster access could not be verified.");
+          return;
+        }
         setRoles((member.get("roles") as string[] | undefined) ?? []);
         setAssignedRoomIds((member.get("assignedClassroomIds") as string[] | undefined) ?? []);
         stopServices?.();
