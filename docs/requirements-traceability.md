@@ -2,9 +2,9 @@
 
 ## Final Priority 1 software remediation override — 2026-12-08
 
-The working-tree remediation slice continues from `cf343a6` / `v0.9.8-security-verification`. It implements the software portions of SR-10, SR-11, SR-14, and SR-16 with focused authorization projections, emergency attendance coordination, shared session cleanup, recoverable scheduled activation, service-date policy parity, and actor/command/payload-bound retry records. Final local evidence is 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests; typecheck, lint, production build, and Functions packaging pass. These rows remain **partially remediated** until their documented deployed, operator, or physical gates close.
+The verified remediation release is application commit `d886b41`, merged by PR #44, tagged `v0.9.9-final-priority1-remediation`, and deployed as App Hosting rollout `build-2026-12-08-004`. It implements the software portions of SR-10, SR-11, SR-14, and SR-16 with focused authorization projections, emergency attendance coordination, shared session cleanup, recoverable scheduled activation, service-date policy parity, and actor/command/payload-bound retry records. Final evidence is 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests, all six CI checks, typecheck, lint, production build, Functions packaging, and staging route smoke. These rows remain **partially remediated** until their documented deployed-role, operator, or physical gates close.
 
-The current release is not yet committed or deployed. The next checkpoint is the final callable result, PR/CI verification, tagged staging deployment if application changes pass CI, and a staging smoke test. Kiosk software development is not blocked by SR-10/11/14/16, but physical printer acceptance and production activation remain blocked by the external and physical gates in the remediation register.
+The next checkpoint is the separate independent verification review. Kiosk software development is not blocked by SR-10/11/14/16, but physical printer acceptance and production activation remain blocked by the external and physical gates in the remediation register.
 
 ## Security remediation override — 2026-12-08
 

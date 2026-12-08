@@ -2,13 +2,13 @@
 
 ## Final Priority 1 software-remediation checkpoint — 2026-12-08
 
-This checkpoint continues from application commit `cf343a6`, release `v0.9.8-security-verification`, PR #43, and staging rollout `build-2026-12-08-003`. The working tree contains the final focused remediation slice for SR-10, SR-11, SR-14, and SR-16; it has not yet been committed, merged, tagged, or deployed.
+This checkpoint is application commit `d886b41`, merged by PR #44, tagged `v0.9.9-final-priority1-remediation`, and deployed as App Hosting rollout `build-2026-12-08-004` from the existing synthetic staging project. Firebase rules/indexes, Storage rules, and Functions deployed successfully from the same source. Non-sensitive smoke returned HTTP 200 for `/sign-in`, `/operations`, and `/families/changes`.
 
 Implemented: minimal authorized classroom-directory callable and narrowed classroom reads; transfer synchronization and active-attendance archive guards; emergency-mode attendance coordination; session-boundary cleanup for auth/membership changes, bfcache/visibility, inactivity, and service-worker cache messages; recoverable scheduled activation after missed scheduler execution; shared service-time-zone age/late-arrival enforcement; and actor/command/canonical-payload retry binding across the updated consequential operation stores.
 
 Verification completed before documentation: 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests passed after the last assistance/incident idempotency changes. Typecheck, lint, production build, and Functions build/package passed. The existing live-emulator browser evidence remains synthetic and does not establish normal App Check or physical acceptance.
 
-SR-22 remains open and its restrictions remain unchanged: no Auth hash configuration, Auth export, token, protected credential file, raw incident transcript, or unrestricted environment was read or printed; the drafted Firebase Support request was not submitted. External/operator findings and physical gates remain open. Exact next task after this checkpoint is to finish the final callable result, inspect the diff, commit, open/merge the PR, tag/deploy only after CI, then record the staging smoke result. Do not begin kiosk/printing automatically.
+SR-22 remains open and its restrictions remain unchanged: no Auth hash configuration, Auth export, token, protected credential file, raw incident transcript, or unrestricted environment was read or printed; the drafted Firebase Support request was not submitted. External/operator findings and physical gates remain open. Exact next task is a separate independent verification review of this release; do not begin kiosk/printing automatically.
 
 ## Independent security verification — 2026-12-08
 
