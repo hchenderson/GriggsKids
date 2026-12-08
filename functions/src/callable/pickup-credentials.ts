@@ -199,7 +199,7 @@ export const issuePickupCredential = onCall(credentialOptions, async (request) =
 
     const grantVersions: Record<string, number> = {};
     for (const childId of input.data.childIds) {
-      const authority = await requirePickupGuardian(transaction, orgRef, childId, uid, Date.now());
+      const authority = await requirePickupGuardian(transaction, orgRef, childId, uid, Date.now(), serviceRef.id);
       Object.defineProperty(grantVersions, childId, { value: authority.grantVersion, enumerable: true });
 
       const attendance = await transaction.get(serviceRef.collection("attendance").doc(childId));
@@ -590,7 +590,7 @@ export const replacePickupCredential = onCall(credentialOptions, async (request)
     const guardianMembership = await requireActiveMembership(transaction, orgRef.collection("members").doc(guardianId), "attendance.read");
     const grantVersions: Record<string, number> = {};
     for (const childId of authorizedChildIds) {
-      const authority = await requirePickupGuardian(transaction, orgRef, childId, guardianId, Date.now());
+      const authority = await requirePickupGuardian(transaction, orgRef, childId, guardianId, Date.now(), serviceRef.id);
       Object.defineProperty(grantVersions, childId, { value: authority.grantVersion, enumerable: true });
     }
 

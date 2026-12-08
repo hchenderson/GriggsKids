@@ -405,6 +405,32 @@ describe("organization isolation rules", () => {
     );
   });
 
+  it("security review: household reads require current explicit record access", async () => {
+    await seed();
+    const db = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    const path = "organizations/org-a/households/household-1/access/parent-1";
+    for (const grant of [
+      { status: "revoked", recordViewAllowed: true },
+      { status: "active", recordViewAllowed: false },
+      { status: "active", recordViewAllowed: true, expiresAt: Timestamp.fromMillis(Date.now() - 1000) },
+      { status: "active", recordViewAllowed: true, effectiveAt: Timestamp.fromMillis(Date.now() + 600000) }
+    ]) {
+      await environment.withSecurityRulesDisabled(async (context) => setDoc(doc(context.firestore(), path), grant));
+      await assertFails(getDoc(doc(db, "organizations/org-a/households/household-1")));
+    }
+    await environment.withSecurityRulesDisabled(async (context) => setDoc(doc(context.firestore(), path), { status: "active", recordViewAllowed: true }));
+    await assertSucceeds(getDoc(doc(db, "organizations/org-a/households/household-1")));
+  });
+
+  it("security review: a past assistance recipient loses details when child authority is revoked", async () => {
+    await seed();
+    const db = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    const request = doc(db, "organizations/org-a/parentAssistanceRequests/request-1");
+    await assertSucceeds(getDoc(request));
+    await environment.withSecurityRulesDisabled(async (context) => setDoc(doc(context.firestore(), "organizations/org-a/children/child-1/access/parent-1"), { status: "revoked", recordViewAllowed: true, emergencyContactAllowed: true }));
+    await assertFails(getDoc(request));
+  });
+
   it("prevents a kiosk from enumerating household records", async () => {
     await seed();
     const db = environment
@@ -456,7 +482,8 @@ describe("organization isolation rules", () => {
       getDocs(
         query(
           collection(db, "organizations/org-a/parentAssistanceRequests"),
-          where("recipientUserIds", "array-contains", "parent-1")
+          where("recipientUserIds", "array-contains", "parent-1"),
+          where("childId", "==", "child-1")
         )
       )
     );

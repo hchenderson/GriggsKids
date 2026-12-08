@@ -165,6 +165,124 @@ describe("callable safeguarding workflows", () => {
     return { ...scope, classroomId, parent, teacher, orgRef, serviceRef, childRef, accessRef, attendanceRef, issueInput, issue, verify, checkoutInput };
   }
 
+  it("security review: filters multi-household and expired family access", async () => {
+    const f = await pickupFixture();
+    await f.childRef.update({ householdIds: ["home-a", "home-b"] });
+    await f.accessRef.update({ recordViewAllowed: true, sensitiveInfoAllowed: true });
+    for (const id of ["home-a", "home-b"]) await f.orgRef.collection("households").doc(id).set({ status: "active", displayName: id, primaryContact: { phone: "555-0100" } });
+    await f.orgRef.collection("households").doc("home-a").collection("access").doc(f.parent.uid).set({ status: "active", recordViewAllowed: true });
+    const context = await f.parent.call<{ households: Array<{ id: string }> }>("getFamilyContext", { organizationId: f.organizationId });
+    expect(context.households.map((household) => household.id)).toEqual(["home-a"]);
+    await f.accessRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await expect(f.parent.call("getFamilyContext", { organizationId: f.organizationId })).resolves.toMatchObject({ children: [], households: [] });
+  });
+
+  it("security review: caregiver scope is checked at issuance and final release", async () => {
+    const f = await pickupFixture();
+    const authorization = f.orgRef.collection("temporaryCaregiverAuthorizations").doc("temporary-1");
+    await authorization.set({ status: "active", caregiverUserId: f.parent.uid, childIds: [f.childId], serviceInstanceIds: ["another-service"], effectiveAt: Timestamp.fromMillis(Date.now() - 1000), expiresAt: Timestamp.fromMillis(Date.now() + 600000) });
+    await f.accessRef.update({ relationship: "temporary_caregiver", caregiverAuthorizationId: authorization.id });
+    expect(await f.issue().then(() => "unexpected-success", (error: { code: string }) => error.code)).toBe("functions/permission-denied");
+    await authorization.update({ serviceInstanceIds: [f.serviceInstanceId] });
+    const issued = await f.issue();
+    const verified = await f.verify(issued.credential);
+    await authorization.update({ status: "revoked" });
+    await expect(f.teacher.call("transitionAttendance", f.checkoutInput(verified.verificationId))).rejects.toMatchObject({ code: "functions/permission-denied" });
+    expect((await f.attendanceRef.get()).get("state")).toBe("present");
+  });
+
+  it("security review: manual exception cannot release without a current guardian", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
+    await expect(f.teacher.call("transitionAttendance", {
+      organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, childId: f.childId,
+      action: "complete_checkout", idempotencyKey: randomUUID(), reason: "Synthetic manual exception attempt",
+      pickupRelease: { verificationMethod: "manual_exception", receivingAdultName: "Unverified Adult" }
+    })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    expect((await f.serviceRef.collection("pickupReleases").get()).empty).toBe(true);
+  });
+
+  it("security review: closed services reject new physical attendance", async () => {
+    const f = await pickupFixture();
+    await f.serviceRef.update({ status: "closed" });
+    await f.attendanceRef.update({ state: "checked_in" });
+    await f.orgRef.collection("classrooms").doc(f.classroomId).set({ status: "active" });
+    await expect(f.teacher.call("transitionAttendance", { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, childId: f.childId, action: "confirm_handoff", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+  });
+
+  it("security review: authorized release remains available after pickup window ends", async () => {
+    const f = await pickupFixture();
+    await f.serviceRef.update({ pickupClosesAt: Timestamp.fromMillis(Date.now() - 1000) });
+    const issued = await f.issue();
+    const verified = await f.verify(issued.credential);
+    await expect(f.teacher.call("transitionAttendance", f.checkoutInput(verified.verificationId))).resolves.toMatchObject({ state: "checked_out" });
+  });
+
+  it("security review: family approval rejects a stale target and revoked requester", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
+    await f.childRef.update({ revision: 1 });
+    await f.accessRef.update({ updateInfoAllowed: true });
+    const requestId = randomUUID();
+    await f.parent.call("submitFamilyChangeRequest", { organizationId: f.organizationId, childId: f.childId, kind: "child_profile", proposedChanges: { preferredName: "Old proposal" }, reason: "Synthetic change request", idempotencyKey: requestId });
+    await f.childRef.update({ preferredName: "New authoritative value", revision: 2 });
+    const review = { organizationId: f.organizationId, requestId, decision: "approve", reason: "Synthetic independent review", idempotencyKey: randomUUID() };
+    await expect(f.teacher.call("reviewFamilyChangeRequest", review)).rejects.toMatchObject({ code: "functions/aborted" });
+    await f.childRef.update({ revision: 1 });
+    await f.accessRef.update({ status: "revoked" });
+    await expect(f.teacher.call("reviewFamilyChangeRequest", review)).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("security review: contact requests require authority over the target household", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("households").doc("unrelated").set({ status: "active", revision: 1 });
+    await expect(f.parent.call("submitFamilyChangeRequest", { organizationId: f.organizationId, householdId: "unrelated", kind: "contact", proposedChanges: { primaryContact: { name: "Other", email: "other@example.invalid", phone: "" } }, reason: "Synthetic unrelated household attempt", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+  });
+
+  it("security review: caregiver creation and revocation work atomically for siblings", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
+    await f.orgRef.collection("children").doc("sibling").set({ status: "active" });
+    const result = await f.teacher.call<{ authorizationId: string }>("createTemporaryCaregiver", { organizationId: f.organizationId, caregiverUserId: f.parent.uid, childIds: [f.childId, "sibling"], relationship: "Synthetic caregiver", effectiveAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 600000).toISOString(), serviceInstanceIds: [], pickupAllowed: true, checkInAllowed: false, emergencyContactAllowed: false, idempotencyKey: randomUUID() });
+    await f.orgRef.update({ featureFlagsConfigured: true, features: { families: false } });
+    await f.teacher.call("revokeTemporaryCaregiver", { organizationId: f.organizationId, authorizationId: result.authorizationId, reason: "Synthetic revocation", idempotencyKey: randomUUID() });
+    for (const childId of [f.childId, "sibling"]) expect((await f.orgRef.collection("children").doc(childId).collection("access").doc(f.parent.uid).get()).get("status")).toBe("revoked");
+  });
+
+  it("security review: changed invitation issuer cannot delegate old authority", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["organization_owner"] });
+    const invitee = await createVerifiedClient("security-invitee");
+    const authUser = await getAdminAuth(adminApp).getUser(invitee.uid);
+    const invitation = await f.teacher.call<{ invitationToken: string }>("createStaffInvitation", { organizationId: f.organizationId, intendedEmail: authUser.email, displayName: "Synthetic invitee", roles: ["organization_owner"], additionalPermissions: [], assignedClassroomIds: [], expiresAt: new Date(Date.now() + 600000).toISOString(), idempotencyKey: randomUUID() });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"], permissionVersion: 2 });
+    await expect(invitee.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    expect((await f.orgRef.collection("members").doc(invitee.uid).get()).exists).toBe(false);
+  });
+
+  it("security review: unresolved headcounts survive recounts and require current independent review", async () => {
+    const f = await pickupFixture();
+    const reviewer = await createVerifiedClient("security-headcount-reviewer");
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["organization_owner"] });
+    await f.orgRef.collection("members").doc(reviewer.uid).set(membership({ organizationId: f.organizationId, userId: reviewer.uid, roles: ["ministry_admin"] }));
+    const scope = { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, classroomId: f.classroomId };
+    await f.teacher.call("recordClassroomHeadcount", { ...scope, expectedRevision: 0, observedChildIds: [], unexpectedChildIds: [], note: "Synthetic missing child observation", idempotencyKey: randomUUID() });
+    await expect(f.teacher.call("recordClassroomHeadcount", { ...scope, expectedRevision: 1, observedChildIds: [f.childId], unexpectedChildIds: [], note: "Synthetic recount requires independent review", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "submitted" });
+    const review = { ...scope, expectedRevision: 2, resolution: "resolved", note: "Synthetic administrator review", idempotencyKey: randomUUID() };
+    await expect(f.teacher.call("reconcileClassroomHeadcount", review)).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.attendanceRef.update({ revision: 2 });
+    await expect(reviewer.call("reconcileClassroomHeadcount", review)).rejects.toMatchObject({ code: "functions/aborted" });
+  });
+
+  it("security review: timestamp birth dates support age-eligible physical arrival", async () => {
+    const f = await pickupFixture();
+    await f.childRef.update({ dateOfBirth: Timestamp.fromDate(new Date("2020-01-02")) });
+    await f.serviceRef.update({ startsAt: Timestamp.fromDate(new Date("2026-12-07T15:00:00Z")) });
+    await f.orgRef.collection("classrooms").doc(f.classroomId).set({ status: "active", minimumAgeMonths: 72, maximumAgeMonths: 95 });
+    await f.attendanceRef.update({ state: "checked_in" });
+    await expect(f.teacher.call("transitionAttendance", { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId, childId: f.childId, action: "confirm_handoff", idempotencyKey: randomUUID() })).resolves.toMatchObject({ state: "present" });
+  });
+
   it.each([
     "pass replacement", "grant revocation", "membership revocation", "future grant", "expired grant",
     "grant version", "membership version", "credential expiry", "verification expiry", "inactive child", "closed service"
@@ -233,7 +351,7 @@ describe("callable safeguarding workflows", () => {
   it("rejects premature grants and implicit admin guardianship, and serializes first issuance", async () => {
     const f = await pickupFixture();
     await f.accessRef.update({ effectiveAt: Timestamp.fromMillis(Date.now() + 3600_000) });
-    await expect(f.issue()).rejects.toMatchObject({ code: "functions/permission-denied" });
+    expect(await f.issue().then(() => "unexpected-success", (error: { code: string }) => error.code)).toBe("functions/permission-denied");
     await expect(f.parent.call("getPickupContext", { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId })).resolves.toMatchObject({ children: [] });
     await f.orgRef.collection("members").doc(f.teacher.uid).update({ roles: ["ministry_admin"] });
     await expect(f.teacher.call("issuePickupCredential", f.issueInput)).rejects.toMatchObject({ code: "functions/permission-denied" });

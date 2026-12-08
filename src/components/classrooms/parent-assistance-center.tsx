@@ -9,6 +9,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import {
   collection,
   doc,
+  limit,
   onSnapshot,
   query,
   where,
@@ -370,6 +371,26 @@ export function ParentAssistanceCenter() {
       return;
     }
     const { db } = getFirebaseServices();
+    if (!canCreate) {
+      // Neutral inbox pointers are listable; each detailed request must pass a
+      // current child-grant read, including after relationship revocation.
+      let detailStops: Array<() => void> = [];
+      const stopInbox = onSnapshot(query(collection(db, "organizations", configuredOrganizationId, "inbox", membership.userId, "items"), where("type", "==", "parent_assistance"), limit(50)), (inbox) => {
+        detailStops.forEach((stop) => stop());
+        const records = new Map<string, AssistanceRequestView>();
+        setRequests([]);
+        detailStops = inbox.docs.flatMap((item) => {
+          const id: unknown = item.get("requestId");
+          if (typeof id !== "string" || !id || id.includes("/")) return [];
+          return [onSnapshot(doc(db, "organizations", configuredOrganizationId, "parentAssistanceRequests", id), (request) => {
+            const parsed = request.exists() ? parseRequest(request.id, request.data()) : null;
+            if (parsed) records.set(id, parsed); else records.delete(id);
+            setRequests([...records.values()]);
+          }, () => { records.delete(id); setRequests([...records.values()]); })];
+        });
+      }, () => { detailStops.forEach((stop) => stop()); setRequests([]); setError("Parent-assistance requests are unavailable for this account."); });
+      return () => { stopInbox(); detailStops.forEach((stop) => stop()); };
+    }
     const constraints: QueryConstraint[] = canCreate && classroomId
       ? [where("classroomId", "==", classroomId)]
       : [where("recipientUserIds", "array-contains", membership.userId)];

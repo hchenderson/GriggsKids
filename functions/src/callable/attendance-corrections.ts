@@ -77,7 +77,7 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
       organizationRef.collection("members").doc(uid),
       "attendance.override"
     );
-    await requireFeatureEnabled(transaction, organizationRef, "reporting");
+    await requireFeatureEnabled(transaction, organizationRef, "check_in");
 
     const existingCorrection = await transaction.get(correctionRef);
     if (existingCorrection.exists) {
@@ -219,7 +219,7 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
       organizationRef.collection("members").doc(uid),
       "attendance.override"
     );
-    await requireFeatureEnabled(transaction, organizationRef, "reporting");
+    await requireFeatureEnabled(transaction, organizationRef, "check_in");
     const correctionSnapshot = await transaction.get(correctionRef);
     if (!correctionSnapshot.exists) {
       throw new HttpsError("not-found", "The attendance correction was not found.");
@@ -259,6 +259,8 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
     const attendanceRef = serviceRef.collection("attendance").doc(childId);
     let current: AttendanceRecord | null = null;
     if (input.decision === "approve") {
+      const service = await transaction.get(serviceRef);
+      if (["closed", "cancelled"].includes(service.get("status")) && ["checked_in", "present", "pickup_requested"].includes(correction.correctedState)) throw new HttpsError("failed-precondition", "A historical correction cannot restore active supervision in a closed service.");
       const attendanceSnapshot = await transaction.get(attendanceRef);
       if (!attendanceSnapshot.exists) {
         throw new HttpsError("not-found", "The attendance record was not found.");
