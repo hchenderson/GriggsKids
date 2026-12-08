@@ -1,5 +1,11 @@
 # Deployment runbook
 
+## 2026-12-08 independent verification release
+
+PR #43 merged as `cf343a6`, tagged `v0.9.8-security-verification`, and deployed to the existing synthetic-only staging project. Firebase rules/indexes, Storage rules, and Functions deployed from the merged release. App Hosting rollout `build-2026-12-08-003` completed successfully from the exact merge commit. Non-sensitive HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`.
+
+This release contains focused projection corrections and the independent verification report. Normal supported-browser role/App Check workflows, MFA/recovery, SR-22 operator/provider disposition, physical adult identity, physical hardware, restoration, and live operations remain unverified or blocked. No real data, production project, additional billable resource, credential, Auth export, or privileged authentication configuration was used.
+
 ## 2026-12-08 security-remediation release
 
 PR #39 is merged as `9ba1003` and tagged `v0.9.7-security-remediation`. The release contains the focused Priority 1 authorization/lifecycle hardening described in [security-remediation-register.md](security-remediation-register.md). All six required CI checks passed. Firebase rules/indexes, Storage rules, and Functions deployed successfully, and App Hosting rollout `build-2026-12-08-002` completed successfully from the exact merged SHA. SR-22 operator/provider follow-up, normal App Check role acceptance, MFA/recovery, and physical acceptance remain open.

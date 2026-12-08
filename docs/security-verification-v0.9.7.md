@@ -2,11 +2,11 @@
 
 Review date: 2026-12-08
 
-Baseline application reviewed: `9ba1003` (`v0.9.7-security-remediation`, PR #39, staging rollout `build-2026-12-08-002`). Documentation checkpoint reviewed: `18bd20f`. The focused corrections described below are committed as follow-up application commit `9b4a347`; they are not silently attributed to `9ba1003` and still require PR/release/deployment evidence.
+Baseline application reviewed: `9ba1003` (`v0.9.7-security-remediation`, PR #39, staging rollout `build-2026-12-08-002`). Documentation checkpoint reviewed: `18bd20f`. The focused corrections described below are committed in follow-up application commit `9b4a347`, merged by PR #43 as `cf343a6`, tagged `v0.9.8-security-verification`, and deployed to synthetic staging as rollout `build-2026-12-08-003`.
 
 ## Determination
 
-The three originally demonstrated Critical paths are fail-closed in the reviewed source and emulator workflows. Independent testing found two additional projection defects during this review: unrelated household identifiers/private-record fields were returned by `getFamilyContext`, and `getPickupContext` did not apply temporary-caregiver service scope. Both were corrected with focused regression coverage. No credential, Auth export, raw authentication response, or privileged cloud configuration was retrieved or changed.
+The three originally demonstrated Critical paths are fail-closed in the reviewed source and emulator workflows. Independent testing found two additional projection defects during this review: unrelated household identifiers/private-record fields were returned by `getFamilyContext`, and `getPickupContext` did not apply temporary-caregiver service scope. Both were corrected with focused regression coverage and deployed in the follow-up release. No credential, Auth export, raw authentication response, or privileged cloud configuration was retrieved or changed.
 
 This is an independent source/emulator/browser verification review, not production certification. Live ministry operations remain **not ready**. The strongest remaining blockers are SR-10 roster/attendance projection drift, SR-11 incomplete shared-device lifecycle coverage, SR-12 MFA/recovery, SR-13 physical adult identity, SR-14 service lifecycle/time policy, SR-16 broad retry/idempotency recovery, SR-18 restoration/IAM/monitoring, SR-19 normal-browser App Check acceptance, SR-20 invitation retention/CI hygiene, and SR-22 operator/provider disposition.
 
@@ -153,6 +153,8 @@ These are focused application corrections, not an architectural resolution of SR
 The safe diagnostic failure helper is tested with synthetic canary strings in provider-failure and unknown-exception paths. It emits only a generic status/code, explicitly reports `secretsPrinted: false`, and never serializes the supplied error/message/request. The safe Auth inspector remains field-allowlisted and was not executed against the provider during this review because the assignment forbids retrieving access tokens.
 
 ## Deployed role and App Check acceptance
+
+The exact merged follow-up release is deployed as App Hosting rollout `build-2026-12-08-003`; Functions, Firestore rules/indexes, and Storage rules were deployed from the same release checkpoint. Non-sensitive HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`. This confirms delivery only.
 
 Performed: non-sensitive staging route smoke from the prior checkpoint and isolated emulator/browser role workflows. Those establish HTTP reachability and emulator behavior only.
 
