@@ -6,7 +6,7 @@ Updated 2026-12-08 for `v0.9.7-security-remediation` (`9ba1003`, PR #39, rollout
 
 Status: **Partially contained; awaiting operator/provider intervention.** This finding is not resolved merely because the repository is clean.
 
-Controlled local inspection found protected local access manifests and an ignored emulator log, all inspected by metadata and allowlisted field-name checks only. The incident category documented in the review is Firebase Authentication/Identity Platform `hashConfig` metadata. No individual password hashes or salts, authentication tokens, OAuth credentials, service-account keys, or pickup secrets were found in the inspected repository, local access files, or ordinary logs, and no such values are reproduced here. The affected scope is the synthetic staging project `griggskids-abe36`; `demo-griggs-kids-local` is isolated.
+Controlled local inspection found protected local access manifests and an ignored emulator log, all inspected by metadata and allowlisted field-name checks only. The original review incident exposed Firebase Authentication/Identity Platform `hashConfig` metadata. During containment, the first Admin SDK rotation attempt also emitted a short-lived operator access-token category and one newly generated synthetic replacement-password category in a raw exception before the provider rejected the update. The attempted update failed before any Auth user or local manifest changed; no individual password hash or salt, OAuth credential, service-account key, or pickup secret was found in the inspected repository, local access files, or ordinary logs, and no values are reproduced here. The affected scope is the synthetic staging project `griggskids-abe36`; `demo-griggs-kids-local` is isolated.
 
 Containment completed:
 
@@ -14,6 +14,7 @@ Containment completed:
 - Added `npm run rotate:staging-test-credentials -- --project=griggskids-abe36 --confirm`, which requires the protected synthetic staging manifest, generates replacement passwords in memory, revokes refresh tokens, and reports counts only.
 - Enabled the existing Identity Toolkit API for the authorized staging project. The provider still rejects the current Admin SDK update path; no staging password or local manifest was changed by the failed attempt.
 - Sanitized the rotation command's failure path so provider exceptions cannot print request headers or credential material.
+- Treat the failed command output as sensitive incident evidence. The printed access token was short-lived and the generated password was never accepted by Auth; neither was committed or uploaded. The command now emits only a generic provider error.
 - No transcript was uploaded, no authentication export was requested, and no hash configuration was changed.
 
 Operator/provider follow-up:
@@ -23,6 +24,7 @@ Operator/provider follow-up:
 3. If the provider continues to reject the Admin SDK update, reset the eight synthetic staging passwords in Firebase Console Authentication and revoke their refresh tokens using the supported user-management path. Do not export users or authentication configuration.
 4. Treat the original review transcript and any local diagnostic artifacts as sensitive evidence. Restrict access and retention under the project owner's incident policy; do not upload them to another service.
 5. Confirm that no custom IAM binding grants access to Firebase password-hash configuration. Keep the project on supported provider behavior.
+6. Because the containment command output included a short-lived operator access-token category, allow it to expire and, if incident policy requires, revoke/re-authenticate the local `gcloud` user credential. Do not expose or paste the token while doing so.
 
 The provider-supported guidance is to limit hash-configuration access to tightly controlled identities and to revoke refresh tokens when user credentials may be affected. Firebase-managed hash parameters are not a supported application setting. SR-22 blocks production activation and remains an operator/provider item; it does not block focused synthetic staging development.
 
@@ -43,7 +45,7 @@ The provider-supported guidance is to limit hash-configuration access to tightly
 | SR-19 | Informational | Awaiting independent verification | — | App Check boundary suite rejects missing/invalid/replayed attestations | Normal supported-browser App Check acceptance remains open | No | Yes until acceptance |
 | SR-20 | Low | Open | — | No token value collected; source review remains the evidence | Invitation-token retention and CI action pinning remain | No | Yes |
 | SR-21 | Informational | Remediated and regression-tested | `9ba1003`, `013a11a` | Handoff, module, traceability, deployment and register checkpoints corrected | Future review may identify stale claims | No | No |
-| SR-22 | Informational | Partially contained; awaiting operator/provider | `9ba1003` | Safe inspector/rotation tooling and redacted local inspection; provider rejection recorded | Operator must rotate synthetic accounts or obtain provider-supported disposition; incident evidence remains sensitive | No | Yes |
+| SR-22 | Informational | Partially contained; awaiting operator/provider | `9ba1003` | Safe inspector/rotation tooling and redacted local inspection; provider rejection and separate failed-command output exposure recorded | Operator must rotate synthetic accounts, assess the short-lived operator token under incident policy, or obtain provider-supported disposition; incident evidence remains sensitive | No | Yes |
 
 ## Readiness
 
