@@ -2,7 +2,7 @@
 
 Review date: 2026-12-08
 
-Baseline application reviewed: `9ba1003` (`v0.9.7-security-remediation`, PR #39, staging rollout `build-2026-12-08-002`). Documentation checkpoint reviewed: `18bd20f`. The focused corrections described below were made in the working tree after the baseline review and require their own release checkpoint; they are not silently attributed to `9ba1003`.
+Baseline application reviewed: `9ba1003` (`v0.9.7-security-remediation`, PR #39, staging rollout `build-2026-12-08-002`). Documentation checkpoint reviewed: `18bd20f`. The focused corrections described below are committed as follow-up application commit `9b4a347`; they are not silently attributed to `9ba1003` and still require PR/release/deployment evidence.
 
 ## Determination
 
