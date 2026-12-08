@@ -1,6 +1,6 @@
 # Security remediation register
 
-Updated 2026-12-08 from the `v0.9.6-security-hardening` checkpoint. The source review is [security-review-v0.9.5.md](security-review-v0.9.5.md); this register records the current implementation status without treating automated evidence as physical or deployed role acceptance.
+Updated 2026-12-08 for `v0.9.7-security-remediation` (`9ba1003`, PR #39, rollout `build-2026-12-08-002`). The source review is [security-review-v0.9.5.md](security-review-v0.9.5.md); this register records the current implementation status without treating automated evidence or HTTP smoke as physical or deployed role acceptance.
 
 ## SR-22 — sensitive authentication configuration in review evidence
 
@@ -51,4 +51,3 @@ The provider-supported guidance is to limit hash-configuration access to tightly
 - Kiosk and printing development: **Deferred until this remediation checkpoint and independent verification are complete.**
 - Controlled synthetic staging rehearsal: **Allowed only with synthetic accounts and explicit acceptance evidence labels.**
 - Live ministry operations: **Not ready.** SR-12, SR-18, SR-19, SR-22 and physical/policy gates remain open.
-
