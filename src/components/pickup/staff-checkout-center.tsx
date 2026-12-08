@@ -20,6 +20,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import {
+  getAuthorizedClassroomsCommand,
   getClassroomRosterCommand,
   transitionAttendanceCommand,
   verifyPickupCredentialCommand
@@ -121,9 +122,8 @@ export function StaffCheckoutCenter() {
             setServices(next);
             setServiceId((current) => next.some((item) => item.id === current) ? current : next.find((item) => item.status === "open")?.id ?? next[0]?.id ?? "");
           });
-          stopRooms = onSnapshot(collection(db, "organizations", organizationId, "classrooms"), (items) => {
-            setRooms(items.docs.filter((item) => item.get("status") === "active").map((item) => ({ id: item.id, name: String(item.get("name") ?? item.id) })));
-          });
+          stopRooms = () => undefined;
+          void getAuthorizedClassroomsCommand({ organizationId }).then(({ classrooms }) => setRooms(classrooms)).catch(() => setError("Classroom configuration is unavailable."));
         },
         () => setActive(false)
       );

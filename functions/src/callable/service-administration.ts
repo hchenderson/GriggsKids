@@ -9,6 +9,7 @@ import { DateTime } from "luxon";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -133,6 +134,8 @@ export const saveServiceDefinition = onCall(callableOptions, async (request) => 
   const db = getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const operationRef = organizationRef.collection("serviceDefinitionOperations").doc(input.idempotencyKey);
+  const command = "save_service_definition";
+  const hash = requestHash(request.auth!.uid, command, input);
   const serviceDefinitionId = definitionId(input, input.idempotencyKey);
   const definitionRef = organizationRef.collection("serviceDefinitions").doc(serviceDefinitionId);
   const now = DateTime.utc();
@@ -146,7 +149,7 @@ export const saveServiceDefinition = onCall(callableOptions, async (request) => 
     );
     await requireFeatureEnabled(transaction, organizationRef, "calendar");
     const existingOperation = await transaction.get(operationRef);
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     await assertClassrooms(transaction, organizationRef, definition.classroomIds);
 
     const existingDefinition = await transaction.get(definitionRef);
@@ -183,6 +186,8 @@ export const saveServiceDefinition = onCall(callableOptions, async (request) => 
     transaction.create(operationRef, {
       organizationId: input.organizationId,
       serviceDefinitionId,
+      command,
+      requestHash: hash,
       actorId: request.auth!.uid,
       result,
       createdAt: FieldValue.serverTimestamp()
@@ -213,6 +218,8 @@ async function changeServiceInstanceStatus(
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const serviceRef = organizationRef.collection("serviceInstances").doc(input.serviceInstanceId);
   const operationRef = organizationRef.collection("serviceInstanceOperations").doc(input.idempotencyKey);
+  const command = `service_instance_${action}`;
+  const hash = requestHash(request.auth!.uid, command, input);
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(
       transaction,
@@ -221,7 +228,7 @@ async function changeServiceInstanceStatus(
     );
     await requireFeatureEnabled(transaction, organizationRef, "calendar");
     const existingOperation = await transaction.get(operationRef);
-    if (existingOperation.exists) return existingOperation.get("result") as Record<string, unknown>;
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
     const serviceSnapshot = await transaction.get(serviceRef);
     if (!serviceSnapshot.exists) throw new HttpsError("not-found", "The service instance was not found.");
     if (serviceSnapshot.get("status") === "closed" && action === "cancel") {
@@ -229,7 +236,7 @@ async function changeServiceInstanceStatus(
     }
     if (serviceSnapshot.get("status") === "cancelled") {
       const result = { serviceInstanceId: input.serviceInstanceId, status: "cancelled", alreadyCompleted: true };
-      transaction.create(operationRef, { result, actorId: request.auth!.uid, createdAt: FieldValue.serverTimestamp() });
+      transaction.create(operationRef, { result, command, requestHash: hash, actorId: request.auth!.uid, createdAt: FieldValue.serverTimestamp() });
       return result;
     }
     const [attendance, headcounts, activeEmergencies] = await Promise.all([
@@ -259,7 +266,7 @@ async function changeServiceInstanceStatus(
     const status = action === "cancel" ? "cancelled" : "closed";
     transaction.update(serviceRef, { status, updatedAt: FieldValue.serverTimestamp(), updatedBy: request.auth!.uid });
     const result = { serviceInstanceId: input.serviceInstanceId, status, alreadyCompleted: false };
-    transaction.create(operationRef, { result, actorId: request.auth!.uid, reason: input.reason ?? null, createdAt: FieldValue.serverTimestamp() });
+    transaction.create(operationRef, { result, command, requestHash: hash, actorId: request.auth!.uid, reason: input.reason ?? null, createdAt: FieldValue.serverTimestamp() });
     transaction.create(organizationRef.collection("auditLogs").doc(`service-${action}-${input.idempotencyKey}`), {
       organizationId: input.organizationId,
       category: "scheduling",

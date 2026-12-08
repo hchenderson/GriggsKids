@@ -1166,6 +1166,11 @@ export const GetClassroomRosterInputSchema = z.object({
 });
 export type GetClassroomRosterInput = z.infer<typeof GetClassroomRosterInputSchema>;
 
+export const GetAuthorizedClassroomsInputSchema = z.object({
+  organizationId: DocumentIdSchema
+});
+export type GetAuthorizedClassroomsInput = z.infer<typeof GetAuthorizedClassroomsInputSchema>;
+
 export const ClassroomSchema = z.object({
   organizationId: z.string().min(1),
   name: z.string().trim().min(2).max(120),

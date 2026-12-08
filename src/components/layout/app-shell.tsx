@@ -204,6 +204,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { stopAuth(); stopMembership?.(); stopOrganization(); };
   }, [connected]);
 
+  useEffect(() => {
+    if (!connected) return;
+    const { auth } = getFirebaseServices();
+    let timer: number | undefined;
+    const idleLimit = 15 * 60 * 1000;
+    const reset = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (auth.currentUser) {
+          advanceSessionBoundary("shared-device-inactivity");
+          void signOut(auth).finally(() => window.location.replace("/sign-in"));
+        }
+      }, idleLimit);
+    };
+    const events = ["pointerdown", "keydown", "touchstart", "mousemove"] as const;
+    events.forEach((event) => window.addEventListener(event, reset, { passive: true }));
+    reset();
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      events.forEach((event) => window.removeEventListener(event, reset));
+    };
+  }, [connected]);
+
   const currentFeature = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.feature;
   const featureDisabled = connected && currentFeature !== undefined && !features[currentFeature];
 

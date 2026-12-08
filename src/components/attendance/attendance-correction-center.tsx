@@ -19,6 +19,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import {
+  getAuthorizedClassroomsCommand,
   proposeAttendanceCorrectionCommand,
   reviewAttendanceCorrectionCommand
 } from "@/lib/firebase/commands";
@@ -169,18 +170,13 @@ export function AttendanceCorrectionCenter() {
             setError("Service records are unavailable or this account is not authorized.");
             setLoading(false);
           }
-        ),
-        onSnapshot(
-          collection(db, "organizations", configuredOrganizationId, "classrooms"),
-          (snapshot) =>
-            setClassrooms(
-              snapshot.docs.map((item) => ({
-                id: item.id,
-                name: typeof item.get("name") === "string" ? item.get("name") : item.id
-              }))
-            )
         )
       );
+      void getAuthorizedClassroomsCommand({ organizationId: configuredOrganizationId })
+        .then(({ classrooms: nextClassrooms }) =>
+          setClassrooms(nextClassrooms.map((item) => ({ id: item.id, name: item.name })))
+        )
+        .catch(() => setError("Classroom records are unavailable or this account is not authorized."));
     });
     return () => {
       unsubscribers.forEach((unsubscribe) => unsubscribe());

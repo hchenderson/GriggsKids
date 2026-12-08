@@ -19,6 +19,7 @@ import {
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const notificationRequiredCategories = new Set([
   "injury",
@@ -108,6 +109,8 @@ export const createIncident = onCall(
     const incidentRef = organizationRef.collection("incidents").doc(input.idempotencyKey);
     const serviceRef = organizationRef.collection("serviceInstances").doc(input.serviceInstanceId);
     const classroomRef = organizationRef.collection("classrooms").doc(input.classroomId);
+    const command = "create_incident";
+    const operationHash = requestHash(uid, command, input);
 
     return db.runTransaction(async (transaction) => {
       const membership = await requireActiveMembership(
@@ -117,6 +120,9 @@ export const createIncident = onCall(
       );
       const existing = await transaction.get(incidentRef);
       if (existing.exists) {
+        if (existing.get("command") !== command || existing.get("requestHash") !== operationHash || existing.get("actorId") !== uid) {
+          throw new HttpsError("already-exists", "This idempotency key was already used for another incident.");
+        }
         if (
           existing.get("serviceInstanceId") !== input.serviceInstanceId ||
           existing.get("classroomId") !== input.classroomId ||
@@ -194,6 +200,9 @@ export const createIncident = onCall(
         String(classroom.get("name") ?? input.classroomId).trim() || input.classroomId;
 
       transaction.create(incidentRef, {
+        command,
+        requestHash: operationHash,
+        actorId: uid,
         organizationId: input.organizationId,
         serviceInstanceId: input.serviceInstanceId,
         classroomId: input.classroomId,
@@ -273,6 +282,8 @@ export const updateIncident = onCall(
     const organizationRef = db.collection("organizations").doc(input.organizationId);
     const incidentRef = organizationRef.collection("incidents").doc(input.incidentId);
     const operationRef = organizationRef.collection("incidentOperations").doc(input.idempotencyKey);
+    const command = "update_incident";
+    const operationHash = requestHash(uid, command, input);
 
     return db.runTransaction(async (transaction) => {
       await requireActiveMembership(
@@ -285,6 +296,7 @@ export const updateIncident = onCall(
         transaction.get(incidentRef)
       ]);
       if (operation.exists) {
+        assertIdempotentReplay(operation, { actorId: uid, command, requestHash: operationHash });
         if (
           operation.get("incidentId") !== input.incidentId ||
           operation.get("action") !== input.action
@@ -424,6 +436,8 @@ export const updateIncident = onCall(
         parentNotificationStatus
       };
       transaction.create(operationRef, {
+        command,
+        requestHash: operationHash,
         organizationId: input.organizationId,
         incidentId: input.incidentId,
         action: input.action,

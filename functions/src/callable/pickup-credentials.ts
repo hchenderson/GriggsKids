@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { requireCaregiverScope } from "../core/current-access.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 import { pickupRuntimeServiceAccount } from "../core/runtime.js";
 import { hashPickupSecret, safeHashEquals } from "../core/pickup-token.js";
 import { isCurrentPickupGrant, requireCurrentPickupCredential, requireOpenPickupService, requirePickupGuardian, requirePickupRoom } from "../core/pickup-authorization.js";
@@ -132,6 +133,8 @@ export const issuePickupCredential = onCall(credentialOptions, async (request) =
   const operationRef = serviceRef
     .collection("pickupCredentialOperations")
     .doc(input.data.idempotencyKey);
+  const command = "issue_pickup_credential";
+  const operationHash = requestHash(uid, command, input.data);
   const requestedExpiresAt = Timestamp.fromMillis(Date.now() + 8 * 60 * 60 * 1000);
 
   const result = await db.runTransaction(async (transaction) => {
@@ -145,12 +148,9 @@ export const issuePickupCredential = onCall(credentialOptions, async (request) =
 
     const previousOperation = await transaction.get(operationRef);
     if (previousOperation.exists) {
+      assertIdempotentReplay(previousOperation, { actorId: uid, command, requestHash: operationHash });
       const previousChildIds = previousOperation.get("authorizedChildIds") as string[] | undefined;
-      if (
-        previousOperation.get("action") !== "issue" ||
-        previousOperation.get("actorId") !== uid ||
-        JSON.stringify(previousChildIds) !== JSON.stringify(input.data.childIds)
-      ) {
+      if (previousOperation.get("action") !== "issue" || JSON.stringify(previousChildIds) !== JSON.stringify(input.data.childIds)) {
         throw new HttpsError(
           "already-exists",
           "This idempotency key was already used for a different credential operation."
@@ -223,6 +223,8 @@ export const issuePickupCredential = onCall(credentialOptions, async (request) =
       lastVerifiedAt: null
     });
     transaction.create(operationRef, {
+      command,
+      requestHash: operationHash,
       action: "issue",
       actorId: uid,
       credentialId,
@@ -390,6 +392,8 @@ export const verifyPickupCredential = onCall(credentialOptions, async (request) 
   const verificationRef = serviceRef
     .collection("pickupVerifications")
     .doc(input.data.idempotencyKey);
+  const command = "verify_pickup_credential";
+  const operationHash = requestHash(uid, command, input.data);
   const rateWindow = Math.floor(Date.now() / 60_000);
   const rateRef = orgRef.collection("securityRateLimits").doc(`pickup-${uid}-${rateWindow}`);
 
@@ -406,7 +410,8 @@ export const verifyPickupCredential = onCall(credentialOptions, async (request) 
       if (
         previousVerification.get("childId") !== input.data.childId ||
         previousVerification.get("credentialId") !== credentialId ||
-        previousVerification.get("verifiedBy") !== uid
+        previousVerification.get("verifiedBy") !== uid ||
+        previousVerification.get("actorId") !== uid
       ) {
         throw new HttpsError(
           "already-exists",
@@ -454,6 +459,7 @@ export const verifyPickupCredential = onCall(credentialOptions, async (request) 
     await requireCurrentPickupCredential(transaction, orgRef, credentialSnapshot, input.data.childId, Date.now());
 
     if (previousVerification.exists) {
+      assertIdempotentReplay(previousVerification, { actorId: uid, command, requestHash: operationHash });
       const previousExpiry: unknown = previousVerification.get("expiresAt");
       if (previousVerification.get("consumedAt") !== null || !(previousExpiry instanceof Timestamp) ||
         previousExpiry.toMillis() <= Date.now() ||
@@ -477,6 +483,9 @@ export const verifyPickupCredential = onCall(credentialOptions, async (request) 
       { merge: true }
     );
     transaction.create(verificationRef, {
+      command,
+      requestHash: operationHash,
+      actorId: uid,
       credentialId,
       childId: input.data.childId,
       verifiedBy: uid,
@@ -531,6 +540,8 @@ export const replacePickupCredential = onCall(credentialOptions, async (request)
   const operationRef = serviceRef
     .collection("pickupCredentialOperations")
     .doc(input.data.idempotencyKey);
+  const command = "replace_pickup_credential";
+  const operationHash = requestHash(uid, command, input.data);
   const secret = deriveReplacementSecret({
     uid,
     organizationId: input.data.organizationId,
@@ -550,10 +561,10 @@ export const replacePickupCredential = onCall(credentialOptions, async (request)
     await requireOpenPickupService(transaction, serviceRef);
     const existingOperation = await transaction.get(operationRef);
     if (existingOperation.exists) {
+      assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: operationHash });
       if (
         existingOperation.get("action") !== "replace" ||
         existingOperation.get("oldCredentialId") !== input.data.credentialId ||
-        existingOperation.get("actorId") !== uid ||
         existingOperation.get("reason") !== input.data.reason
       ) {
         throw new HttpsError(
@@ -628,6 +639,8 @@ export const replacePickupCredential = onCall(credentialOptions, async (request)
       replacesCredentialId: input.data.credentialId
     });
     transaction.create(operationRef, {
+      command,
+      requestHash: operationHash,
       action: "replace",
       actorId: uid,
       oldCredentialId: input.data.credentialId,

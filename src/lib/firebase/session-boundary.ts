@@ -13,8 +13,29 @@ export function advanceSessionBoundary(reason: string): number {
       if (key.startsWith("griggs-kids:")) storage.removeItem(key);
     }
   }
+  // The current worker intentionally caches only the shell, but explicitly
+  // clear any future private cache namespace at every authorization boundary.
+  void navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_CACHES" });
   window.dispatchEvent(new CustomEvent(boundaryEvent, { detail: { generation, reason } }));
   return generation;
+}
+
+export function installBrowserLifecycleBoundary(): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) advanceSessionBoundary("restored-from-browser-cache");
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === "visible" && (document as Document & { wasDiscarded?: boolean }).wasDiscarded) {
+      advanceSessionBoundary("browser-restored-discarded-page");
+    }
+  };
+  window.addEventListener("pageshow", onPageShow);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    window.removeEventListener("pageshow", onPageShow);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
 }
 
 export function subscribeToSessionBoundary(listener: (nextGeneration: number) => void): () => void {

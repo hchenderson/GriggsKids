@@ -13,15 +13,14 @@ async function activateDueServices() {
   let activated = 0;
   for (const candidate of candidates.docs) {
     const opensAt = candidate.get("checkInOpensAt");
-    const closesAt = candidate.get("pickupClosesAt");
-    if (!(opensAt instanceof Timestamp) || !(closesAt instanceof Timestamp) || opensAt.toMillis() > now.toMillis() || closesAt.toMillis() < now.toMillis()) continue;
+    if (!(opensAt instanceof Timestamp) || opensAt.toMillis() > now.toMillis()) continue;
     const activatedNow = await db.runTransaction(async (transaction) => {
       const current = await transaction.get(candidate.ref);
       if (!current.exists || current.get("status") !== "scheduled") return false;
       const currentOpen = current.get("checkInOpensAt");
-      const currentClose = current.get("pickupClosesAt");
-      if (!(currentOpen instanceof Timestamp) || !(currentClose instanceof Timestamp) || currentOpen.toMillis() > Date.now() || currentClose.toMillis() < Date.now()) return false;
-      transaction.update(candidate.ref, { status: "open", activatedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), activationSource: "scheduled-maintenance" });
+      if (!(currentOpen instanceof Timestamp) || currentOpen.toMillis() > Date.now()) return false;
+      const lateActivation = current.get("pickupClosesAt") instanceof Timestamp && (current.get("pickupClosesAt") as Timestamp).toMillis() < Date.now();
+      transaction.update(candidate.ref, { status: "open", activatedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), activationSource: "scheduled-maintenance", activationWasLate: lateActivation });
       const organizationRef = candidate.ref.parent.parent;
       if (organizationRef) {
         transaction.create(organizationRef.collection("auditLogs").doc(`service-activate-${candidate.id}`), {

@@ -1,5 +1,11 @@
 # Requirements traceability
 
+## Final Priority 1 software remediation override — 2026-12-08
+
+The working-tree remediation slice continues from `cf343a6` / `v0.9.8-security-verification`. It implements the software portions of SR-10, SR-11, SR-14, and SR-16 with focused authorization projections, emergency attendance coordination, shared session cleanup, recoverable scheduled activation, service-date policy parity, and actor/command/payload-bound retry records. Final local evidence is 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests; typecheck, lint, production build, and Functions packaging pass. These rows remain **partially remediated** until their documented deployed, operator, or physical gates close.
+
+The current release is not yet committed or deployed. The next checkpoint is the final callable result, PR/CI verification, tagged staging deployment if application changes pass CI, and a staging smoke test. Kiosk software development is not blocked by SR-10/11/14/16, but physical printer acceptance and production activation remain blocked by the external and physical gates in the remediation register.
+
 ## Security remediation override — 2026-12-08
 
 The documented review backlog remains authoritative. The current verified release is `9ba1003` / `v0.9.7-security-remediation` / App Hosting rollout `build-2026-12-08-002`. Current remediation status is tracked in [security-remediation-register.md](security-remediation-register.md). This release addresses the independently actionable portions of SR-10, SR-11, SR-14, SR-16, and SR-17, while SR-12, SR-13, SR-18, SR-19, SR-20, and SR-22 retain their provider, operator, policy, independent-verification, or physical gates. No requirement is promoted to fully verified solely from source changes.

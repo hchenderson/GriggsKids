@@ -38,16 +38,6 @@ service firebase.storage {
           || firestore.get(path).data.expiresAt > request.time);
     }
 
-    function assignedTeacher(orgId, childId) {
-      let childPath = /databases/(default)/documents/organizations/$(orgId)/children/$(childId);
-      return hasRole(orgId, ['teacher'])
-        && firestore.exists(childPath)
-        && 'activeClassroomId' in firestore.get(childPath).data
-        && membership(orgId).assignedClassroomIds.hasAny([
-          firestore.get(childPath).data.activeClassroomId
-        ]);
-    }
-
     function canReadCommunityMedia(orgId, postId) {
       let postPath = /databases/(default)/documents/organizations/$(orgId)/communityPosts/$(postId);
       return activeMember(orgId)

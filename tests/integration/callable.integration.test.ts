@@ -229,6 +229,7 @@ describe("callable safeguarding workflows", () => {
       revision: 1
     }]);
     expect(Object.keys(projection.rows[0] ?? {}).sort()).toEqual(["childId", "classroomId", "preferredName", "revision", "state"]);
+    await expect(f.teacher.call<{ classrooms: Array<Record<string, unknown>> }>("getAuthorizedClassrooms", { organizationId: f.organizationId })).resolves.toMatchObject({ classrooms: [{ id: f.classroomId, name: expect.any(String) }] });
     await expect(f.parent.call("getClassroomRoster", {
       organizationId: f.organizationId,
       serviceInstanceId: f.serviceInstanceId,
@@ -1332,6 +1333,9 @@ describe("callable safeguarding workflows", () => {
       .where("classroomId", "==", destinationClassroomId)
       .get();
     expect(destinationRoster.size).toBe(1);
+    const winningChildId = destinationRoster.docs[0]?.id;
+    expect(winningChildId).toBeTruthy();
+    expect((await organizationRef.collection("children").doc(winningChildId!).get()).get("activeClassroomId")).toBe(destinationClassroomId);
     expect((await organizationRef.collection("auditLogs").get()).size).toBe(1);
 
     await expect(
@@ -1996,6 +2000,15 @@ describe("callable safeguarding workflows", () => {
         idempotencyKey: randomUUID()
       })
     ).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await expect(
+      administrator.call("transitionAttendance", {
+        organizationId,
+        serviceInstanceId,
+        childId: "child-a",
+        action: "request_pickup",
+        idempotencyKey: randomUUID()
+      })
+    ).rejects.toMatchObject({ code: "functions/failed-precondition" });
 
     await expect(
       unrelatedVolunteer.call("reconcileEmergencySubject", {
@@ -2307,7 +2320,9 @@ describe("callable safeguarding workflows", () => {
       serviceRef.set({ organizationId, name: "Headcount Service", status: "open" }),
       serviceRef.collection("attendance").doc(childId).set(attendanceRecord({ organizationId, serviceInstanceId, childId, classroomId }))
     ]);
-    await expect(teacher.call<{ status: string; discrepancy: boolean }>("recordClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 0, observedChildIds: [childId], unexpectedChildIds: [], note: "All present children physically counted.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "resolved", discrepancy: false });
+    const headcountKey = randomUUID();
+    await expect(teacher.call<{ status: string; discrepancy: boolean }>("recordClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 0, observedChildIds: [childId], unexpectedChildIds: [], note: "All present children physically counted.", idempotencyKey: headcountKey })).resolves.toMatchObject({ status: "resolved", discrepancy: false });
+    await expect(teacher.call("recordClassroomHeadcount", { organizationId, serviceInstanceId, classroomId, expectedRevision: 0, observedChildIds: [], unexpectedChildIds: [childId], note: "A conflicting replay must not reuse the prior outcome.", idempotencyKey: headcountKey })).rejects.toMatchObject({ code: "functions/already-exists" });
     expect((await serviceRef.collection("attendance").doc(childId).get()).get("state")).toBe("present");
     const snapshot = await owner.call<{ counts: { present: number }; rooms: Array<{ id: string; revision: number }> }>("getOperationalSnapshot", { organizationId, serviceInstanceId });
     expect(snapshot.counts.present).toBe(1);

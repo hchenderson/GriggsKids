@@ -29,7 +29,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured
 } from "@/lib/firebase/client";
-import { createIncidentCommand, getClassroomRosterCommand, updateIncidentCommand } from "@/lib/firebase/commands";
+import { createIncidentCommand, getAuthorizedClassroomsCommand, getClassroomRosterCommand, updateIncidentCommand } from "@/lib/firebase/commands";
 
 type MembershipView = {
   roles: string[];
@@ -255,16 +255,12 @@ export function IncidentCenter() {
             setServiceId((current) => current || next[0]?.id || "");
           }
         ),
-        onSnapshot(
-          collection(db, "organizations", configuredOrganizationId, "classrooms"),
-          (snapshot) =>
-            setClassrooms(
-              snapshot.docs.map((item) => ({
-                id: item.id,
-                name: String(item.get("name") ?? item.id)
-              }))
-            )
-        )
+        (() => {
+          void getAuthorizedClassroomsCommand({ organizationId: configuredOrganizationId })
+            .then(({ classrooms }) => setClassrooms(classrooms))
+            .catch(() => setError("Classroom configuration is unavailable."));
+          return () => undefined;
+        })()
       );
     });
     return () => {
