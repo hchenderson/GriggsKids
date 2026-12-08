@@ -4,7 +4,7 @@
 
 Verified at application commit `d886b41`, merged by PR #44, tagged `v0.9.9-final-priority1-remediation`, and deployed as rollout `build-2026-12-08-004`. SR-10 now has an authorized classroom projection, transfer/archival consistency, and emergency attendance coordination guard. SR-11 has central session generation, bfcache/visibility and inactivity cleanup, and service-worker private-cache clearing. SR-14 has recoverable scheduled activation and shared time-zone/late-arrival eligibility enforcement. SR-16 has canonical actor/command/payload retry binding across the updated administrative, family, attendance, pickup, service, classroom, headcount, assistance, and incident operations.
 
-Evidence: 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests passed; all six CI checks passed; typecheck, lint, production build, and Functions packaging passed. Deployed role/App Check, SR-12/18/19/20/22 operator work, and physical gates remain open. Next exact task: conduct the separate independent verification review; do not start kiosk/printing in this checkpoint.
+Evidence before and during independent verification: 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests passed; all six CI checks passed; typecheck, lint, production build, and Functions packaging passed. The review added attendance-correction actor/hash-bound replay coverage without changing historical records. Deployed role/App Check, SR-12/18/19/20/22 operator work, and physical gates remain open. Next exact task: begin kiosk/printing software only in isolated synthetic local/emulator conditions; do not treat this as physical or live-operations acceptance.
 
 ## Priority 1 security remediation — 2026-12-08
 

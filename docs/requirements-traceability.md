@@ -4,7 +4,7 @@
 
 The verified remediation release is application commit `d886b41`, merged by PR #44, tagged `v0.9.9-final-priority1-remediation`, and deployed as App Hosting rollout `build-2026-12-08-004`. It implements the software portions of SR-10, SR-11, SR-14, and SR-16 with focused authorization projections, emergency attendance coordination, shared session cleanup, recoverable scheduled activation, service-date policy parity, and actor/command/payload-bound retry records. Final evidence is 44 unit, 34 rules, 40 callable emulator, and 42 preview browser/axe tests, all six CI checks, typecheck, lint, production build, Functions packaging, and staging route smoke. These rows remain **partially remediated** until their documented deployed-role, operator, or physical gates close.
 
-The next checkpoint is the separate independent verification review. Kiosk software development is not blocked by SR-10/11/14/16, but physical printer acceptance and production activation remain blocked by the external and physical gates in the remediation register.
+Independent verification is recorded in [security-verification-v0.9.9.md](security-verification-v0.9.9.md). The software boundaries for SR-10/11/14/16 are independently verified; deployed role/App Check, operator/provider, and physical acceptance gates remain open. Kiosk software development may proceed under synthetic-only conditions, while physical kiosk operation and production activation remain blocked by the external and physical gates in the remediation register.
 
 ## Security remediation override — 2026-12-08
 

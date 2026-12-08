@@ -317,7 +317,8 @@ export function AttendanceCorrectionCenter() {
         serviceInstanceId: serviceId,
         correctionId: correction.id,
         decision,
-        reason
+        reason,
+        idempotencyKey: crypto.randomUUID()
       });
       setMessage(decision === "approve" ? "Correction approved and recorded." : "Correction rejected.");
     } catch {

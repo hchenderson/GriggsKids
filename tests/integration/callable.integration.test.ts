@@ -2240,6 +2240,12 @@ describe("callable safeguarding workflows", () => {
       })
     ).resolves.toEqual({ correctionId, status: "pending", alreadySubmitted: false });
     await expect(
+      reviewer.call("proposeAttendanceCorrection", {
+        ...proposal,
+        idempotencyKey: correctionId
+      })
+    ).rejects.toMatchObject({ code: "functions/already-exists" });
+    await expect(
       proposer.call("proposeAttendanceCorrection", {
         ...proposal,
         idempotencyKey: staleCorrectionId
@@ -2255,7 +2261,8 @@ describe("callable safeguarding workflows", () => {
       serviceInstanceId,
       correctionId,
       decision: "approve",
-      reason: "Independent review confirmed the reconciliation evidence and expected revision."
+      reason: "Independent review confirmed the reconciliation evidence and expected revision.",
+      idempotencyKey: randomUUID()
     };
     await expect(proposer.call("reviewAttendanceCorrection", review)).rejects.toMatchObject({
       code: "functions/permission-denied"
@@ -2277,7 +2284,7 @@ describe("callable safeguarding workflows", () => {
         ...review,
         correctionId: staleCorrectionId
       })
-    ).rejects.toMatchObject({ code: "functions/aborted" });
+    ).rejects.toMatchObject({ code: "functions/already-exists" });
 
     const correctedAttendance = await serviceRef.collection("attendance").doc(childId).get();
     expect(correctedAttendance.data()).toMatchObject({

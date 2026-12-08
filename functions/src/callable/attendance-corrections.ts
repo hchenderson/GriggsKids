@@ -10,6 +10,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -70,6 +71,7 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
   const correctionRef = serviceRef
     .collection("attendanceCorrectionRequests")
     .doc(input.idempotencyKey);
+  const operationHash = requestHash(uid, "propose_attendance_correction", input);
 
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(
@@ -87,6 +89,7 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
       }
       const existing = existingResult.data;
       if (
+        existing.proposedBy !== uid ||
         existing.childId !== input.childId ||
         existing.expectedRevision !== input.expectedRevision ||
         existing.correctedState !== input.correctedState ||
@@ -145,6 +148,9 @@ export const proposeAttendanceCorrection = onCall(callableOptions, async (reques
     const effectiveAt = Timestamp.fromDate(new Date(input.effectiveAt));
     transaction.create(correctionRef, {
       organizationId: input.organizationId,
+      actorId: uid,
+      command: "propose_attendance_correction",
+      requestHash: operationHash,
       serviceInstanceId: input.serviceInstanceId,
       childId: input.childId,
       expectedRevision: input.expectedRevision,
@@ -212,6 +218,10 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
   const correctionRef = serviceRef
     .collection("attendanceCorrectionRequests")
     .doc(input.correctionId);
+  const operationRef = serviceRef
+    .collection("attendanceCorrectionOperations")
+    .doc(input.idempotencyKey);
+  const operationHash = requestHash(uid, "review_attendance_correction", input);
 
   return db.runTransaction(async (transaction) => {
     await requireActiveMembership(
@@ -220,7 +230,18 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
       "attendance.override"
     );
     await requireFeatureEnabled(transaction, organizationRef, "check_in");
-    const correctionSnapshot = await transaction.get(correctionRef);
+    const [operationSnapshot, correctionSnapshot] = await Promise.all([
+      transaction.get(operationRef),
+      transaction.get(correctionRef)
+    ]);
+    if (operationSnapshot.exists) {
+      assertIdempotentReplay(operationSnapshot, {
+        actorId: uid,
+        command: "review_attendance_correction",
+        requestHash: operationHash
+      });
+      return { ...(operationSnapshot.get("result") as object), alreadyReviewed: true };
+    }
     if (!correctionSnapshot.exists) {
       throw new HttpsError("not-found", "The attendance correction was not found.");
     }
@@ -315,12 +336,23 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
           createdAt: now
         }
       );
-      return {
+      const result = {
         correctionId: input.correctionId,
         status: "rejected" as const,
-        alreadyReviewed: false,
         revision: null
       };
+      transaction.create(operationRef, {
+        organizationId: input.organizationId,
+        actorId: uid,
+        command: "review_attendance_correction",
+        requestHash: operationHash,
+        correctionId: input.correctionId,
+        decision: input.decision,
+        reason: input.reason,
+        result,
+        createdAt: now
+      });
+      return { ...result, alreadyReviewed: false };
     }
 
     const correctedState = correction.correctedState;
@@ -384,11 +416,22 @@ export const reviewAttendanceCorrection = onCall(callableOptions, async (request
       }
     );
 
-    return {
+    const result = {
       correctionId: input.correctionId,
       status: "approved" as const,
-      alreadyReviewed: false,
       revision
     };
+    transaction.create(operationRef, {
+      organizationId: input.organizationId,
+      actorId: uid,
+      command: "review_attendance_correction",
+      requestHash: operationHash,
+      correctionId: input.correctionId,
+      decision: input.decision,
+      reason: input.reason,
+      result,
+      createdAt: now
+    });
+    return { ...result, alreadyReviewed: false };
   });
 });
