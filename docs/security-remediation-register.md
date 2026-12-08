@@ -6,6 +6,8 @@ Updated 2026-12-08 for the final Priority 1 software-remediation checkpoint. The
 
 The focused independent review is recorded in [security-verification-v0.9.9.md](security-verification-v0.9.9.md). Source and synthetic emulator verification independently confirmed the software boundaries for SR-10, SR-11, SR-14, and SR-16. A concrete legacy attendance-correction idempotency gap was corrected during review: proposal replays now bind the actor and canonical request hash, and review operations now persist an actor/command/hash-bound operation record. The corrected callable suite passed 40/40. No Critical safeguard regressed. Normal supported-browser App Check, authenticated staging roles, physical devices/release/emergency procedures, operator/provider findings, and SR-22 remain separate open gates.
 
+The reviewed correction is merged in application commit `28a5cd3` by PR #46, tagged `v0.9.10-priority1-independent-verification`, with Firebase Functions deployed and App Hosting rollout `build-2026-12-08-005` succeeded. Staging route smoke returned HTTP 200; this does not close authenticated role or App Check acceptance.
+
 The documented legacy emergency and attendance-correction field-bound records are compatibility/maintainability limitations, not demonstrated authorization bypasses. A non-destructive versioned migration is deferred; no historical records were rewritten. The client recovery matrix confirms server-safe exact-request retries but records the absence of a common bounded status lookup and explicit outcome-unknown UI. This blocks live operational acceptance, not synthetic kiosk software development.
 
 ## Final Priority 1 software-remediation checkpoint — 2026-12-08
