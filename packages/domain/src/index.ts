@@ -655,7 +655,8 @@ export const ReviewAttendanceCorrectionInputSchema = z.object({
   serviceInstanceId: z.string().min(1).max(128),
   correctionId: z.string().uuid(),
   decision: z.enum(["approve", "reject"]),
-  reason: z.string().trim().min(10).max(1000)
+  reason: z.string().trim().min(10).max(1000),
+  idempotencyKey: z.string().uuid()
 });
 
 export type ReviewAttendanceCorrectionInput = z.infer<

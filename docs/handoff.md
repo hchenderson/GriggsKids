@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Final Priority 1 independent verification checkpoint — 2026-12-08
+
+The independent verification report is [security-verification-v0.9.9.md](security-verification-v0.9.9.md). It reviewed v0.9.9 application commit `d886b41`, documentation checkpoint `fdfac0a`, and the focused follow-up correction on branch `security/verification-v0.9.9`. SR-10, SR-11, SR-14, and SR-16 passed focused source, rules, callable, and browser verification at the software boundary. The only demonstrated new defect was a legacy attendance-correction idempotency gap; proposal actor/hash binding and transactional review operation records were added without changing historical attendance evidence.
+
+Verification after the correction: 44 unit tests, 34 rules tests, 40 callable emulator workflows, 42 preview browser/axe tests, typecheck, lint, production build, Functions build/package, and diff checks passed. The callable emulator reports `app: MISSING` by design; normal-provider App Check and authenticated staging role acceptance remain unverified. No physical testing or SR-22 provider action was performed.
+
+Current findings remain accurately classified: SR-10/SR-11/SR-14/SR-16 are independently verified software boundaries but remain partial for deployed/physical acceptance; SR-12, SR-13, SR-18, SR-19, SR-20, and SR-22 remain external/operator/provider/policy gates. The legacy envelope migration is deferred as a non-destructive compatibility task. Exact-request server retries are safe, but a uniform client outcome-unknown/status-lookup workflow remains a live-operations requirement.
+
+Kiosk and printing software development may proceed next under isolated synthetic local/emulator conditions; this review did not start it. Physical kiosk operation, production data, and live ministry operations remain prohibited. Exact next task: begin a separate kiosk/printing implementation slice only after preserving this verification checkpoint.
+
 ## Final Priority 1 software-remediation checkpoint — 2026-12-08
 
 This checkpoint is application commit `d886b41`, merged by PR #44, tagged `v0.9.9-final-priority1-remediation`, and deployed as App Hosting rollout `build-2026-12-08-004` from the existing synthetic staging project. Firebase rules/indexes, Storage rules, and Functions deployed successfully from the same source. Non-sensitive smoke returned HTTP 200 for `/sign-in`, `/operations`, and `/families/changes`.
