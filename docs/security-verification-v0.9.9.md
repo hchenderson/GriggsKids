@@ -4,6 +4,8 @@ Review date: 2026-12-08
 
 Reviewed application baseline: `d886b41` (`v0.9.9-final-priority1-remediation`, PR #44), with documentation checkpoint `fdfac0a` (PR #45). A focused follow-up correction was made during this review to bind attendance-correction proposal/review retries to the actor, command, and canonical request hash. This report covers that change as well as the deployed v0.9.9 source and emulator evidence. It does not constitute production certification.
 
+Final reviewed application commit: `28a5cd3`, merged by PR #46 and tagged `v0.9.10-priority1-independent-verification`. Firebase Functions deployed from this commit, and App Hosting rollout `build-2026-12-08-005` completed successfully. Non-sensitive staging smoke for `/sign-in`, `/operations`, and `/families/changes` returned HTTP 200.
+
 ## Scope and limitations
 
 The review used the original finding definitions and acceptance criteria in `security-review-v0.9.5.md`, the independent v0.9.7 report, the remediation register, handoff, acceptance procedures, relevant Firestore/Storage rules, Functions, client session code, and targeted tests. No password-hashing configuration, Auth export, token, protected credential file, raw incident transcript, unrestricted environment, real family record, or privileged cloud configuration was accessed. No destructive staging operation was performed.
@@ -16,7 +18,7 @@ Evidence available for this checkpoint:
 - 42 desktop/mobile preview browser and axe tests passed.
 - Typecheck, lint, production build, Functions build/package, and diff checks passed.
 - The emulator callable logs showed `auth: VALID` and intentionally `app: MISSING`; this is not normal-provider App Check evidence.
-- Staging `/sign-in`, `/operations`, and `/families/changes` returned HTTP 200 in the existing non-sensitive smoke evidence. This is deployment smoke only, not authenticated role acceptance.
+- Staging `/sign-in`, `/operations`, and `/families/changes` returned HTTP 200 after rollout `build-2026-12-08-005`. This is deployment smoke only, not authenticated role acceptance.
 
 ## Independent dispositions
 
