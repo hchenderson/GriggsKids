@@ -6,7 +6,7 @@
 
 Reviewed application: `86c0438`; initial documentation/HEAD: `8a84032` (also includes `81a8837`). Remote `main` was fetched and remained `8a84032`; no subsequent application change was found. Review date: 2026-12-07. Working branch: `security/v0.9.5-independent-review`. Release evidence is recorded in the checkpoint below.
 
-**Findings: 3 Critical, 10 High, 5 Medium, 1 Low, 3 Informational (22 total).** Severity describes the original risk, not the residual risk after mitigation. Critical findings SR-01/03/04 are remediated. Ten findings are fully remediated in this change (SR-01–09 and SR-15); SR-11 has a narrow family-view mitigation but remains open. Remaining findings are explicitly distinguished from demonstrated vulnerabilities.
+**Findings: 3 Critical, 11 High, 4 Medium, 1 Low, 3 Informational (22 total).** Severity describes the original risk, not the residual risk after mitigation. Critical findings SR-01/03/04 are remediated. Ten findings are fully remediated in this change (SR-01–09 and SR-15); SR-11 has a narrow family-view mitigation but remains open. Remaining findings are explicitly distinguished from demonstrated vulnerabilities.
 
 ## Scope, threat model, and limitations
 
@@ -138,16 +138,16 @@ For the entries below, “development” means unrelated feature development; se
 - **Required regression:** Demoted issuer implemented; add current unverified email, disabled account, issuer-version change and expired invitation variants.
 - **Blocks development:** No after correction. **Blocks production:** Yes until rollout.
 
-### SR-10 — High: Classroom projection and archival do not track physical attendance
+### SR-10 — High: Operational roster projections and archival do not track physical attendance
 
-- **Component/source:** `firestore.rules:90; storage.rules:39; functions/src/callable/transfer-attendance.ts:117; functions/src/callable/family-administration.ts:103`.
+- **Component/source:** `firestore.rules:90; storage.rules:39; functions/src/callable/transfer-attendance.ts:117; functions/src/callable/family-administration.ts:103; functions/src/callable/emergency-operations.ts:83`.
 - **Status/reproduction:** Confirmed source defect; open architectural milestone.
-- **Description:** Rules/private medical/photo access use child.activeClassroomId, but attendance arrival/transfer/checkout writes do not maintain it. Child editing can set it independently. Archival checks this field rather than all supervised attendance; household archive inspects only one associated child. Basic readable child documents include birth date, legal name, all household IDs and free-text placementException.
+- **Description:** Rules/private medical/photo access use child.activeClassroomId, but attendance arrival/transfer/checkout writes do not maintain it. Child editing can set it independently. Archival checks this field rather than all supervised attendance; household archive inspects only one associated child. Basic readable child documents include birth date, legal name, all household IDs and free-text placementException. Emergency activation takes a static attendance snapshot while ordinary later arrivals/transfers/releases have no emergency coordination check; emergency roster drift remains a related projection concern.
 - **Preconditions:** Transferred child, cleared/stale activeClassroomId, multiple household children or placement notes containing sensitive facts.
 - **Evidence:** Source traced across Rules, profile save and transfer write. No dynamic exploit performed in this review.
 - **Impact:** Old room retains child/medical access, new room lacks needed records; archived present child cannot pass release checks; excessive volunteer disclosure.
-- **Remediation:** Implement per-service minimal roster projections and private detail authorization derived from current supervised attendance; authoritative archive guard across active attendance; prohibit custody/medical text in readable placement fields. Multi-service semantics need a separate design, not an ad hoc single-field update.
-- **Required regression:** Transfer child A→B then test both teachers/volunteers, concurrent services, checkout, active-child archival and sibling archive ordering.
+- **Remediation:** Implement per-service minimal roster projections and private detail authorization derived from current supervised attendance; authoritative archive guard across active attendance; prohibit custody/medical text in readable placement fields. Multi-service and active-emergency transition semantics need a separate design, not an ad hoc single-field update.
+- **Required regression:** Transfer child A→B then test both teachers/volunteers, concurrent services, checkout, active-child archival, sibling archive ordering and arrival/transfer/release after emergency activation.
 - **Blocks development:** Yes for kiosk/printing; security work may proceed. **Blocks production:** Yes.
 
 ### SR-11 — High: Shared-device persistence and stale client/private state
@@ -156,7 +156,7 @@ For the entries below, “development” means unrelated feature development; se
 - **Status/reproduction:** Confirmed source weakness; partially mitigated.
 - **Description:** Auth uses default persistent sessions with no inactivity lock. Several screens retain fetched records after listener errors, account changes or late responses. Operations refresh failure retains a green authoritative snapshot and can mix old observed input with a new service. Family view now clears on auth/membership changes and ignores late requests, but no complete cross-module boundary exists.
 - **Preconditions:** Shared/stolen authenticated device, remote revocation, network interruption or account/service switch while a request is pending.
-- **Evidence:** Source review; existing live tests cover pickup clearing only. Firebase documents browser Auth default local persistence. No all-module device test performed.
+- **Evidence:** Source review; existing live tests cover pickup clearing only. Firebase documents [browser Auth default local persistence](https://firebase.google.com/docs/auth/web/auth-state-persistence). No all-module device test performed.
 - **Impact:** Continued on-screen disclosure and stale operational decisions even though new backend writes deny revoked users.
 - **Remediation:** Define shared-device session/idle policy; central session generation boundary, clear sensitive state on identity/grant/errors, stale timestamp display and service-bound async results. Do not equate sign-out full navigation with remote-revocation cleanup.
 - **Required regression:** Every live module: logout/back/reopen, cross-tab account switch, revoked role/grant, delayed response and offline reconnect.
@@ -186,14 +186,14 @@ For the entries below, “development” means unrelated feature development; se
 - **Required regression:** Supervised synthetic copied-QR, mismatched adult, restricted guardian and unfamiliar caregiver rehearsal.
 - **Blocks development:** No for security development. **Blocks production:** Yes.
 
-### SR-14 — Medium: Service/time and transfer policy incomplete
+### SR-14 — High: Service/time and transfer policy incomplete
 
 - **Component/source:** `functions/src/callable/service-administration.ts:65; functions/src/callable/transfer-attendance.ts:100; functions/src/callable/transition-attendance.ts:31`.
 - **Status/reproduction:** Confirmed source gaps; open.
 - **Description:** Future instances are generated scheduled with no implemented automatic opening command/job. Arrival permits scheduled status while credential pickup requires open. Transfers check room status/capacity but not arrival age/grade/service constraints. Age uses UTC service date; DST gap/overlap, late-arrival and configured exception policies are not fully enforced.
 - **Preconditions:** Future generated instance, boundary birthday/time zone, transfer to ineligible room or configured exception.
 - **Evidence:** Source traced; existing arrival tests do not prove policy parity across entry points.
-- **Impact:** Operational blockage and inconsistent placement; may become safeguarding-significant under local staffing policy.
+- **Impact:** A scheduled service can admit a child but cannot issue/verify/release using the open-service pickup gate. This materially affects safe operations, so the finding is High; DST and transfer-policy subissues also remain open.
 - **Remediation:** Prioritize explicit service activation lifecycle, common time/eligibility policy and documented safe late release; test DST and exceptions before routine use.
 - **Required regression:** Generated future service reaches check-in and pickup; DST fold/gap; local-date birthdays; transfer policy parity.
 - **Blocks development:** Yes before unrelated milestone. **Blocks production:** Yes.
@@ -240,7 +240,7 @@ For the entries below, “development” means unrelated feature development; se
 - **Status/reproduction:** Observed configuration plus unverified operations; open.
 - **Description:** Default/legacy service identities retain Editor; application identities have database-conditioned datastore.user and App Check verifier. PITR is disabled; restore/retention/log review and command-wide rate limits are not demonstrated. Max instances and budget alerts are not hard spending caps.
 - **Preconditions:** Compromised legacy identity, accidental deletion, abuse traffic or operational incident.
-- **Evidence:** Read-only project IAM/database inventory; 39 active Functions use explicit business/pickup identities. The pickup secret policy grants secretAccessor only to the pickup runtime. Logging buckets report 30-day and locked 400-day retention; application-specific redaction/access/restore testing remains open. Dependency audit returned zero vulnerabilities. No destructive restore or load test performed.
+- **Evidence:** Read-only project IAM/database inventory; 39 active Functions use explicit business/pickup identities. The pickup secret policy grants secretAccessor only to the pickup runtime. Logging buckets report 30-day and locked 400-day retention; application-specific redaction/access/restore testing remains open. Dependency audit returned zero vulnerabilities. Google sign-in is enabled; normal-provider sign-in/recovery was not exercised. The revised family query plan was verified with analyze:false against the existing deployed composite index without executing the query or reading records. No destructive restore or load test performed.
 - **Impact:** Recovery delay, excess cost or broader infrastructure blast radius.
 - **Remediation:** Inventory identity dependencies before narrowing legacy grants; approve backup/restore and retention, audit access/alerts, generalized abuse limits and load envelope. No infrastructure purchase/resource created.
 - **Required regression:** Isolated restore rehearsal, alert delivery, retention/access review, peak synthetic load and abuse throttling.
@@ -339,6 +339,10 @@ Physical gates remain: iPhone/iPad Safari/PWA, camera/QR/manual full-token entry
 
 ## Release checkpoint
 
-Local verification before PR: 42 unit tests, 39 callable workflows, 34 Firestore/Storage rules tests and 42 preview Chromium/axe tests pass. The original Rules fail both newly added grant-revocation tests (32 original tests still pass); corrected Rules pass all 34. Functions artifact verification loads all 39 endpoints and passes 38 callable replay/missing/invalid attestation checks. Lint, typecheck, Functions build and a production Next build passed during review; final CI validates the committed tree. npm audit reports zero vulnerabilities. Four existing live-emulator production-build browser workflows are running separately and are not included in the 42 preview count.
+Local verification before PR: 42 unit tests, 39 callable workflows, 34 Firestore/Storage rules tests and 42 preview Chromium/axe tests pass. The original Rules fail both newly added grant-revocation tests (32 original tests still pass); corrected Rules pass all 34. Functions artifact verification loads all 39 endpoints and passes 38 callable replay/missing/invalid attestation checks. Lint, typecheck, Functions build and a production Next build passed during review; final CI validates the committed tree. npm audit reports zero vulnerabilities. Four existing live-emulator production-build browser workflows passed on both desktop/mobile projects: 8 cases, separate from the 42 preview cases.
 
-PR, final CI, merged application commit, tag and staging deployment are pending at this documentation checkpoint. Their observed outcomes will be recorded after release; none is claimed complete here.
+Released application commit: `6b868197e1716c572dceaa74f6679f63ae89d069`, merged via [PR #38](https://github.com/hchenderson/GriggsKids/pull/38), tagged `v0.9.6-security-hardening`. The merged tree exactly matches the PR-tested tree (`ef07667`). All six PR checks passed: quality, security-rules, callable-integration, browser, live-browser and source-and-secret-scan. Post-merge [CI](https://github.com/hchenderson/GriggsKids/actions/runs/47966924590) and [Security](https://github.com/hchenderson/GriggsKids/actions/runs/47966924581) both succeeded on the released commit. Repository visibility remains PRIVATE; no subscription change was made.
+
+Firestore Rules and all 39 existing Functions deployed successfully to `griggskids-abe36`. Existing indexes, runtime identities and pickup secret bindings are reused; no additional infrastructure resource was created. A non-mutating request to issuePickupCredential with empty data and no authentication/App Check was rejected HTTP 401 / UNAUTHENTICATED. This combined negative case is not positive normal-provider workflow acceptance. App Hosting rollout `build-2026-12-08-001` **SUCCEEDED** at 2026-12-08T02:08:54Z, with the build source verified as `6b868197e1716c572dceaa74f6679f63ae89d069` and backend reconciling=false. Post-rollout HTTPS checks returned HTTP 200 and the Staging marker for /sign-in, /pickup, /operations and /families/changes. These are route-delivery checks only; they do not establish authenticated workflow correctness or remove the SR-17 route guards. Deployment evidence uses UTC identifiers (2026-12-08) while this review's local date is 2026-12-07 America/New_York.
+
+Final documentation corrections promote SR-14 to High because the scheduled/open lifecycle mismatch can prevent authorized pickup; this changes the severity distribution, not the 22-finding total or application code. The final documentation checkpoint also records emergency snapshot drift under SR-10 and the completed live-emulator browser results. These documentation-only changes do not require another application rollout.
