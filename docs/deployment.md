@@ -1,5 +1,13 @@
 # Deployment runbook
 
+## 2026-12-08 security-remediation release
+
+PR #39 is merged as `9ba1003` and tagged `v0.9.7-security-remediation`. The release contains the focused Priority 1 authorization/lifecycle hardening described in [security-remediation-register.md](security-remediation-register.md). All six required CI checks passed. Firebase rules/indexes, Storage rules, and Functions deployed successfully, and App Hosting rollout `build-2026-12-08-002` completed successfully from the exact merged SHA. SR-22 operator/provider follow-up, normal App Check role acceptance, MFA/recovery, and physical acceptance remain open.
+
+The release was verified locally with 42 unit, 34 rules, 39 callable integration, and 42 desktop/mobile Playwright/axe tests, plus typecheck, lint, production build, Functions artifact, and App Check boundary checks. No production project, real data, or additional billable resource was used.
+
+Post-deploy non-sensitive HTTP header smoke returned HTTP 200 for `/sign-in`, `/operations`, and `/families/changes`. This is deployed route/build evidence only; it is not supported-browser role acceptance or normal App Check attestation evidence.
+
 ## 2026-12-07 attendance reconciliation release
 
 The latest verified checkpoint is `86c0438` / `v0.9.5-attendance-reconciliation-service-closure`, merged through PR #37. Firestore rules/indexes and Functions deployed successfully, and the App Hosting rollout from this exact commit completed on the existing `griggskids-abe36` staging backend. Staging HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`. No production activation, real data, new project, or credential change is authorized.

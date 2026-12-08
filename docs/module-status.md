@@ -2,11 +2,11 @@
 
 ## Priority 1 security remediation — 2026-12-08
 
-Working tree continuation from `v0.9.6-security-hardening` (`6b86819`). See [security-remediation-register.md](security-remediation-register.md) for finding-by-finding status. The current slice is not released yet.
+Verified at `9ba1003`, merged through PR #39, tagged `v0.9.7-security-remediation`, and deployed as App Hosting rollout `build-2026-12-08-002`. See [security-remediation-register.md](security-remediation-register.md) for finding-by-finding status.
 
 Implemented in this slice: a minimal callable classroom-roster projection for assigned service/classroom staff; direct child-profile reads removed from classroom staff paths; session-boundary cleanup and remounting on account or membership revocation; scheduled activation of due service instances with transaction/idempotency guards; service-date classroom eligibility on transfers; and stable idempotency keys for staff credential verification/release retries. SR-22 safe inspection/rotation tooling is present, but provider rejection leaves containment awaiting operator/provider action. Backup/restore and copied-pass procedures are documented, not rehearsed.
 
-Focused working-tree verification now passes: 42 unit, 34 rules, 39 callable integration, 42 desktop/mobile Playwright and axe checks, typecheck, lint, production build, Functions build/package, and the isolated Functions artifact/App Check boundary suite. CI, merge, synthetic staging deployment, and deployed role verification remain required. Normal App Check role acceptance, MFA/recovery, physical identity/release, and other physical gates remain open.
+Focused verification passes: 42 unit, 34 rules, 39 callable integration, 42 desktop/mobile Playwright and axe checks, typecheck, lint, production build, Functions build/package, isolated Functions artifact/App Check boundary suite, and all six CI checks. Staging rules/Functions and rollout are deployed; non-sensitive route smoke passes. Deployed role verification, normal App Check role acceptance, MFA/recovery, physical identity/release, and other physical gates remain open.
 
 ## Independent review correction — 2026-12-07
 
