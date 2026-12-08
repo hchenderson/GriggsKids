@@ -1159,6 +1159,13 @@ export const ReconcileClassroomHeadcountInputSchema = z.object({
 });
 export type ReconcileClassroomHeadcountInput = z.infer<typeof ReconcileClassroomHeadcountInputSchema>;
 
+export const GetClassroomRosterInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  serviceInstanceId: DocumentIdSchema,
+  classroomId: DocumentIdSchema
+});
+export type GetClassroomRosterInput = z.infer<typeof GetClassroomRosterInputSchema>;
+
 export const ClassroomSchema = z.object({
   organizationId: z.string().min(1),
   name: z.string().trim().min(2).max(120),

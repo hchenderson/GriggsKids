@@ -20,6 +20,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import {
+  getClassroomRosterCommand,
   transitionAttendanceCommand,
   verifyPickupCredentialCommand
 } from "@/lib/firebase/commands";
@@ -66,6 +67,8 @@ export function StaffCheckoutCenter() {
   const [services, setServices] = useState<Service[]>([]);
   const [serviceId, setServiceId] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [assignedRoomIds, setAssignedRoomIds] = useState<string[]>([]);
+  const [isAdministrator, setIsAdministrator] = useState(false);
   const [attendanceByRoom, setAttendanceByRoom] = useState<Record<string, CheckoutRow[]>>({});
   const [childNames, setChildNames] = useState<Record<string, string>>({});
   const [selectedChildId, setSelectedChildId] = useState("");
@@ -79,6 +82,7 @@ export function StaffCheckoutCenter() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanFrameRef = useRef<number | null>(null);
+  const pendingOperationRef = useRef<{ signature: string; key: string } | null>(null);
 
   useEffect(() => {
     if (!live || !organizationId) return;
@@ -93,13 +97,20 @@ export function StaffCheckoutCenter() {
       setActive(false);
       setServices([]);
       setRooms([]);
+      setAssignedRoomIds([]);
+      setIsAdministrator(false);
+      setChildNames({});
+      setAttendanceByRoom({});
       if (!user) return;
       stopMembership = onSnapshot(
         doc(db, "organizations", organizationId, "members", user.uid),
         (snapshot) => {
           const roles = (snapshot.get("roles") as string[] | undefined) ?? [];
           const isStaff = snapshot.exists() && snapshot.get("status") === "active" && roles.some((role) => staffRoles.has(role));
+          const administrator = roles.some((role) => role === "organization_owner" || role === "ministry_admin");
           setActive(isStaff);
+          setIsAdministrator(administrator);
+          setAssignedRoomIds((snapshot.get("assignedClassroomIds") as string[] | undefined) ?? []);
           if (!isStaff) return;
           stopServices?.();
           stopRooms?.();
@@ -125,12 +136,17 @@ export function StaffCheckoutCenter() {
     };
   }, [live, organizationId]);
 
+  const visibleRooms = useMemo(
+    () => isAdministrator ? rooms : rooms.filter((room) => assignedRoomIds.includes(room.id)),
+    [assignedRoomIds, isAdministrator, rooms]
+  );
+
   useEffect(() => {
-    if (!live || !active || !organizationId || !serviceId || rooms.length === 0) return;
+    if (!live || !active || !organizationId || !serviceId || visibleRooms.length === 0) return;
     const { db } = getFirebaseServices();
     const stops: Array<() => void> = [];
     const nextAttendance: Record<string, CheckoutRow[]> = {};
-    for (const room of rooms) {
+    for (const room of visibleRooms) {
       const attendance = collection(db, "organizations", organizationId, "serviceInstances", serviceId, "attendance");
       stops.push(onSnapshot(query(attendance, where("classroomId", "==", room.id), where("state", "in", ["present", "pickup_requested"])), (snapshot) => {
         nextAttendance[room.id] = snapshot.docs.map((item) => ({
@@ -142,17 +158,27 @@ export function StaffCheckoutCenter() {
         }));
         setAttendanceByRoom({ ...nextAttendance });
       }, () => setError("The live roster is unavailable. No checkout was authorized.")));
-      stops.push(onSnapshot(query(collection(db, "organizations", organizationId, "children"), where("activeClassroomId", "==", room.id)), (snapshot) => {
-        setChildNames((current) => ({ ...current, ...Object.fromEntries(snapshot.docs.map((item) => [item.id, String(item.get("preferredName") ?? "Child")])) }));
-      }));
     }
     return () => stops.forEach((stop) => stop());
-  }, [active, childNames, live, organizationId, rooms, serviceId]);
+  }, [active, childNames, live, organizationId, serviceId, visibleRooms]);
+
+  useEffect(() => {
+    if (!live || !active || !organizationId || !serviceId || visibleRooms.length === 0) return;
+    let cancelled = false;
+    void Promise.all(visibleRooms.map((room) => getClassroomRosterCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id })))
+      .then((projections) => {
+        if (cancelled) return;
+        setChildNames(Object.fromEntries(projections.flatMap((projection) => projection.rows.map((row) => [row.childId, row.preferredName]))));
+      })
+      .catch(() => { if (!cancelled) setError("The authorized roster projection is unavailable. No checkout was authorized."); });
+    return () => { cancelled = true; };
+  }, [active, live, organizationId, serviceId, visibleRooms]);
 
   const rows = useMemo(() => Object.values(attendanceByRoom).flat().map((row) => ({ ...row, preferredName: childNames[row.childId] ?? row.preferredName })), [attendanceByRoom, childNames]);
   const selected = rows.find((row) => row.childId === selectedChildId) ?? null;
 
   function resetVerification() {
+    pendingOperationRef.current = null;
     setStatus("idle");
     setVerificationId(null);
     setMessage(null);
@@ -207,8 +233,13 @@ export function StaffCheckoutCenter() {
     setStatus("verifying");
     setError(null);
     setMessage(null);
+    const signature = `verify:${organizationId}:${serviceId}:${selected.childId}:${credential.trim()}`;
+    const operation = pendingOperationRef.current?.signature === signature
+      ? pendingOperationRef.current
+      : { signature, key: crypto.randomUUID() };
+    pendingOperationRef.current = operation;
     try {
-      const result = await verifyPickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, childId: selected.childId, credential: credential.trim(), idempotencyKey: crypto.randomUUID() });
+      const result = await verifyPickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, childId: selected.childId, credential: credential.trim(), idempotencyKey: operation.key });
       setVerificationId(result.verificationId);
       setStatus("verified");
       setMessage("Verification successful. Confirm the receiving adult before final release.");
@@ -224,6 +255,11 @@ export function StaffCheckoutCenter() {
     if (!verificationId) return;
     setStatus("releasing");
     setError(null);
+    const signature = `release:${organizationId}:${serviceId}:${selected.childId}:${verificationId}:${adultName.trim()}:${relationship.trim()}`;
+    const operation = pendingOperationRef.current?.signature === signature
+      ? pendingOperationRef.current
+      : { signature, key: crypto.randomUUID() };
+    pendingOperationRef.current = operation;
     try {
       await transitionAttendanceCommand({
         organizationId,
@@ -232,12 +268,13 @@ export function StaffCheckoutCenter() {
         action: "complete_checkout",
         pickupVerificationId: verificationId,
         pickupRelease: { verificationMethod: "digital_credential", receivingAdultName: adultName.trim(), receivingAdultRelationship: relationship.trim() || undefined },
-        idempotencyKey: crypto.randomUUID()
+        idempotencyKey: operation.key
       });
       setStatus("complete");
       setMessage("Checkout completed and immutable release evidence was recorded.");
       setCredential("");
       setVerificationId(null);
+      pendingOperationRef.current = null;
     } catch (caught) {
       setStatus("error");
       setError(friendlyFailure(caught instanceof Error ? caught.message : "release failed"));

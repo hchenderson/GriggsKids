@@ -339,6 +339,18 @@ export type OperationalSnapshot = {
   updatedAt: string;
 };
 
+export type ClassroomRosterProjection = {
+  serviceInstanceId: string;
+  classroomId: string;
+  updatedAt: string;
+  rows: Array<{ childId: string; preferredName: string; classroomId: string; state: string; revision: number }>;
+};
+
+export async function getClassroomRosterCommand(input: { organizationId: string; serviceInstanceId: string; classroomId: string }): Promise<ClassroomRosterProjection> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, ClassroomRosterProjection>(functions, "getClassroomRoster")(input)).data;
+}
+
 export async function getOperationalSnapshotCommand(input: { organizationId: string; serviceInstanceId: string }): Promise<OperationalSnapshot> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<typeof input, OperationalSnapshot>(functions, "getOperationalSnapshot")(input)).data;

@@ -36,6 +36,7 @@ import {
 } from "@/lib/firebase/client";
 import {
   createParentAssistanceRequestCommand,
+  getClassroomRosterCommand,
   updateParentAssistanceRequestCommand
 } from "@/lib/firebase/commands";
 
@@ -343,26 +344,21 @@ export function ParentAssistanceCenter() {
       },
       () => setError("The live classroom roster is unavailable for this account.")
     );
-    const stopChildren = onSnapshot(
-      query(
-        collection(db, "organizations", configuredOrganizationId, "children"),
-        where("activeClassroomId", "==", classroomId)
-      ),
-      (snapshot) =>
-        setChildNames(
-          Object.fromEntries(
-            snapshot.docs.map((item) => [
-              item.id,
-              String(item.get("preferredName") ?? item.get("legalName") ?? "Child")
-            ])
-          )
-        )
-    );
     return () => {
       stopAttendance();
-      stopChildren();
     };
   }, [canCreate, classroomId, configuredOrganizationId, membership, serviceId, source]);
+
+  useEffect(() => {
+    if (source !== "live" || !configuredOrganizationId || !serviceId || !classroomId || !canCreate) return;
+    let cancelled = false;
+    void getClassroomRosterCommand({ organizationId: configuredOrganizationId, serviceInstanceId: serviceId, classroomId })
+      .then((projection) => {
+        if (!cancelled) setChildNames(Object.fromEntries(projection.rows.map((row) => [row.childId, row.preferredName])));
+      })
+      .catch(() => { if (!cancelled) setError("The authorized roster projection is unavailable."); });
+    return () => { cancelled = true; };
+  }, [canCreate, classroomId, configuredOrganizationId, serviceId, source]);
 
   useEffect(() => {
     if (source !== "live" || !configuredOrganizationId || !membership) return;

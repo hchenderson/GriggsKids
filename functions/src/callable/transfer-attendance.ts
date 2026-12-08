@@ -1,8 +1,18 @@
 import { TransferAttendanceInputSchema } from "@griggs-kids/domain";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { DateTime } from "luxon";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+
+function ageInMonthsOnDate(dateOfBirth: unknown, serviceDate: unknown): number | null {
+  const birth = typeof dateOfBirth === "string" ? DateTime.fromISO(dateOfBirth, { zone: "UTC" }) : dateOfBirth && typeof dateOfBirth === "object" && "toMillis" in dateOfBirth ? DateTime.fromMillis(Number((dateOfBirth as { toMillis: () => number }).toMillis()), { zone: "UTC" }) : null;
+  const service = serviceDate && typeof serviceDate === "object" && "toMillis" in serviceDate ? DateTime.fromMillis(Number((serviceDate as { toMillis: () => number }).toMillis()), { zone: "UTC" }) : null;
+  if (!birth?.isValid || !service?.isValid || service < birth) return null;
+  let months = (service.year - birth.year) * 12 + service.month - birth.month;
+  if (service.day < birth.day) months -= 1;
+  return months;
+}
 
 export const transferAttendance = onCall(
   {
@@ -51,10 +61,11 @@ export const transferAttendance = onCall(
         };
       }
 
-      const [serviceSnapshot, attendanceSnapshot, classroomSnapshot] = await Promise.all([
+      const [serviceSnapshot, attendanceSnapshot, classroomSnapshot, childSnapshot] = await Promise.all([
         transaction.get(serviceRef),
         transaction.get(attendanceRef),
-        transaction.get(organizationRef.collection("classrooms").doc(input.toClassroomId))
+        transaction.get(organizationRef.collection("classrooms").doc(input.toClassroomId)),
+        transaction.get(organizationRef.collection("children").doc(input.childId))
       ]);
       if (!serviceSnapshot.exists || ["closed", "cancelled"].includes(serviceSnapshot.get("status"))) {
         throw new HttpsError("failed-precondition", "The service is not open for transfers.");
@@ -65,6 +76,16 @@ export const transferAttendance = onCall(
       if (!classroomSnapshot.exists || classroomSnapshot.get("status") !== "active") {
         throw new HttpsError("failed-precondition", "The destination classroom is unavailable.");
       }
+      if (!childSnapshot.exists || childSnapshot.get("status") !== "active") throw new HttpsError("failed-precondition", "The child profile is unavailable.");
+      const eligibleGrades = classroomSnapshot.get("eligibleGrades");
+      if (Array.isArray(eligibleGrades) && eligibleGrades.length > 0 && (typeof childSnapshot.get("grade") !== "string" || !eligibleGrades.includes(childSnapshot.get("grade")))) throw new HttpsError("failed-precondition", "The child is not eligible for the destination classroom.");
+      const availableServiceIds = classroomSnapshot.get("availableServiceIds");
+      if (Array.isArray(availableServiceIds) && availableServiceIds.length > 0 && !availableServiceIds.includes(input.serviceInstanceId)) throw new HttpsError("failed-precondition", "The destination classroom is not available for this service.");
+      const ageMonths = ageInMonthsOnDate(childSnapshot.get("dateOfBirth"), serviceSnapshot.get("startsAt"));
+      const minimumAgeMonths = classroomSnapshot.get("minimumAgeMonths");
+      const maximumAgeMonths = classroomSnapshot.get("maximumAgeMonths");
+      if (ageMonths === null && (typeof minimumAgeMonths === "number" || typeof maximumAgeMonths === "number")) throw new HttpsError("failed-precondition", "A valid date of birth is required for the destination classroom.");
+      if (ageMonths !== null && ((typeof minimumAgeMonths === "number" && ageMonths < minimumAgeMonths) || (typeof maximumAgeMonths === "number" && ageMonths > maximumAgeMonths))) throw new HttpsError("failed-precondition", "The child is not age-eligible for the destination classroom on this service date.");
       if (!["present", "pickup_requested"].includes(attendanceSnapshot.get("state"))) {
         throw new HttpsError(
           "failed-precondition",

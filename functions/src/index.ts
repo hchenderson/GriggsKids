@@ -22,6 +22,7 @@ export {
   recordClassroomHeadcount,
   reconcileClassroomHeadcount
 } from "./callable/attendance-operations.js";
+export { getClassroomRoster } from "./callable/classroom-roster.js";
 export { saveClassroom } from "./callable/classroom-administration.js";
 export {
   getFamilyContext,
