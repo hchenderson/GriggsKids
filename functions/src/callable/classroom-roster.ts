@@ -35,6 +35,10 @@ export const getClassroomRoster = onCall(callableOptions, async (request) => {
     ]);
     if (!service.exists || service.get("status") === "cancelled") throw new HttpsError("not-found", "The service is unavailable.");
     if (!classroom.exists || classroom.get("status") !== "active") throw new HttpsError("failed-precondition", "The classroom is unavailable.");
+    const configuredClassrooms = (service.get("configurationSnapshot") as Record<string, unknown> | undefined)?.classroomIds;
+    if (!Array.isArray(configuredClassrooms) || !configuredClassrooms.includes(input.classroomId)) {
+      throw new HttpsError("permission-denied", "This classroom is not authorized for the selected service.");
+    }
     if (attendance.size > 500) throw new HttpsError("resource-exhausted", "The classroom roster exceeds the supported projection size.");
     const childRefs = attendance.docs.map((item) => organizationRef.collection("children").doc(item.id));
     const children = childRefs.length ? await transaction.getAll(...childRefs) : [];
@@ -53,7 +57,7 @@ export const getClassroomRoster = onCall(callableOptions, async (request) => {
           state,
           revision: Number(attendanceRecord.get("revision") ?? 0)
         };
-      })
+      }).filter((row) => childById.get(row.childId)?.get("status") === "active")
     };
   });
 });

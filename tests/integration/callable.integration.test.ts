@@ -168,13 +168,85 @@ describe("callable safeguarding workflows", () => {
   it("security review: filters multi-household and expired family access", async () => {
     const f = await pickupFixture();
     await f.childRef.update({ householdIds: ["home-a", "home-b"] });
-    await f.accessRef.update({ recordViewAllowed: true, sensitiveInfoAllowed: true });
+    await f.accessRef.update({ recordViewAllowed: true, sensitiveInfoAllowed: true, emergencyContactAllowed: false });
+    await f.childRef.collection("private").doc("medical").set({
+      organizationId: f.organizationId,
+      allergies: ["synthetic allergy"],
+      medicalInformation: "synthetic medical",
+      emergencyResponseInformation: "synthetic response",
+      emergencyContacts: [{ name: "Synthetic emergency", relationship: "contact", phone: "555-0100" }],
+      internalMarker: "must not return"
+    });
+    await f.childRef.collection("private").doc("accommodations").set({
+      organizationId: f.organizationId,
+      accommodationNeeds: "synthetic accommodation",
+      communicationNeeds: "synthetic communication",
+      internalMarker: "must not return"
+    });
     for (const id of ["home-a", "home-b"]) await f.orgRef.collection("households").doc(id).set({ status: "active", displayName: id, primaryContact: { phone: "555-0100" } });
     await f.orgRef.collection("households").doc("home-a").collection("access").doc(f.parent.uid).set({ status: "active", recordViewAllowed: true });
-    const context = await f.parent.call<{ households: Array<{ id: string }> }>("getFamilyContext", { organizationId: f.organizationId });
+    const context = await f.parent.call<{
+      households: Array<{ id: string }>;
+      children: Array<{ householdIds?: string[]; activeClassroomId?: string | null; privateRecords: Record<string, unknown> }>;
+    }>("getFamilyContext", { organizationId: f.organizationId });
     expect(context.households.map((household) => household.id)).toEqual(["home-a"]);
+    expect(context.children[0]).not.toHaveProperty("householdIds");
+    expect(context.children[0]).not.toHaveProperty("activeClassroomId");
+    expect(context.children[0]?.privateRecords).toEqual({
+      medical: {
+        allergies: ["synthetic allergy"],
+        medicalInformation: "synthetic medical",
+        emergencyResponseInformation: "synthetic response"
+      },
+      accommodations: {
+        accommodationNeeds: "synthetic accommodation",
+        communicationNeeds: "synthetic communication"
+      }
+    });
     await f.accessRef.update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
     await expect(f.parent.call("getFamilyContext", { organizationId: f.organizationId })).resolves.toMatchObject({ children: [], households: [] });
+  });
+
+  it("security review: roster projection is organization, classroom, and service scoped", async () => {
+    const f = await pickupFixture();
+    await f.orgRef.collection("classrooms").doc(f.classroomId).set({ status: "active" });
+    await expect(f.teacher.call("getClassroomRoster", {
+      organizationId: f.organizationId,
+      serviceInstanceId: f.serviceInstanceId,
+      classroomId: f.classroomId
+    })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.serviceRef.update({ configurationSnapshot: { classroomIds: [f.classroomId] } });
+    const projection = await f.teacher.call<{ rows: Array<Record<string, unknown>> }>("getClassroomRoster", {
+      organizationId: f.organizationId,
+      serviceInstanceId: f.serviceInstanceId,
+      classroomId: f.classroomId
+    });
+    expect(projection.rows).toEqual([{
+      childId: f.childId,
+      preferredName: "Synthetic Child",
+      classroomId: f.classroomId,
+      state: "present",
+      revision: 1
+    }]);
+    expect(Object.keys(projection.rows[0] ?? {}).sort()).toEqual(["childId", "classroomId", "preferredName", "revision", "state"]);
+    await expect(f.parent.call("getClassroomRoster", {
+      organizationId: f.organizationId,
+      serviceInstanceId: f.serviceInstanceId,
+      classroomId: f.classroomId
+    })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.orgRef.collection("classrooms").doc("room-2").set({ status: "active" });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ assignedClassroomIds: [f.classroomId, "room-2"] });
+    await expect(f.teacher.call("getClassroomRoster", {
+      organizationId: f.organizationId,
+      serviceInstanceId: f.serviceInstanceId,
+      classroomId: "room-2"
+    })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await f.orgRef.collection("members").doc(f.teacher.uid).update({ status: "revoked" });
+    await expect(f.teacher.call("getClassroomRoster", {
+      organizationId: f.organizationId,
+      serviceInstanceId: f.serviceInstanceId,
+      classroomId: f.classroomId
+    })).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
 
   it("security review: caregiver scope is checked at issuance and final release", async () => {
@@ -182,6 +254,7 @@ describe("callable safeguarding workflows", () => {
     const authorization = f.orgRef.collection("temporaryCaregiverAuthorizations").doc("temporary-1");
     await authorization.set({ status: "active", caregiverUserId: f.parent.uid, childIds: [f.childId], serviceInstanceIds: ["another-service"], effectiveAt: Timestamp.fromMillis(Date.now() - 1000), expiresAt: Timestamp.fromMillis(Date.now() + 600000) });
     await f.accessRef.update({ relationship: "temporary_caregiver", caregiverAuthorizationId: authorization.id });
+    await expect(f.parent.call("getPickupContext", { organizationId: f.organizationId, serviceInstanceId: f.serviceInstanceId })).resolves.toMatchObject({ children: [] });
     expect(await f.issue().then(() => "unexpected-success", (error: { code: string }) => error.code)).toBe("functions/permission-denied");
     await authorization.update({ serviceInstanceIds: [f.serviceInstanceId] });
     const issued = await f.issue();

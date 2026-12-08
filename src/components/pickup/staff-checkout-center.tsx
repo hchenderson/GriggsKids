@@ -9,7 +9,7 @@ import {
   where
 } from "firebase/firestore";
 import { Camera, CheckCircle2, KeyRound, LockKeyhole, ShieldAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -185,13 +185,15 @@ export function StaffCheckoutCenter() {
     setError(null);
   }
 
-  function stopScanner() {
+  const stopScanner = useCallback(() => {
     if (scanFrameRef.current !== null) cancelAnimationFrame(scanFrameRef.current);
     scanFrameRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
-  }
+  }, []);
+
+  useEffect(() => () => stopScanner(), [stopScanner]);
 
   async function startScanner() {
     setError(null);

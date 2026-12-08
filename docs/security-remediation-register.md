@@ -2,6 +2,12 @@
 
 Updated 2026-12-08 for `v0.9.7-security-remediation` (`9ba1003`, PR #39, rollout `build-2026-12-08-002`). The source review is [security-review-v0.9.5.md](security-review-v0.9.5.md); this register records the current implementation status without treating automated evidence or HTTP smoke as physical or deployed role acceptance.
 
+## Independent verification checkpoint — 2026-12-08
+
+The independent review is recorded in [security-verification-v0.9.7.md](security-verification-v0.9.7.md). Baseline source review was performed against application commit `9ba1003` and documentation checkpoint `18bd20f`; focused corrections are committed as follow-up application commit `9b4a347` and require their own PR/release/deployment evidence. The review found and corrected two projection residuals: `getFamilyContext` no longer returns unrelated household/classroom identifiers or unpermitted private fields, and `getPickupContext` now enforces temporary-caregiver service scope. A minimal roster projection also gained service-classroom and active-child checks. These corrections are not attributed to `9ba1003` until merged and deployed.
+
+Current independent evidence is 44 unit, 34 rules, 40 callable emulator, 42 preview browser/axe, and 8 live-emulator browser cases, plus typecheck, lint, production build, Functions packaging, and synthetic diagnostic-redaction tests. SR-10, SR-11, SR-14, and SR-16 remain partial; SR-12, SR-18, and SR-20 remain open; SR-13 and SR-19 remain external acceptance items; SR-22 remains open pending operator/provider disposition. No credential, raw authentication evidence, or privileged cloud configuration was accessed or changed.
+
 ## SR-22 — sensitive authentication configuration in review evidence
 
 Status: **Partially contained; awaiting operator/provider intervention.** This finding is not resolved merely because the repository is clean.
@@ -32,7 +38,7 @@ The provider-supported guidance is to limit hash-configuration access to tightly
 
 | ID | Severity | Current status | Remediation commit | Verification evidence | Remaining limitation / external dependency | Blocks kiosk? | Blocks production? |
 |---|---|---|---|---|---|---|---|
-| SR-01–SR-09 | Critical/High | Remediated and regression-tested | `6b86819` | Prior CI/security suites; current 42/34/39/42 regression suites | Independent re-verification remains separate | No | Yes until release review |
+| SR-01–SR-09 | Critical/High | Prior remediations verified; SR-01/SR-03 focused projection corrections pending follow-up release | `6b86819` plus `9b4a347` | Current 44/34/40/42/8 synthetic regression suites | Follow-up release/deployment and broader lifecycle coverage | No | Yes until release review |
 | SR-10 | High | Partially remediated | `9ba1003` | Scoped roster callable, child/profile rule tests, 34 rules and 39 callable tests | Physical-attendance projection drift and emergency snapshot parity remain; deployed role verification needed | No | Yes |
 | SR-11 | High | Partially remediated | `9ba1003` | Session-boundary code, 42 browser/axe checks, account-switch cleanup path | Deployed/browser and service-worker persistence review remains | No | Yes |
 | SR-12 | High | Open; awaiting provider/operator decision | — | Provider capability reviewed; no unsafe recovery bypass added | MFA/recovery configuration and physical enrollment/recovery procedure require operator/provider decision | No | Yes |
@@ -40,7 +46,7 @@ The provider-supported guidance is to limit hash-configuration access to tightly
 | SR-14 | High | Partially remediated | `9ba1003` | Idempotent scheduled activation and transfer policy checks; 39 callable tests | DST/late-policy breadth and deployed scheduler evidence remain | No | Yes |
 | SR-15 | High | Remediated and regression-tested | `6b86819` | Prior CI/security suites; current regression suite | Independent re-verification remains separate | No | Yes until release review |
 | SR-16 | Medium | Partially remediated | `9ba1003` | Stable staff checkout operation keys; 39 callable and 42 browser tests | Full operation-key matrix and response-loss tests for every consequential command remain | No | Yes |
-| SR-17 | Medium | Remediated and regression-tested | `9ba1003` | Route allowlist, server projections, 42 browser/axe checks | Connected deployed role acceptance remains open | No | Yes until acceptance |
+| SR-17 | Medium | Source route correction verified; connected acceptance remains open | `9ba1003` | Route allowlist, server projections, 42 browser/axe checks | Supported-browser role and structured family-change workflow remain | No | Yes until acceptance |
 | SR-18 | Medium | Open; operator follow-up | `9ba1003` | Recovery runbook added; no destructive restore performed | Usable backup/restore rehearsal, IAM review, logging/retention and monitoring remain | No | Yes |
 | SR-19 | Informational | Awaiting independent verification | — | App Check boundary suite rejects missing/invalid/replayed attestations | Normal supported-browser App Check acceptance remains open | No | Yes until acceptance |
 | SR-20 | Low | Open | — | No token value collected; source review remains the evidence | Invitation-token retention and CI action pinning remain | No | Yes |

@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Independent security verification — 2026-12-08
+
+The independent verification report is [security-verification-v0.9.7.md](security-verification-v0.9.7.md). It reviewed baseline application commit `9ba1003` and documentation checkpoint `18bd20f`, beginning with the sanitized SR-22 incident disposition and continuing through authorization projections, shared-device cleanup, service lifecycle/retry behavior, and all original findings. The focused correction commit is `9b4a347`; it does not certify production.
+
+The review independently passed the three demonstrated Critical fail-closed paths in source and synthetic emulator workflows. It found two residual projection defects in the baseline and corrected them in `9b4a347`: family context now removes unrelated household/classroom identifiers and minimizes private records; pickup context now enforces temporary-caregiver service scope. The classroom roster projection also checks service classroom configuration and active child status. These corrections require a focused PR/release/deployment and are not attributed to `9ba1003` until that release exists.
+
+Current local evidence is 44 unit, 34 rules, 40 callable emulator, 42 preview browser/axe, and 8 live-emulator browser cases, plus typecheck, lint, production build, Functions packaging, and synthetic diagnostic-redaction tests. Normal-provider deployed role/App Check acceptance, bfcache/history/refresh shared-device coverage, physical adult identity, MFA/recovery, service/DST/late policy, broad lost-response recovery, restoration, and SR-22 operator/provider disposition remain open. Kiosk/printing work must not begin automatically; real family records and live operations remain prohibited.
+
 ## Security remediation release — 2026-12-08
 
 The verified release is `9ba1003`, merged through PR #39, tagged `v0.9.7-security-remediation`, and deployed to App Hosting rollout `build-2026-12-08-002`. It extends `v0.9.6-security-hardening` (`6b86819`, rollout `build-2026-12-08-001`). Firebase rules/indexes, Storage rules, and all 40 Functions also deployed successfully to the existing synthetic staging project.
