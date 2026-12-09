@@ -2,11 +2,11 @@
 
 ## Volunteer management and scheduling — current milestone
 
-Implementation is on branch `feature/volunteer-management-scheduling` after the `v0.9.10-priority1-independent-verification` checkpoint. The synthetic volunteer slice now has authoritative profile, clearance, training, qualification, recurring-availability, blackout-date, classroom-scope, schedule-template, assignment, response, substitute, staffing-readiness, and participation-history boundaries. `/volunteers` is connected to these callable projections and commands; direct client writes remain denied. Clearance/training expiry, service/classroom scope, overlapping assignments, revision conflicts, actor/command/payload idempotency, and single-winner substitute acceptance are server-enforced.
+Implementation is merged to `main` at `a06f744` through PR #48 and tagged `v0.10.0-volunteer-management-scheduling`, after the `v0.9.10-priority1-independent-verification` checkpoint. The synthetic volunteer slice now has authoritative profile, clearance, training, qualification, recurring-availability, blackout-date, classroom-scope, schedule-template, assignment, response, substitute, staffing-readiness, and participation-history boundaries. `/volunteers` is connected to these callable projections and commands; direct client writes remain denied. Clearance/training expiry, service/classroom scope, overlapping assignments, revision conflicts, actor/command/payload idempotency, and single-winner substitute acceptance are server-enforced.
 
 Final focused evidence passes: 44 unit tests, 35 Firestore/Storage rules tests, 41 callable emulator workflows, 42 preview browser/axe tests, 8 authenticated local-emulator browser tests, typecheck, lint, production build, and the isolated Functions artifact/App Check boundary suite. A timestamp-normalization defect found by the focused workflow was corrected before the full callable regression. Assignment reminders remain dependent on the later general notification-delivery milestone; no external message is sent by this slice. Local fixture reset now seeds 175 synthetic documents and keeps the existing explicit `npm run reset:local -- --confirm` guard.
 
-Exact next task after this milestone: begin the private community and communications slice. Kiosk, printing, events, and curriculum are deferred by owner direction; no physical or live-ministry acceptance is implied.
+Exact next task after this milestone: begin the private community and communications slice. Kiosk, printing, events, and curriculum are deferred by owner direction; no physical, App Check, deployed-role, or live-ministry acceptance is implied. Staging rollout `build-2026-12-09-001` is the current synthetic deployment.
 
 ## Final Priority 1 software remediation — 2026-12-08
 

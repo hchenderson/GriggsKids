@@ -13,6 +13,10 @@ For local testing, start from the repository root with `npm run dev:local`. The 
 
 Use the environment indicator in the application header to confirm `Local Development · Emulator data only` or `Staging`. A staging account must never be used against local emulators, and a local account must never be used against staging. Sign out through the account menu before changing role accounts; confirm the sign-in screen appears and no protected page is recoverable with Back or Refresh.
 
+## Volunteer milestone rehearsal
+
+In local development, sign in as the synthetic owner, open `/volunteers`, select the synthetic volunteer, review clearance/availability/classroom approvals, save an assignment as draft, publish it, and confirm the volunteer account can accept or decline it. Request a substitute from the accepted assignment, claim it with the synthetic substitute account, and record attendance as the owner. Verify that an overlapping assignment, expired clearance, unapproved classroom, stale revision, and direct Firestore write are rejected. This is emulator evidence; staging role/App Check acceptance, reminder delivery, and physical acceptance remain open.
+
 ## Final operator and physical acceptance checklist
 
 These gates are not implied by emulator, headless browser, HTTP, or the owner-reported digital pickup-pass test. Close a row only with the evidence listed; record synthetic account labels and environment, never passwords, tokens, medical details, or raw credentials.
