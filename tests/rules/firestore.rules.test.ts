@@ -139,6 +139,38 @@ async function seed(): Promise<void> {
       title: "Classroom assistance requested",
       status: "unread"
     });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/approved-1"), {
+      organizationId: "org-a",
+      authorId: "admin-1",
+      audience: "organization",
+      status: "approved",
+      allowComments: true
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/pending-1"), {
+      organizationId: "org-a",
+      authorId: "parent-1",
+      audience: "organization",
+      status: "pending",
+      allowComments: true
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/classroom-1"), {
+      organizationId: "org-a",
+      authorId: "admin-1",
+      audience: "classroom",
+      classroomId: "room-a",
+      status: "approved",
+      allowComments: true
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/approved-1/comments/comment-1"), {
+      status: "visible",
+      body: "Synthetic comment"
+    });
+    await setDoc(doc(db, "organizations/org-a/communityPosts/approved-1/reactions/parent-1"), {
+      reaction: "like"
+    });
+    await setDoc(doc(db, "organizations/org-a/notificationPreferences/parent-1"), {
+      inAppEnabled: true
+    });
     await setDoc(doc(db, "organizations/org-a/parentAssistanceRequests/request-1"), {
       childId: "child-1",
       classroomId: "room-a",
@@ -675,5 +707,22 @@ describe("organization isolation rules", () => {
         { command: "resolve" }
       )
     );
+  });
+
+  it("exposes approved community content and private preferences without allowing direct writes", async () => {
+    await seed();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    const adminDb = environment.authenticatedContext("admin-1", { email_verified: true }).firestore();
+    const teacherDb = environment.authenticatedContext("teacher-1", { email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(parentDb, "organizations/org-a/communityPosts/approved-1")));
+    await assertSucceeds(getDoc(doc(parentDb, "organizations/org-a/communityPosts/pending-1")));
+    await assertSucceeds(getDoc(doc(parentDb, "organizations/org-a/communityPosts/approved-1/comments/comment-1")));
+    await assertSucceeds(getDoc(doc(parentDb, "organizations/org-a/communityPosts/approved-1/reactions/parent-1")));
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/communityPosts/classroom-1")));
+    await assertSucceeds(getDoc(doc(teacherDb, "organizations/org-a/communityPosts/classroom-1")));
+    await assertSucceeds(getDoc(doc(parentDb, "organizations/org-a/notificationPreferences/parent-1")));
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/notificationPreferences/admin-1")));
+    await assertFails(setDoc(doc(parentDb, "organizations/org-a/communityPosts/approved-1"), { status: "approved" }, { merge: true }));
+    await assertSucceeds(getDoc(doc(adminDb, "organizations/org-a/communityPosts/pending-1")));
   });
 });

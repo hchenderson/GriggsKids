@@ -85,7 +85,7 @@ export async function provisionLocalEmulator() {
         organizationId: localOrganizationId,
       seedVersion: localSeedVersion
       });
-      assert(fixture.length === 175, 'Unexpected local fixture size.');
+    assert(fixture.length === 177, 'Unexpected local fixture size.');
       const batch = db.batch();
       for (const document of fixture) batch.create(db.doc(document.path), document.data);
       await batch.commit();
@@ -106,7 +106,7 @@ export async function provisionLocalEmulator() {
       accounts: localAccounts.map(({ label, email, roles }) => ({ label, email, roles })),
       credentialFile: localAccessPath,
       mode: '0600',
-      documents: 175,
+      documents: 177,
       secretsPrinted: false
     };
   } finally {

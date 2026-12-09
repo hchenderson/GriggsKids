@@ -1353,6 +1353,87 @@ export const RecordVolunteerAttendanceInputSchema = z.object({
 });
 export type RecordVolunteerAttendanceInput = z.infer<typeof RecordVolunteerAttendanceInputSchema>;
 
+export const CommunityPostStatusSchema = z.enum(["draft", "pending", "approved", "rejected", "scheduled", "archived"]);
+export const CommunityPostTypeSchema = z.enum(["announcement", "parent_post", "lesson_recap", "poll"]);
+export const CommunityPostAudienceSchema = z.enum(["organization", "classroom"]);
+export const CommunityPostSchema = z.object({
+  organizationId: DocumentIdSchema,
+  id: DocumentIdSchema,
+  authorId: DocumentIdSchema,
+  authorName: z.string().trim().min(2).max(120),
+  audience: CommunityPostAudienceSchema,
+  classroomId: DocumentIdSchema.nullable(),
+  type: CommunityPostTypeSchema,
+  title: z.string().trim().min(2).max(160),
+  body: z.string().trim().min(2).max(5000),
+  status: CommunityPostStatusSchema,
+  pinned: z.boolean(),
+  allowComments: z.boolean(),
+  scheduledAt: z.string().datetime({ offset: true }).nullable(),
+  publishedAt: z.string().datetime({ offset: true }).nullable(),
+  revision: z.number().int().nonnegative()
+});
+export type CommunityPost = z.infer<typeof CommunityPostSchema>;
+
+export const CommunityCommentSchema = z.object({
+  organizationId: DocumentIdSchema,
+  postId: DocumentIdSchema,
+  id: DocumentIdSchema,
+  authorId: DocumentIdSchema,
+  authorName: z.string().trim().min(2).max(120),
+  body: z.string().trim().min(1).max(1000),
+  status: z.enum(["visible", "hidden"]),
+  createdAt: z.string().datetime({ offset: true })
+});
+export type CommunityComment = z.infer<typeof CommunityCommentSchema>;
+
+export const NotificationPreferencesSchema = z.object({
+  organizationId: DocumentIdSchema,
+  userId: DocumentIdSchema,
+  inAppEnabled: z.boolean(),
+  pushEnabled: z.boolean(),
+  emailEnabled: z.boolean(),
+  quietHoursStart: serviceTimeSchema.nullable(),
+  quietHoursEnd: serviceTimeSchema.nullable(),
+  revision: z.number().int().nonnegative()
+});
+export type NotificationPreferences = z.infer<typeof NotificationPreferencesSchema>;
+
+export const GetCommunityFeedInputSchema = z.object({ organizationId: DocumentIdSchema, limit: z.number().int().min(1).max(50).optional() });
+export type GetCommunityFeedInput = z.infer<typeof GetCommunityFeedInputSchema>;
+export const CreateCommunityPostInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  audience: CommunityPostAudienceSchema,
+  classroomId: DocumentIdSchema.nullable(),
+  type: CommunityPostTypeSchema,
+  title: z.string().trim().min(2).max(160),
+  body: z.string().trim().min(2).max(5000),
+  allowComments: z.boolean().default(true),
+  scheduledAt: z.string().datetime({ offset: true }).nullable().optional()
+});
+export type CreateCommunityPostInput = z.infer<typeof CreateCommunityPostInputSchema>;
+export const ReviewCommunityPostInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  postId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  decision: z.enum(["approve", "reject", "archive"]),
+  reason: z.string().trim().min(2).max(500),
+  idempotencyKey: z.string().uuid()
+});
+export type ReviewCommunityPostInput = z.infer<typeof ReviewCommunityPostInputSchema>;
+export const AddCommunityCommentInputSchema = z.object({ organizationId: DocumentIdSchema, postId: DocumentIdSchema, body: z.string().trim().min(1).max(1000), idempotencyKey: z.string().uuid() });
+export type AddCommunityCommentInput = z.infer<typeof AddCommunityCommentInputSchema>;
+export const ReactToCommunityPostInputSchema = z.object({ organizationId: DocumentIdSchema, postId: DocumentIdSchema, reaction: z.enum(["like", "celebrate", "pray"]), idempotencyKey: z.string().uuid() });
+export type ReactToCommunityPostInput = z.infer<typeof ReactToCommunityPostInputSchema>;
+export const SaveNotificationPreferencesInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  preferences: NotificationPreferencesSchema.omit({ organizationId: true, userId: true, revision: true })
+});
+export type SaveNotificationPreferencesInput = z.infer<typeof SaveNotificationPreferencesInputSchema>;
+
 export const GetVolunteerOperationsInputSchema = z.object({
   organizationId: DocumentIdSchema,
   fromDate: serviceDateSchema.optional(),

@@ -102,3 +102,8 @@ test("emergency preview excludes pre-check-ins and never simulates safety mutati
   await expect(page.getByText("Parent broadcast is not simulated")).toBeVisible();
   await expect(page.getByText("genuine backend delivery is verified")).toBeVisible();
 });
+
+test("community preview requires an isolated connected environment before enabling actions", async ({ page }) => {
+  await page.goto("/community");
+  await expect(page.getByText("Connect the isolated local emulator or staging Firebase environment to use the private community.")).toBeVisible();
+});

@@ -101,6 +101,14 @@ service cloud.firestore {
           && membership(orgId).assignedClassroomIds.hasAny([classroomId]));
     }
 
+    function canReadCommunityPost(orgId, postId) {
+      let postPath = /databases/$(database)/documents/organizations/$(orgId)/communityPosts/$(postId);
+      return exists(postPath)
+        && get(postPath).data.status == 'approved'
+        && (get(postPath).data.audience == 'organization'
+          || assignedAssistanceStaff(orgId, get(postPath).data.classroomId));
+    }
+
     match /platformUsers/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -278,11 +286,32 @@ service cloud.firestore {
       match /communityPosts/{postId} {
         allow read: if activeMember(orgId)
           && !hasRole(orgId, ['kiosk', 'printing_agent'])
-          && (resource.data.status == 'approved'
+          && ((resource.data.status == 'approved'
+              && (resource.data.audience == 'organization'
+                || assignedAssistanceStaff(orgId, resource.data.classroomId)))
             || resource.data.authorId == request.auth.uid
             || isOrgAdmin(orgId)
             || hasGrant(orgId, 'community.moderate'));
         allow create, update, delete: if false;
+
+        match /comments/{commentId} {
+          allow get, list: if activeMember(orgId) && canReadCommunityPost(orgId, postId);
+          allow write: if false;
+        }
+
+        match /reactions/{userId} {
+          allow get, list: if activeMember(orgId) && canReadCommunityPost(orgId, postId);
+          allow write: if false;
+        }
+      }
+
+      match /communityOperations/{operationId} {
+        allow read, write: if false;
+      }
+
+      match /notificationPreferences/{uid} {
+        allow get: if activeMember(orgId) && request.auth.uid == uid;
+        allow list, write: if false;
       }
 
       match /events/{eventId} {

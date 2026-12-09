@@ -68,3 +68,11 @@ export {
   acceptVolunteerSubstitute,
   recordVolunteerAttendance
 } from "./callable/volunteer-management.js";
+export {
+  getCommunityFeed,
+  createCommunityPost,
+  reviewCommunityPost,
+  addCommunityComment,
+  reactToCommunityPost,
+  saveNotificationPreferences
+} from "./callable/community-communications.js";
