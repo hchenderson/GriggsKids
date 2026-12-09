@@ -72,16 +72,16 @@ if (!apply) {
     }
     // Additive module fixtures are safe to reconcile after the original bounded
     // seed. Never overwrite an existing ministry record, even in staging.
-    const volunteerFixture = buildStagingFixture(new Date(access.createdAt)).filter(document =>
-      /\/volunteers\/|\/volunteerScheduleTemplates\/|\/volunteerAssignments\//.test(document.path));
-    const missingVolunteerDocs = [];
-    for (const document of volunteerFixture) {
+    const additiveFixture = buildStagingFixture(new Date(access.createdAt)).filter(document =>
+      /\/volunteers\/|\/volunteerScheduleTemplates\/|\/volunteerAssignments\/|\/communityPosts\//.test(document.path));
+    const missingAdditiveDocs = [];
+    for (const document of additiveFixture) {
       const reference = db.doc(document.path);
-      if (!(await reference.get()).exists) missingVolunteerDocs.push({ reference, document });
+      if (!(await reference.get()).exists) missingAdditiveDocs.push({ reference, document });
     }
-    if (missingVolunteerDocs.length) {
+    if (missingAdditiveDocs.length) {
       const batch = db.batch();
-      for (const { reference, document } of missingVolunteerDocs) batch.create(reference, document.data);
+      for (const { reference, document } of missingAdditiveDocs) batch.create(reference, document.data);
       await batch.commit();
     }
     for (const account of access.accounts) {
@@ -90,7 +90,9 @@ if (!apply) {
     }
     console.log(JSON.stringify({ project, organizationId, status: 'synthetic fixture provisioned',
       accounts: accounts.length, credentialFile: accessPath, mode: '0600', secretsPrinted: false,
-      externalMessagesSent: 0, addedVolunteerFixtureDocuments: missingVolunteerDocs.length, warning: 'Not a verified operational deployment. Keep credentials private.' }));
+      externalMessagesSent: 0, addedVolunteerFixtureDocuments: missingAdditiveDocs.filter(({ document }) => /\/volunteers\/|\/volunteerScheduleTemplates\/|\/volunteerAssignments\//.test(document.path)).length,
+      addedCommunityFixtureDocuments: missingAdditiveDocs.filter(({ document }) => /\/communityPosts\//.test(document.path)).length,
+      warning: 'Not a verified operational deployment. Keep credentials private.' }));
   } finally { await db.terminate(); await deleteApp(app); }
 }
 }

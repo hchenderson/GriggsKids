@@ -134,8 +134,15 @@ export function buildStagingFixture(now = new Date(), options = {}) {
     guardian: { legalName: 'SYNTHETIC Pending Guardian', preferredName: 'SYNTHETIC Pending', phone: '202-555-0100' },
     householdRequest: { kind: 'new' }, proposedChildren: [{ legalName: 'SYNTHETIC Proposed Child', preferredName: 'SYNTHETIC Proposed', dateOfBirth: '2022-01-15', grade: null }],
     attestations: { informationAccurate: true, policyAcknowledged: true }, status: 'submitted', submittedAt: now, updatedAt: now, decision: null });
-  add('communityPosts/synthetic-welcome', { title: 'SYNTHETIC rehearsal welcome', body: 'Fictional fixture. No real photographs or family information.',
-    status: 'draft', authorId: uid('administrator'), pinned: false, createdAt: now });
+  add('communityPosts/synthetic-welcome', { organizationId: fixtureOrganizationId, authorId: uid('administrator'), authorName: 'SYNTHETIC Ministry Administrator',
+    audience: 'organization', classroomId: null, type: 'announcement', title: 'SYNTHETIC rehearsal welcome', body: 'Fictional fixture. No real photographs or family information.',
+    status: 'approved', pinned: true, allowComments: true, scheduledAt: null, publishedAt: now, revision: 1, createdAt: now, updatedAt: now });
+  add('communityPosts/synthetic-community-approved', { organizationId: fixtureOrganizationId, authorId: uid('administrator'), authorName: 'SYNTHETIC Ministry Administrator',
+    audience: 'organization', classroomId: null, type: 'announcement', title: 'SYNTHETIC community announcement', body: 'Approved synthetic content for connected community rehearsal.',
+    status: 'approved', pinned: false, allowComments: true, scheduledAt: null, publishedAt: now, revision: 1, createdAt: now, updatedAt: now });
+  add('communityPosts/synthetic-community-pending', { organizationId: fixtureOrganizationId, authorId: uid('parent'), authorName: 'SYNTHETIC Parent',
+    audience: 'organization', classroomId: null, type: 'parent_post', title: 'SYNTHETIC parent submission', body: 'Pending synthetic content for moderation rehearsal.',
+    status: 'pending', pinned: false, allowComments: true, scheduledAt: null, publishedAt: null, revision: 1, createdAt: now, updatedAt: now });
   add('events/synthetic-event', { name: 'SYNTHETIC family rehearsal', status: 'draft', startsAt: at(10080), capacity: 40, price: 0 });
   add('auditLogs/synthetic-bootstrap-v1', { action: `${fixtureLabel}.synthetic.bootstrap`, actorId: 'authorized-cli-operator',
     occurredAt: now, details: { households: 15, children: 30, accounts: fixtureAccounts.length, externalDelivery: false } });

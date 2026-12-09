@@ -1,5 +1,11 @@
 # Phase III handoff
 
+## Owner-approved community and communications milestone — 2026-12-09
+
+The volunteer release is followed by the community/communications slice. `main` is currently the clean application checkpoint from PR #48 (`a06f744`, `v0.10.0-volunteer-management-scheduling`); this community slice is not yet committed or deployed. The implementation adds organization-scoped `getCommunityFeed`, parent post submission, administrator moderation, comments, reactions, and revisioned notification-preference persistence. Parent posts remain pending until an administrator approves them. Direct Firestore writes remain denied.
+
+Focused evidence currently passes: 44 unit tests, 36 rules tests, 42 callable emulator workflows, 42 existing preview browser/axe tests plus the new two-project community preview check, typecheck, lint, production build, and 8 fixture tests. Local fixtures now total 177 synthetic documents with approved and pending community posts. Media quarantine/compression/EXIF removal, FCM/email delivery, scheduled notification delivery, and deployed role/App Check acceptance remain open. Exact next task is to finish the targeted regression, then checkpoint this slice through PR/CI/staging before proceeding to the remaining communications delivery boundary and digital forms/consent.
+
 ## Owner-approved volunteer milestone — 2026-12-09
 
 The owner superseded the prior kiosk/printing next assignment. Active development order is volunteer management and scheduling, community and communications, digital forms and consent, reporting and analytics, branding/customization, and Planning Center migration. Kiosk, printing, events, and curriculum are deferred. This milestone is merged to `main` at `a06f744` through PR #48 and tagged `v0.10.0-volunteer-management-scheduling`.

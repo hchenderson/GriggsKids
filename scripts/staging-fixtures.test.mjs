@@ -64,7 +64,7 @@ describe('staging provisioner safety boundaries', () => {
       organizationId: localOrganizationId,
       seedVersion: 'synthetic-local-v2'
     });
-    expect(fixture).toHaveLength(175);
+    expect(fixture).toHaveLength(177);
     expect(fixture.every(doc => (doc.path === `organizations/${localOrganizationId}` || doc.path.startsWith(`organizations/${localOrganizationId}/`)) && doc.data.seedVersion === 'synthetic-local-v2')).toBe(true);
     expect(fixture.some(doc => doc.path.includes('synthetic-staging-'))).toBe(false);
     expect(localAccounts.map(account => account.email)).toContain('local-parent@example.invalid');
