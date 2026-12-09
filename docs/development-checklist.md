@@ -99,14 +99,14 @@ Update this file at every verified milestone. A checked item means the stated ev
 
 ## Priority 2 — volunteers and schedules
 
-- [ ] Implement eligibility evaluator (clearance, training, status, room approval, expiry).
-- [ ] Implement volunteer profile administration, availability and blackout dates.
-- [ ] Implement recurrence/rotation engine with time-zone tests.
-- [ ] Implement draft/version/publish schedule backend.
-- [ ] Build desktop scheduling editor plus keyboard alternative.
-- [ ] Build mobile assignment accept/decline experience.
-- [ ] Implement conflicts, staffing requirements, attendance and reminders.
-- [ ] Implement transactional substitute workflow and simultaneous acceptance test.
+- [x] Implement eligibility evaluator (clearance, training, status, room approval, expiry) for published assignments; broaden qualification-policy tests with approved ministry rules.
+- [x] Implement volunteer profile administration, availability and blackout dates.
+- [ ] Implement recurrence/rotation engine with time-zone tests; recurring templates are persisted, instance generation remains next slice.
+- [x] Implement draft/version/publish schedule backend.
+- [ ] Build desktop scheduling editor plus keyboard alternative; responsive editor is live, keyboard drag/drop review remains.
+- [x] Build mobile assignment accept/decline experience.
+- [x] Implement conflicts, staffing requirements, and participation history; reminders await communications delivery.
+- [x] Implement transactional substitute workflow and simultaneous acceptance test.
 
 ## Priority 3 — community and communications
 

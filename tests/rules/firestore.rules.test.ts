@@ -67,6 +67,18 @@ async function seed(): Promise<void> {
     for (const [userId, role] of [["printer-1", "printing_agent"], ["owner-1", "organization_owner"], ["platform-1", "platform_admin"]]) {
       await setDoc(doc(db, `organizations/org-a/members/${userId}`), { ...member, userId, roles: [role] });
     }
+    await setDoc(doc(db, "organizations/org-a/schedules/schedule-volunteer"), {
+      organizationId: "org-a",
+      volunteerId: "volunteer-1",
+      classroomId: "room-b",
+      status: "published"
+    });
+    await setDoc(doc(db, "organizations/org-a/schedules/schedule-other"), {
+      organizationId: "org-a",
+      volunteerId: "teacher-1",
+      classroomId: "room-a",
+      status: "published"
+    });
     await setDoc(doc(db, "organizations/org-a/children/child-1"), {
       preferredName: "Sample Child",
       activeClassroomId: "room-a"
@@ -374,6 +386,16 @@ describe("organization isolation rules", () => {
     await assertFails(
       getDoc(doc(db, "organizations/org-a/children/child-2/private/medical"))
     );
+  });
+
+  it("limits schedule records to authorized scheduling staff and the assigned volunteer", async () => {
+    await seed();
+    const volunteerDb = environment.authenticatedContext("volunteer-1", { email_verified: true }).firestore();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(volunteerDb, "organizations/org-a/schedules/schedule-volunteer")));
+    await assertFails(getDoc(doc(volunteerDb, "organizations/org-a/schedules/schedule-other")));
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/schedules/schedule-volunteer")));
+    await assertFails(setDoc(doc(volunteerDb, "organizations/org-a/schedules/schedule-volunteer"), { status: "accepted" }, { merge: true }));
   });
 
   it("does not let an organization administrator cross organization boundaries", async () => {

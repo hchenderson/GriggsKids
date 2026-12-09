@@ -267,7 +267,11 @@ service cloud.firestore {
       }
 
       match /schedules/{scheduleId} {
-        allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
+        allow read: if activeMember(orgId)
+          && !hasRole(orgId, ['kiosk', 'printing_agent'])
+          && (isOrgAdmin(orgId)
+            || hasGrant(orgId, 'schedules.read')
+            || resource.data.volunteerId == request.auth.uid);
         allow write: if false;
       }
 

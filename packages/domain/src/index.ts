@@ -1197,5 +1197,168 @@ export const SaveClassroomInputSchema = z.object({
 });
 export type SaveClassroomInput = z.infer<typeof SaveClassroomInputSchema>;
 
+export const VolunteerClearanceStatusSchema = z.enum(["pending", "current", "expired", "revoked"]);
+export type VolunteerClearanceStatus = z.infer<typeof VolunteerClearanceStatusSchema>;
+
+export const VolunteerAvailabilitySchema = z.object({
+  weekday: z.number().int().min(1).max(7),
+  startTime: serviceTimeSchema,
+  endTime: serviceTimeSchema
+}).refine((value) => value.startTime < value.endTime, { message: "Availability must end after it starts." });
+
+export const VolunteerQualificationSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  classroomIds: z.array(DocumentIdSchema).max(100),
+  expiresAt: z.string().datetime({ offset: true }).nullable()
+});
+
+export const VolunteerProfileSchema = z.object({
+  organizationId: DocumentIdSchema,
+  userId: DocumentIdSchema,
+  displayName: z.string().trim().min(2).max(120),
+  email: z.string().email().max(254).or(z.literal("")),
+  phone: z.string().max(40),
+  status: z.enum(["active", "inactive"]),
+  clearanceStatus: VolunteerClearanceStatusSchema,
+  clearanceExpiresAt: z.string().datetime({ offset: true }).nullable(),
+  qualifications: z.array(VolunteerQualificationSchema).max(50),
+  training: z.array(z.object({ name: z.string().trim().min(2).max(120), completedAt: z.string().datetime({ offset: true }).nullable(), expiresAt: z.string().datetime({ offset: true }).nullable() })).max(50),
+  recurringAvailability: z.array(VolunteerAvailabilitySchema).max(14),
+  unavailableDates: z.array(serviceDateSchema).max(366),
+  assignedClassroomIds: z.array(DocumentIdSchema).max(100),
+  revision: z.number().int().nonnegative()
+});
+export type VolunteerProfile = z.infer<typeof VolunteerProfileSchema>;
+
+export const VolunteerAssignmentStatusSchema = z.enum(["draft", "published", "accepted", "rejected", "cancelled"]);
+export type VolunteerAssignmentStatus = z.infer<typeof VolunteerAssignmentStatusSchema>;
+
+export const VolunteerAssignmentSchema = z.object({
+  organizationId: DocumentIdSchema,
+  serviceInstanceId: DocumentIdSchema,
+  classroomId: DocumentIdSchema,
+  volunteerId: DocumentIdSchema,
+  role: z.string().trim().min(2).max(80),
+  status: VolunteerAssignmentStatusSchema,
+  serviceName: z.string().trim().min(2).max(120),
+  classroomName: z.string().trim().min(2).max(120),
+  serviceStartsAt: z.string().datetime({ offset: true }),
+  serviceEndsAt: z.string().datetime({ offset: true }),
+  attendanceStatus: z.enum(["unrecorded", "attended", "no_show"]),
+  revision: z.number().int().nonnegative(),
+  respondedAt: z.string().datetime({ offset: true }).nullable(),
+  respondedBy: DocumentIdSchema.nullable()
+});
+export type VolunteerAssignment = z.infer<typeof VolunteerAssignmentSchema>;
+
+const VolunteerScheduleTemplateBaseSchema = z.object({
+  organizationId: DocumentIdSchema,
+  volunteerId: DocumentIdSchema,
+  classroomId: DocumentIdSchema,
+  role: z.string().trim().min(2).max(80),
+  weekday: z.number().int().min(1).max(7),
+  startTime: serviceTimeSchema,
+  endTime: serviceTimeSchema,
+  startsOn: serviceDateSchema,
+  endsOn: serviceDateSchema.nullable(),
+  status: z.enum(["active", "paused"]),
+  revision: z.number().int().nonnegative()
+});
+
+export const SaveVolunteerProfileInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  userId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  profile: z.object({
+    displayName: z.string().trim().min(2).max(120),
+    email: z.string().email().max(254).or(z.literal("")),
+    phone: z.string().max(40),
+    status: z.enum(["active", "inactive"]),
+    clearanceStatus: VolunteerClearanceStatusSchema,
+    clearanceExpiresAt: z.string().datetime({ offset: true }).nullable(),
+    qualifications: z.array(VolunteerQualificationSchema).max(50),
+    training: z.array(z.object({ name: z.string().trim().min(2).max(120), completedAt: z.string().datetime({ offset: true }).nullable(), expiresAt: z.string().datetime({ offset: true }).nullable() })).max(50),
+    recurringAvailability: z.array(VolunteerAvailabilitySchema).max(14),
+    unavailableDates: z.array(serviceDateSchema).max(366),
+    assignedClassroomIds: z.array(DocumentIdSchema).max(100)
+  })
+});
+export const VolunteerScheduleTemplateSchema = VolunteerScheduleTemplateBaseSchema.refine((value) => value.startTime < value.endTime, { message: "Template must end after it starts." });
+export type SaveVolunteerProfileInput = z.infer<typeof SaveVolunteerProfileInputSchema>;
+
+export const SaveVolunteerScheduleTemplateInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  volunteerId: DocumentIdSchema,
+  templateId: DocumentIdSchema.nullable().optional(),
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  template: VolunteerScheduleTemplateBaseSchema.omit({ organizationId: true, volunteerId: true, revision: true })
+});
+export type SaveVolunteerScheduleTemplateInput = z.infer<typeof SaveVolunteerScheduleTemplateInputSchema>;
+
+export const SaveVolunteerAssignmentInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  assignmentId: DocumentIdSchema.nullable().optional(),
+  idempotencyKey: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  assignment: z.object({
+    serviceInstanceId: DocumentIdSchema,
+    classroomId: DocumentIdSchema,
+    volunteerId: DocumentIdSchema,
+    role: z.string().trim().min(2).max(80),
+    status: VolunteerAssignmentStatusSchema,
+    serviceName: z.string().trim().min(2).max(120),
+    classroomName: z.string().trim().min(2).max(120),
+    serviceStartsAt: z.string().datetime({ offset: true }),
+    serviceEndsAt: z.string().datetime({ offset: true }),
+    attendanceStatus: z.enum(["unrecorded", "attended", "no_show"])
+  })
+});
+export type SaveVolunteerAssignmentInput = z.infer<typeof SaveVolunteerAssignmentInputSchema>;
+
+export const RespondToVolunteerAssignmentInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  assignmentId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  response: z.enum(["accept", "reject"]),
+  idempotencyKey: z.string().uuid(),
+  reason: z.string().trim().max(500).optional()
+});
+export type RespondToVolunteerAssignmentInput = z.infer<typeof RespondToVolunteerAssignmentInputSchema>;
+
+export const RequestVolunteerSubstituteInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  assignmentId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  reason: z.string().trim().min(3).max(500)
+});
+export type RequestVolunteerSubstituteInput = z.infer<typeof RequestVolunteerSubstituteInputSchema>;
+
+export const AcceptVolunteerSubstituteInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  requestId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  idempotencyKey: z.string().uuid()
+});
+export type AcceptVolunteerSubstituteInput = z.infer<typeof AcceptVolunteerSubstituteInputSchema>;
+
+export const RecordVolunteerAttendanceInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  assignmentId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  attendanceStatus: z.enum(["attended", "no_show"]),
+  idempotencyKey: z.string().uuid(),
+  note: z.string().trim().max(500).optional()
+});
+export type RecordVolunteerAttendanceInput = z.infer<typeof RecordVolunteerAttendanceInputSchema>;
+
+export const GetVolunteerOperationsInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  fromDate: serviceDateSchema.optional(),
+  toDate: serviceDateSchema.optional()
+});
+export type GetVolunteerOperationsInput = z.infer<typeof GetVolunteerOperationsInputSchema>;
+
 export const isTerminalAttendanceState = (state: AttendanceState): boolean =>
   state === "checked_out" || state === "cancelled" || state === "no_show";

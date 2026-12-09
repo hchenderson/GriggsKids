@@ -2364,4 +2364,51 @@ describe("callable safeguarding workflows", () => {
     await parent.call("submitFamilyChangeRequest", { organizationId, childId, kind: "caregiver", reason: "A caregiver change needs administrative review.", proposedChanges: { caregiverUserId: "another-account" }, idempotencyKey: restrictedRequest });
     await expect(owner.call("reviewFamilyChangeRequest", { organizationId, requestId: restrictedRequest, decision: "approve", reason: "This must use the specialized caregiver authorization workflow.", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/failed-precondition" });
   });
+
+  it("enforces volunteer clearance, classroom scope, conflicts, idempotent publication, and substitute races", async () => {
+    const organizationId = `org-volunteers-${randomUUID()}`;
+    const serviceInstanceId = "service-volunteer-sunday";
+    const classroomId = "room-volunteer";
+    const owner = await createVerifiedClient("volunteer-owner");
+    const volunteer = await createVerifiedClient("volunteer-primary");
+    const substitute = await createVerifiedClient("volunteer-substitute");
+    const unrelated = await createVerifiedClient("volunteer-unrelated");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const startsAt = Timestamp.fromDate(new Date("2027-01-04T15:00:00.000Z"));
+    const endsAt = Timestamp.fromDate(new Date("2027-01-04T16:30:00.000Z"));
+    const profile = (userId: string) => ({
+      organizationId, userId, displayName: userId === volunteer.uid ? "Primary Synthetic Volunteer" : "Substitute Synthetic Volunteer", email: "synthetic@example.invalid", phone: "555-0100", status: "active", clearanceStatus: "current", clearanceExpiresAt: "2027-12-31T23:59:59.000Z", qualifications: [], training: [], recurringAvailability: [{ weekday: 1, startTime: "14:00", endTime: "18:00" }], unavailableDates: [], assignedClassroomIds: [classroomId], revision: 0
+    });
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(volunteer.uid).set(membership({ organizationId, userId: volunteer.uid, roles: ["volunteer"], assignedClassroomIds: [classroomId] })),
+      organizationRef.collection("members").doc(substitute.uid).set(membership({ organizationId, userId: substitute.uid, roles: ["volunteer"], assignedClassroomIds: [classroomId] })),
+      organizationRef.collection("members").doc(unrelated.uid).set(membership({ organizationId, userId: unrelated.uid, roles: ["parent"] })),
+      organizationRef.collection("volunteers").doc(volunteer.uid).set(profile(volunteer.uid)),
+      organizationRef.collection("volunteers").doc(substitute.uid).set(profile(substitute.uid)),
+      organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Volunteer Room", status: "active", minimumStaffing: 1 }),
+      organizationRef.collection("serviceInstances").doc(serviceInstanceId).set({ organizationId, name: "Synthetic Sunday Service", status: "scheduled", timeZone: "UTC", startsAt, configurationSnapshot: { classroomIds: [classroomId], durationMinutes: 90 } })
+    ]);
+    await expect(unrelated.call("getVolunteerOperations", { organizationId })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const assignmentInput = {
+      organizationId, idempotencyKey: randomUUID(),
+      assignment: { serviceInstanceId, classroomId, volunteerId: volunteer.uid, role: "Lead volunteer", status: "published" as const, serviceName: "Synthetic Sunday Service", classroomName: "Volunteer Room", serviceStartsAt: startsAt.toDate().toISOString(), serviceEndsAt: endsAt.toDate().toISOString(), attendanceStatus: "unrecorded" as const }
+    };
+    await expect(owner.call("saveVolunteerAssignment", assignmentInput)).resolves.toMatchObject({ status: "published", eligibilityWarning: null });
+    await expect(owner.call("saveVolunteerAssignment", { ...assignmentInput, idempotencyKey: randomUUID(), assignment: { ...assignmentInput.assignment, status: "accepted" } })).rejects.toMatchObject({ code: "functions/invalid-argument" });
+    await expect(owner.call("saveVolunteerScheduleTemplate", { organizationId, volunteerId: volunteer.uid, idempotencyKey: randomUUID(), template: { classroomId, role: "Lead volunteer", weekday: 1, startTime: "18:00", endTime: "17:00", startsOn: "2027-01-01", endsOn: null, status: "active" } })).rejects.toMatchObject({ code: "functions/invalid-argument" });
+    await expect(owner.call("saveVolunteerAssignment", { ...assignmentInput, assignment: { ...assignmentInput.assignment, role: "Changed role" } })).rejects.toMatchObject({ code: "functions/already-exists" });
+    const operations = await owner.call<{ assignments: Array<{ id: string; revision: number }> }>("getVolunteerOperations", { organizationId });
+    const assignmentId = operations.assignments[0]?.id;
+    expect(assignmentId).toBeTruthy();
+    await expect(volunteer.call("respondToVolunteerAssignment", { organizationId, assignmentId, expectedRevision: 1, response: "accept", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "accepted", revision: 2 });
+    await expect(owner.call("saveVolunteerAssignment", { organizationId, idempotencyKey: randomUUID(), assignment: { ...assignmentInput.assignment, volunteerId: volunteer.uid, role: "Overlapping", status: "published", serviceName: "Synthetic Sunday Service", classroomName: "Volunteer Room", serviceStartsAt: startsAt.toDate().toISOString(), serviceEndsAt: endsAt.toDate().toISOString(), attendanceStatus: "unrecorded" } })).rejects.toMatchObject({ code: "functions/already-exists" });
+    const substituteRequest = await volunteer.call<{ requestId: string }>("requestVolunteerSubstitute", { organizationId, assignmentId, idempotencyKey: randomUUID(), reason: "Synthetic volunteer needs a substitute." });
+    await expect(substitute.call("acceptVolunteerSubstitute", { organizationId, requestId: substituteRequest.requestId, expectedRevision: 1, idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "accepted", assignmentId });
+    await expect(volunteer.call("acceptVolunteerSubstitute", { organizationId, requestId: substituteRequest.requestId, expectedRevision: 1, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/aborted" });
+    const updated = await organizationRef.collection("volunteerAssignments").doc(assignmentId!).get();
+    expect(updated.data()).toMatchObject({ volunteerId: substitute.uid, status: "accepted" });
+    await expect(owner.call("recordVolunteerAttendance", { organizationId, assignmentId, expectedRevision: 3, attendanceStatus: "attended", idempotencyKey: randomUUID() })).resolves.toMatchObject({ attendanceStatus: "attended", revision: 4 });
+  });
 });

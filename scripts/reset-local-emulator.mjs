@@ -68,7 +68,7 @@ try {
   process.env.GCLOUD_PROJECT = localProject;
   process.env.GOOGLE_CLOUD_PROJECT = localProject;
   await provisionLocalEmulator();
-  console.log(JSON.stringify({ status: 'local synthetic fixture reset', project: localProject, organizationId: localOrganizationId, documents: 172, secretsPrinted: false }));
+  console.log(JSON.stringify({ status: 'local synthetic fixture reset', project: localProject, organizationId: localOrganizationId, documents: 175, secretsPrinted: false }));
 } finally {
   await db.terminate();
   await deleteApp(app);
