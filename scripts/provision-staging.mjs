@@ -70,13 +70,27 @@ if (!apply) {
       const audit = await orgRef.collection('auditLogs').doc('synthetic-bootstrap-v1').get();
       assert(existing.get('seedVersion') === seedVersion && audit.get('seedVersion') === seedVersion, 'Incomplete or unknown fixture; inspect manually');
     }
+    // Additive module fixtures are safe to reconcile after the original bounded
+    // seed. Never overwrite an existing ministry record, even in staging.
+    const volunteerFixture = buildStagingFixture(new Date(access.createdAt)).filter(document =>
+      /\/volunteers\/|\/volunteerScheduleTemplates\/|\/volunteerAssignments\//.test(document.path));
+    const missingVolunteerDocs = [];
+    for (const document of volunteerFixture) {
+      const reference = db.doc(document.path);
+      if (!(await reference.get()).exists) missingVolunteerDocs.push({ reference, document });
+    }
+    if (missingVolunteerDocs.length) {
+      const batch = db.batch();
+      for (const { reference, document } of missingVolunteerDocs) batch.create(reference, document.data);
+      await batch.commit();
+    }
     for (const account of access.accounts) {
       if (accountsToCreate.some(missing => missing.uid === account.uid)) await auth.createUser({ uid: account.uid, email: account.email,
         password: account.password, emailVerified: true, disabled: false, displayName: `SYNTHETIC ${account.label}` });
     }
     console.log(JSON.stringify({ project, organizationId, status: 'synthetic fixture provisioned',
       accounts: accounts.length, credentialFile: accessPath, mode: '0600', secretsPrinted: false,
-      externalMessagesSent: 0, warning: 'Not a verified operational deployment. Keep credentials private.' }));
+      externalMessagesSent: 0, addedVolunteerFixtureDocuments: missingVolunteerDocs.length, warning: 'Not a verified operational deployment. Keep credentials private.' }));
   } finally { await db.terminate(); await deleteApp(app); }
 }
 }

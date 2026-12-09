@@ -27,7 +27,14 @@ import type {
   ReviewFamilyChangeRequestInput,
   RecordClassroomHeadcountInput,
   ReconcileClassroomHeadcountInput,
-  GetAuthorizedClassroomsInput
+  GetAuthorizedClassroomsInput,
+  SaveVolunteerProfileInput,
+  SaveVolunteerScheduleTemplateInput,
+  SaveVolunteerAssignmentInput,
+  RespondToVolunteerAssignmentInput,
+  RequestVolunteerSubstituteInput,
+  AcceptVolunteerSubstituteInput,
+  RecordVolunteerAttendanceInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -377,6 +384,56 @@ export type AuthorizedClassroom = {
 export async function getAuthorizedClassroomsCommand(input: GetAuthorizedClassroomsInput): Promise<{ classrooms: AuthorizedClassroom[] }> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<GetAuthorizedClassroomsInput, { classrooms: AuthorizedClassroom[] }>(functions, "getAuthorizedClassrooms")(input)).data;
+}
+
+export type VolunteerOperations = {
+  volunteers: Array<{ id: string; displayName: string; email: string; phone: string; status: string; clearanceStatus: string; clearanceExpiresAt: string | null; qualifications: unknown[]; training: unknown[]; recurringAvailability: unknown[]; unavailableDates: string[]; assignedClassroomIds: string[]; revision: number }>;
+  assignments: Array<Record<string, unknown> & { id: string; serviceStartsAt: string | null; serviceEndsAt: string | null }>;
+  services: Array<{ id: string; name: string; status: string; startsAt: string; timeZone: string; classroomIds: string[] }>;
+  classrooms: Array<{ id: string; name: string; minimumStaffing: number; assignedTeacherIds: string[] }>;
+  staffing: Array<{ serviceInstanceId: string; classroomId: string; required: number; assigned: number; ready: boolean }>;
+  substituteRequests: Array<Record<string, unknown> & { id: string }>;
+  viewer: { userId: string; administrator: boolean };
+};
+
+export async function getVolunteerOperationsCommand(input: { organizationId: string; fromDate?: string; toDate?: string }): Promise<VolunteerOperations> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, VolunteerOperations>(functions, "getVolunteerOperations")(input)).data;
+}
+
+export async function saveVolunteerProfileCommand(input: SaveVolunteerProfileInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveVolunteerProfileInput, { userId: string; revision: number; alreadySaved: boolean }>(functions, "saveVolunteerProfile")(input)).data;
+}
+
+export async function saveVolunteerScheduleTemplateCommand(input: SaveVolunteerScheduleTemplateInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveVolunteerScheduleTemplateInput, { templateId: string; revision: number; alreadySaved: boolean }>(functions, "saveVolunteerScheduleTemplate")(input)).data;
+}
+
+export async function saveVolunteerAssignmentCommand(input: SaveVolunteerAssignmentInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveVolunteerAssignmentInput, { assignmentId: string; revision: number; status: string; eligibilityWarning: string | null; alreadySaved: boolean }>(functions, "saveVolunteerAssignment")(input)).data;
+}
+
+export async function respondToVolunteerAssignmentCommand(input: RespondToVolunteerAssignmentInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RespondToVolunteerAssignmentInput, { assignmentId: string; status: string; revision: number; alreadyResponded: boolean }>(functions, "respondToVolunteerAssignment")(input)).data;
+}
+
+export async function requestVolunteerSubstituteCommand(input: RequestVolunteerSubstituteInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RequestVolunteerSubstituteInput, { requestId: string; status: string; alreadyRequested: boolean }>(functions, "requestVolunteerSubstitute")(input)).data;
+}
+
+export async function acceptVolunteerSubstituteCommand(input: AcceptVolunteerSubstituteInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<AcceptVolunteerSubstituteInput, { requestId: string; assignmentId: string; volunteerId: string; status: string; revision: number; alreadyAccepted: boolean }>(functions, "acceptVolunteerSubstitute")(input)).data;
+}
+
+export async function recordVolunteerAttendanceCommand(input: RecordVolunteerAttendanceInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RecordVolunteerAttendanceInput, { assignmentId: string; attendanceStatus: string; revision: number; alreadyRecorded: boolean }>(functions, "recordVolunteerAttendance")(input)).data;
 }
 
 export type AttendanceCorrectionResult = {

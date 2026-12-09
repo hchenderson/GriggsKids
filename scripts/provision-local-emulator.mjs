@@ -12,7 +12,7 @@ import { buildStagingFixture, makeSyntheticAccounts } from './staging-fixtures.m
 
 export const localProject = 'demo-griggs-kids-local';
 export const localOrganizationId = 'synthetic-griggs-local';
-export const localSeedVersion = 'synthetic-local-v1';
+export const localSeedVersion = 'synthetic-local-v2';
 export const localAccounts = makeSyntheticAccounts('synthetic-local', 'local');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,9 +83,9 @@ export async function provisionLocalEmulator() {
         accounts: localAccounts,
         fixtureLabel: 'local',
         organizationId: localOrganizationId,
-        seedVersion: localSeedVersion
+      seedVersion: localSeedVersion
       });
-      assert(fixture.length === 172, 'Unexpected local fixture size.');
+      assert(fixture.length === 175, 'Unexpected local fixture size.');
       const batch = db.batch();
       for (const document of fixture) batch.create(db.doc(document.path), document.data);
       await batch.commit();
@@ -106,7 +106,7 @@ export async function provisionLocalEmulator() {
       accounts: localAccounts.map(({ label, email, roles }) => ({ label, email, roles })),
       credentialFile: localAccessPath,
       mode: '0600',
-      documents: 172,
+      documents: 175,
       secretsPrinted: false
     };
   } finally {

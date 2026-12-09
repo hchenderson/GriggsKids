@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Owner-approved volunteer milestone — 2026-12-08
+
+The owner superseded the prior kiosk/printing next assignment. Active development order is volunteer management and scheduling, community and communications, digital forms and consent, reporting and analytics, branding/customization, and Planning Center migration. Kiosk, printing, events, and curriculum are deferred. This branch is `feature/volunteer-management-scheduling` from the clean `v0.9.10-priority1-independent-verification` checkpoint at `5a7a048`.
+
+The volunteer slice adds organization-scoped `getVolunteerOperations`, profile/availability/clearance/training/qualification persistence, recurring schedule templates, draft/published assignments, server-side clearance/training/room/service/availability/conflict checks, revisioned accept/reject responses, transactional substitute requests and single-winner acceptance, staffing projections, participation history, scoped schedule indexes, and a connected responsive `/volunteers` interface. Direct Firestore writes remain denied. Assignment reminders are explicitly deferred to the communications notification resolver; no external message is sent.
+
+Final evidence: 44 unit tests, 35 Firestore/Storage rules tests, 41 callable emulator workflows, 42 preview browser/axe tests, 8 authenticated local-emulator browser tests, typecheck, lint, production build, Functions artifact checks, and diff checks passed. A timestamp-normalization defect found by the focused workflow was corrected: Firestore Timestamp assignment intervals are now normalized before overlap checks. Local reset now provisions 175 synthetic documents after explicit `npm run reset:local -- --confirm`; no existing local or staging record is overwritten by the additive fixture reconciler.
+
+Exact next task after merging this slice: complete the community and communications milestone. Preserve SR-22 restrictions, App Check and deployed-role/physical gates, synthetic-only data, and the existing independent Priority 1 verification evidence.
+
 ## Final Priority 1 independent verification checkpoint — 2026-12-08
 
 The independent verification report is [security-verification-v0.9.9.md](security-verification-v0.9.9.md). It reviewed v0.9.9 application commit `d886b41`, documentation checkpoint `fdfac0a`, and the focused follow-up correction on branch `security/verification-v0.9.9`. SR-10, SR-11, SR-14, and SR-16 passed focused source, rules, callable, and browser verification at the software boundary. The only demonstrated new defect was a legacy attendance-correction idempotency gap; proposal actor/hash binding and transactional review operation records were added without changing historical attendance evidence.

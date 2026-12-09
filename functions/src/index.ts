@@ -58,3 +58,13 @@ export {
   updateEmergency
 } from "./callable/emergency-operations.js";
 export { expirePickupCredentials } from "./scheduled/maintenance.js";
+export {
+  getVolunteerOperations,
+  saveVolunteerProfile,
+  saveVolunteerScheduleTemplate,
+  saveVolunteerAssignment,
+  respondToVolunteerAssignment,
+  requestVolunteerSubstitute,
+  acceptVolunteerSubstitute,
+  recordVolunteerAttendance
+} from "./callable/volunteer-management.js";

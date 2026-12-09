@@ -112,6 +112,24 @@ export function buildStagingFixture(now = new Date(), options = {}) {
         checkedOutAt: state === 'checked_out' ? at(offset + 60) : null, updatedAt: now, updatedBy: 'synthetic-fixture-provisioner' }));
     }
   }
+  const volunteerUid = uid('volunteer');
+  add(`volunteers/${volunteerUid}`, {
+    organizationId: fixtureOrganizationId, userId: volunteerUid, displayName: 'SYNTHETIC Classroom Volunteer',
+    email: fixtureAccounts.find(account => account.label === 'volunteer').email, phone: '555-0101', status: 'active',
+    clearanceStatus: 'current', clearanceExpiresAt: at(525600), qualifications: [{ name: 'SYNTHETIC classroom orientation', classroomIds: rooms.slice(0, 3), expiresAt: at(525600) }],
+    training: [{ name: 'SYNTHETIC safeguarding orientation', completedAt: now, expiresAt: at(525600) }],
+    recurringAvailability: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, startTime: '00:00', endTime: '23:59' })),
+    unavailableDates: [], assignedClassroomIds: rooms.slice(0, 3), revision: 1, updatedAt: now, updatedBy: 'synthetic-fixture-provisioner'
+  });
+  add(`volunteerScheduleTemplates/synthetic-volunteer-template`, {
+    organizationId: fixtureOrganizationId, volunteerId: volunteerUid, classroomId: rooms[0], role: 'Classroom volunteer', weekday: 7,
+    startTime: '09:00', endTime: '12:00', startsOn: now.toISOString().slice(0, 10), endsOn: null, status: 'active', revision: 1, updatedAt: now
+  });
+  add(`volunteerAssignments/synthetic-volunteer-assignment`, {
+    organizationId: fixtureOrganizationId, serviceInstanceId: 'synthetic-rehearsal', classroomId: rooms[0], volunteerId: volunteerUid,
+    role: 'Classroom volunteer', status: 'accepted', serviceName: 'SYNTHETIC synthetic-rehearsal', classroomName: 'SYNTHETIC Nursery',
+    serviceStartsAt: at(-30), serviceEndsAt: at(60), attendanceStatus: 'unrecorded', revision: 1, respondedAt: at(-20), respondedBy: volunteerUid, updatedAt: now
+  });
   add(`registrationRequests/${uid('pending')}`, { userId: uid('pending'), email: fixtureAccounts.find(a => a.label === 'pending').email,
     guardian: { legalName: 'SYNTHETIC Pending Guardian', preferredName: 'SYNTHETIC Pending', phone: '202-555-0100' },
     householdRequest: { kind: 'new' }, proposedChildren: [{ legalName: 'SYNTHETIC Proposed Child', preferredName: 'SYNTHETIC Proposed', dateOfBirth: '2022-01-15', grade: null }],

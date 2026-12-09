@@ -62,10 +62,10 @@ describe('staging provisioner safety boundaries', () => {
       accounts: localAccounts,
       fixtureLabel: 'local',
       organizationId: localOrganizationId,
-      seedVersion: 'synthetic-local-v1'
+      seedVersion: 'synthetic-local-v2'
     });
-    expect(fixture).toHaveLength(172);
-    expect(fixture.every(doc => (doc.path === `organizations/${localOrganizationId}` || doc.path.startsWith(`organizations/${localOrganizationId}/`)) && doc.data.seedVersion === 'synthetic-local-v1')).toBe(true);
+    expect(fixture).toHaveLength(175);
+    expect(fixture.every(doc => (doc.path === `organizations/${localOrganizationId}` || doc.path.startsWith(`organizations/${localOrganizationId}/`)) && doc.data.seedVersion === 'synthetic-local-v2')).toBe(true);
     expect(fixture.some(doc => doc.path.includes('synthetic-staging-'))).toBe(false);
     expect(localAccounts.map(account => account.email)).toContain('local-parent@example.invalid');
   });
