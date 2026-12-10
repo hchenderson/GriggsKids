@@ -86,6 +86,16 @@ For every active role, verify: authentication succeeds; the organization is the 
 
 ## Organization and staff administration acceptance
 
+## Branding and customization acceptance
+
+These scenarios are synthetic-only and require an owner or ministry administrator at `/settings`.
+
+- Change the display name, short name, primary/accent/surface colors, and optional approved logo path; save, refresh, and confirm the organization shell reflects the persisted display name and color treatment.
+- Select a primary color that fails 4.5:1 contrast with white and an accent color that fails 3:1; confirm the server rejects the save and the previous branding remains intact.
+- Confirm a parent, teacher, and volunteer cannot read or mutate organization branding through the interface or callable boundary.
+- Confirm safety-critical status messaging, custody/release states, emergency tools, and audit controls remain available and are not disabled by branding or feature settings.
+- Record environment, commit, role label, browser, and result only. Do not record credentials, raw Storage paths for private assets, or child data. Approved asset upload, favicon/PWA/login/print/email propagation, deployed role/App Check acceptance, and physical acceptance remain separate gates.
+
 These scenarios are available in local connected development at `/settings` after `npm run dev:local`. They are not yet staging-role acceptance evidence.
 
 - Owner: confirm organization profile, address, time zone, default service values, operational preferences, and feature flags save and reload. Verify the staff directory supports search, role changes, classroom scope, suspension/revocation, and private one-time invitations. Confirm the effective permission summary and audit entries update after each accepted change.

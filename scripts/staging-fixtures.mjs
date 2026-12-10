@@ -56,7 +56,7 @@ export function buildStagingFixture(now = new Date(), options = {}) {
   add('', { ...OrganizationSchema.parse({ id: fixtureOrganizationId, name: 'SYNTHETIC Griggs Kids Rehearsal',
     slug: fixtureOrganizationId, timeZone: 'America/New_York', status: 'active',
     features: Object.fromEntries(featureKeys.map(key => [key, false])),
-    branding: { displayName: 'SYNTHETIC Griggs Kids', shortName: 'SYNTHETIC', primaryColor: '#075985', accentColor: '#A16207', logoPath: null }
+    branding: { displayName: 'SYNTHETIC Griggs Kids', shortName: 'SYNTHETIC', primaryColor: '#075985', accentColor: '#A16207', surfaceColor: '#F4F7F9', logoPath: null }
   }), publicRegistration: true, communications: { externalDeliveryEnabled: false }, createdAt: now });
   for (const account of fixtureAccounts) if (account.roles.length) add(`members/${account.uid}`, member(account));
   for (let i = 0; i < rooms.length; i++) add(`classrooms/${rooms[i]}`, {

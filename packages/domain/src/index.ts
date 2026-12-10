@@ -213,6 +213,16 @@ export const OrganizationSettingsSchema = z.object({
 
 export type OrganizationSettings = z.infer<typeof OrganizationSettingsSchema>;
 
+export const BrandingSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  shortName: z.string().trim().min(2).max(40),
+  primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  surfaceColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#F4F7F9"),
+  logoPath: z.string().max(500).nullable()
+});
+export type Branding = z.infer<typeof BrandingSchema>;
+
 export const OrganizationSchema = z.object({
   id: z.string().min(3).max(80),
   name: z.string().min(2).max(120),
@@ -222,13 +232,7 @@ export const OrganizationSchema = z.object({
   features: FeatureFlagsSchema,
   featureFlagsConfigured: z.boolean().optional(),
   settings: OrganizationSettingsSchema.optional(),
-  branding: z.object({
-    displayName: z.string().min(2).max(120),
-    shortName: z.string().min(2).max(40),
-    primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-    accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-    logoPath: z.string().max(500).nullable()
-  })
+  branding: BrandingSchema
 });
 
 export type Organization = z.infer<typeof OrganizationSchema>;
@@ -261,7 +265,8 @@ export const SaveOrganizationSettingsInputSchema = z.object({
   organizationId: z.string().min(1).max(128),
   idempotencyKey: z.string().uuid(),
   settings: OrganizationSettingsSchema,
-  features: FeatureFlagsSchema
+  features: FeatureFlagsSchema,
+  branding: BrandingSchema.optional()
 });
 
 export type SaveOrganizationSettingsInput = z.infer<typeof SaveOrganizationSettingsInputSchema>;

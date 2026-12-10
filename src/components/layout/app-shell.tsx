@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { permissionsForRoles, roles as roleValues, type FeatureFlags, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
+import { permissionsForRoles, roles as roleValues, type Branding, type FeatureFlags, type FeatureKey, type Permission, type Role } from "@griggs-kids/domain";
 import { onIdTokenChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
@@ -129,7 +129,7 @@ function NavLinks({ onNavigate, permissions, features }: { onNavigate?: () => vo
   );
 }
 
-function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags }) {
+function SidebarContent({ onNavigate, permissions, features, branding }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags; branding: Branding }) {
   return (
     <>
       <Link
@@ -137,10 +137,10 @@ function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: ()
         href="/dashboard"
         {...(onNavigate ? { onClick: onNavigate } : {})}
       >
-        <LogoMark />
+        <LogoMark accentColor={branding.accentColor} primaryColor={branding.primaryColor} />
         <span>
           <span className="block text-base font-extrabold tracking-tight text-ink">
-            {demoOrganization.branding.displayName}
+            {branding.displayName}
           </span>
           <span className="block text-xs font-medium text-slate-500">Ministry operations</span>
         </span>
@@ -171,6 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Set<Permission> | null>(connected ? null : new Set<Permission>());
   const [features, setFeatures] = useState<FeatureFlags>(allFeaturesEnabled);
+  const [branding, setBranding] = useState<Branding>(demoOrganization.branding);
 
   useEffect(() => {
     if (!connected) return;
@@ -182,6 +183,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     const stopOrganization = onSnapshot(doc(db, "organizations", organizationId), (organization) => {
       const stored = organization.get("features") as Partial<FeatureFlags> | undefined;
       setFeatures(organization.get("featureFlagsConfigured") === true ? { ...allFeaturesEnabled, ...stored } : allFeaturesEnabled);
+      const storedBranding = organization.get("branding") as Partial<Branding> | undefined;
+      setBranding({ ...demoOrganization.branding, ...storedBranding, surfaceColor: storedBranding?.surfaceColor ?? demoOrganization.branding.surfaceColor });
     }, () => setFeatures(allFeaturesEnabled));
     let previousUid: string | null = null;
     const stopAuth = onIdTokenChanged(auth, (user) => {
@@ -245,9 +248,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" style={{ backgroundColor: branding.surfaceColor }}>
       <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
-        <SidebarContent features={features} permissions={permissions} />
+        <SidebarContent branding={branding} features={features} permissions={permissions} />
       </aside>
 
       <div className="min-w-0">
@@ -271,14 +274,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <X aria-hidden="true" className="size-5" />
                     </Button>
                   </Dialog.Close>
-                  <SidebarContent features={features} onNavigate={() => setMobileOpen(false)} permissions={permissions} />
+                  <SidebarContent branding={branding} features={features} onNavigate={() => setMobileOpen(false)} permissions={permissions} />
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <Button className="max-w-[15rem]" variant="ghost">
-                  <span className="truncate">{demoOrganization.branding.displayName}</span>
+                  <span className="truncate">{branding.displayName}</span>
                   <ChevronDown aria-hidden="true" className="size-4" />
                 </Button>
               </DropdownMenu.Trigger>

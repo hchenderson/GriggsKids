@@ -5,7 +5,7 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { Building2, Check, Copy, Loader2, Save, ShieldCheck, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { permissionsForRoles, type CreateStaffInvitationInput, type FeatureFlags, type OrganizationSettings, type Permission, type Role, type UpdateStaffMembershipInput } from "@griggs-kids/domain";
+import { permissionsForRoles, type Branding, type CreateStaffInvitationInput, type FeatureFlags, type OrganizationSettings, type Permission, type Role, type UpdateStaffMembershipInput } from "@griggs-kids/domain";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +36,8 @@ const defaultSettings: OrganizationSettings = {
   classroom: { recommendByAge: true, recommendByGrade: true, requireCapacity: true },
   notifications: { inAppEnabled: true, neutralLockScreenContent: true }
 };
+
+const defaultBranding: Branding = { displayName: "Griggs Kids", shortName: "GK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null };
 
 const editableFeatures: Array<[keyof FeatureFlags, string]> = [
   ["families", "Family directory"], ["classrooms", "Classrooms"], ["volunteers", "Volunteers"],
@@ -87,12 +89,29 @@ function readSettings(data: Record<string, unknown>): OrganizationSettings {
   };
 }
 
+function readBranding(data: Record<string, unknown>): Branding {
+  const stored = (data.branding ?? {}) as Partial<Branding>;
+  return { ...defaultBranding, ...stored, surfaceColor: String(stored.surfaceColor ?? defaultBranding.surfaceColor), logoPath: stored.logoPath ?? null };
+}
+
+function contrastRatio(first: string, second: string): number {
+  const channel = (value: string, offset: number) => { const raw = Number.parseInt(value.slice(offset, offset + 2), 16) / 255; return raw <= 0.03928 ? raw / 12.92 : ((raw + 0.055) / 1.055) ** 2.4; };
+  const luminance = (value: string) => 0.2126 * channel(value, 1) + 0.7152 * channel(value, 3) + 0.0722 * channel(value, 5);
+  const lighter = Math.max(luminance(first), luminance(second)); const darker = Math.min(luminance(first), luminance(second));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function BrandingEditor({ branding, onChange }: { branding: Branding; onChange: (value: Branding) => void }) {
+  return <Card className="overflow-hidden"><div className="border-b border-slate-100 p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-extrabold">Branding and appearance</h2><p className="mt-1 text-sm text-slate-500">Use approved ministry colors and names. Safeguarding status colors remain controlled by the application.</p></div><Badge tone="neutral">Organization-wide</Badge></div></div><div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6"><label><span className="label">Display name</span><input className="input" maxLength={120} value={branding.displayName} onChange={(event) => onChange({ ...branding, displayName: event.target.value })} /></label><label><span className="label">Short name</span><input className="input" maxLength={40} value={branding.shortName} onChange={(event) => onChange({ ...branding, shortName: event.target.value })} /></label><label><span className="label">Primary color</span><input className="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" type="color" value={branding.primaryColor} onChange={(event) => onChange({ ...branding, primaryColor: event.target.value.toUpperCase() })} /></label><label><span className="label">Accent color</span><input className="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" type="color" value={branding.accentColor} onChange={(event) => onChange({ ...branding, accentColor: event.target.value.toUpperCase() })} /></label><label><span className="label">Surface color</span><input className="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" type="color" value={branding.surfaceColor} onChange={(event) => onChange({ ...branding, surfaceColor: event.target.value.toUpperCase() })} /></label><label><span className="label">Approved logo path</span><input className="input" placeholder="Optional Firebase Storage path" value={branding.logoPath ?? ""} onChange={(event) => onChange({ ...branding, logoPath: event.target.value || null })} /><span className="field-help">Asset upload and favicon generation remain separate acceptance work.</span></label></div><div className="border-t border-slate-100 p-5 sm:p-6" style={{ backgroundColor: branding.surfaceColor }}><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Contrast preview</p><div className="mt-3 flex flex-wrap items-center gap-3"><span className="rounded-xl px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: branding.primaryColor }}>Primary navigation</span><span className="rounded-xl px-4 py-3 text-sm font-bold text-white" style={{ backgroundColor: branding.accentColor }}>Accent action</span><span className="text-sm font-semibold text-slate-700">Primary contrast: {contrastRatio(branding.primaryColor, "#FFFFFF").toFixed(2)}:1 · Accent contrast: {contrastRatio(branding.accentColor, "#FFFFFF").toFixed(2)}:1</span></div><p className="mt-2 text-xs text-slate-500">The server rejects primary contrast below 4.5:1 or accent contrast below 3:1.</p></div></Card>;
+}
+
 export function OrganizationAdministration() {
   const organizationId = getConfiguredOrganizationId();
   const { auth, db } = getFirebaseServices();
   const [canManage, setCanManage] = useState(false);
   const [canManageMembers, setCanManageMembers] = useState(false);
   const [settings, setSettings] = useState<OrganizationSettings>(defaultSettings);
+  const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [features, setFeatures] = useState<FeatureFlags>(allFeatures);
   const [members, setMembers] = useState<StaffRow[]>([]);
   const [invitations, setInvitations] = useState<InvitationRow[]>([]);
@@ -111,6 +130,7 @@ export function OrganizationAdministration() {
     const organizationRef = doc(db, "organizations", organizationId);
     const stopOrganization = onSnapshot(organizationRef, (snapshot) => {
       setSettings(readSettings(snapshot.data() ?? {}));
+      setBranding(readBranding(snapshot.data() ?? {}));
       const storedFeatures = snapshot.get("features") as Partial<FeatureFlags> | undefined;
       setFeatures(snapshot.get("featureFlagsConfigured") === true ? { ...allFeatures, ...storedFeatures } : allFeatures);
     }, () => setError("Organization settings could not be loaded."));
@@ -150,7 +170,7 @@ export function OrganizationAdministration() {
   async function saveSettings() {
     if (!organizationId || !canManage) return;
     setBusy("settings"); setError(null); setMessage(null);
-    try { await saveOrganizationSettingsCommand({ organizationId, idempotencyKey: crypto.randomUUID(), settings, features }); setMessage("Organization settings saved and audited."); }
+    try { await saveOrganizationSettingsCommand({ organizationId, idempotencyKey: crypto.randomUUID(), settings, features, branding }); setMessage("Organization settings and branding saved and audited."); }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Organization settings could not be saved."); }
     finally { setBusy(null); }
   }
@@ -181,6 +201,7 @@ export function OrganizationAdministration() {
 
   if (!canManage) return <Card className="p-6 text-sm text-slate-600">Organization administration requires an active owner or ministry administrator membership.</Card>;
   return <div className="space-y-6">
+    <BrandingEditor branding={branding} onChange={setBranding} />
     {message ? <p className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
     {error ? <p className="rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-800" role="alert">{error}</p> : null}
     <Card className="overflow-hidden"><div className="border-b border-slate-100 p-5 sm:p-6"><div className="flex items-center gap-2"><Building2 className="size-5 text-ocean-700" /><h2 className="text-xl font-extrabold">Organization profile</h2></div><p className="mt-1 text-sm text-slate-500">These organization-wide defaults are separate from individual account preferences.</p></div><div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">

@@ -1,5 +1,6 @@
 import {
   CreateStaffInvitationInputSchema,
+  BrandingSchema,
   AcceptStaffInvitationInputSchema,
   OrganizationSettingsSchema,
   SaveOrganizationSettingsInputSchema,
@@ -63,6 +64,24 @@ function validateMandatoryFeatures(features: Record<string, boolean>): void {
   }
 }
 
+function contrastRatio(first: string, second: string): number {
+  const channel = (value: string, offset: number) => {
+    const raw = Number.parseInt(value.slice(offset, offset + 2), 16) / 255;
+    return raw <= 0.03928 ? raw / 12.92 : ((raw + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (value: string) => 0.2126 * channel(value, 1) + 0.7152 * channel(value, 3) + 0.0722 * channel(value, 5);
+  const lighter = Math.max(luminance(first), luminance(second));
+  const darker = Math.min(luminance(first), luminance(second));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function validateBranding(value: unknown): void {
+  const parsed = BrandingSchema.safeParse(value);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Branding details are invalid.", parsed.error.flatten());
+  if (contrastRatio(parsed.data.primaryColor, "#FFFFFF") < 4.5) throw new HttpsError("failed-precondition", "The primary color must maintain at least 4.5:1 contrast with white text.");
+  if (contrastRatio(parsed.data.accentColor, "#FFFFFF") < 3) throw new HttpsError("failed-precondition", "The accent color must maintain at least 3:1 contrast with white text.");
+}
+
 function mergeUnique<T>(left: readonly T[], right: readonly T[]): T[] {
   return Array.from(new Set([...left, ...right]));
 }
@@ -75,6 +94,7 @@ export const saveOrganizationSettings = onCall(callableOptions, async (request) 
   const settings = OrganizationSettingsSchema.parse(input.settings);
   validateTimeZone(settings.timeZone);
   validateMandatoryFeatures(input.features);
+  if (input.branding) validateBranding(input.branding);
   const db = getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const operationRef = organizationRef.collection("organizationOperations").doc(input.idempotencyKey);
@@ -97,6 +117,7 @@ export const saveOrganizationSettings = onCall(callableOptions, async (request) 
       settings,
       features: input.features,
       featureFlagsConfigured: true,
+      ...(input.branding ? { branding: BrandingSchema.parse(input.branding) } : {}),
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: request.auth!.uid,
       revision: result.revision

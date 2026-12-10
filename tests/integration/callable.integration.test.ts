@@ -1248,10 +1248,12 @@ describe("callable safeguarding workflows", () => {
       notifications: { inAppEnabled: true, neutralLockScreenContent: true }
     };
     const features = { families: true, check_in: true, classrooms: true, volunteers: true, scheduling: true, community: true, communications: true, calendar: true, events: true, curriculum: true, forms: true, reporting: true, branding: true, migration: true, kiosks: true, emergency: true, audit: true, system_health: true };
+    const branding = { displayName: "Synthetic Kids", shortName: "SK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null };
     await expect(parent.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(administrator.call("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher", "volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], status: "active" })).rejects.toMatchObject({ code: "functions/permission-denied" });
-    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features })).resolves.toMatchObject({ organizationId, revision: 1 });
-    expect((await organizationRef.get()).data()).toMatchObject({ name: "Synthetic Administration Org Updated", timeZone: "America/New_York", featureFlagsConfigured: true });
+    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features, branding })).resolves.toMatchObject({ organizationId, revision: 1 });
+    expect((await organizationRef.get()).data()).toMatchObject({ name: "Synthetic Administration Org Updated", timeZone: "America/New_York", featureFlagsConfigured: true, branding });
+    await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features, branding: { ...branding, primaryColor: "#FFFFFF" } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
 
     const roleChange = await owner.call<{ targetUserId: string; permissionVersion: number }>("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher", "volunteer"], additionalPermissions: ["attendance.checkin"], assignedClassroomIds: [classroomId], status: "active" });
     expect(roleChange).toMatchObject({ targetUserId: teacher.uid, permissionVersion: 2 });
@@ -1267,6 +1269,7 @@ describe("callable safeguarding workflows", () => {
 
     const disabledFeatures = { ...features, classrooms: false };
     await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: disabledFeatures })).resolves.toMatchObject({ revision: 2 });
+    expect((await organizationRef.get()).get("branding")).toEqual(branding);
     await expect(owner.call("saveClassroom", { organizationId, classroomId: "blocked-room", idempotencyKey: randomUUID(), classroom: { name: "Blocked Room", description: "", location: "", minimumAgeMonths: null, maximumAgeMonths: null, eligibleGrades: [], maximumCapacity: 10, minimumStaffing: 1, status: "active", assignedTeacherIds: [], availableServiceIds: [], defaultRecommendation: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
     await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: { ...features, check_in: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
   });
