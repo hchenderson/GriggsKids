@@ -122,6 +122,17 @@ Use only the seeded rehearsal service and invented children. Record the environm
 9. Simulate a network interruption by observing the offline state. Do not treat a disconnected check-in, transfer, scan, or checkout as successful. Reconnect and reconcile acknowledged server results rather than replaying blindly.
 10. All operators sign out. On a shared device, verify that Back, Refresh, reopening the tab, and switching accounts do not restore a private roster or pickup credential.
 
+## Planning Center migration rehearsal acceptance
+
+This release is synthetic-only and does not connect to Planning Center or apply imported records. Use `/migration` with an owner or ministry administrator in local development (`npm run dev:local`) or controlled synthetic staging after the rollout is confirmed.
+
+- **Operator:** use invented normalized household, guardian, and child rows labeled `SYNTHETIC`; preview them and confirm counts, duplicate/reference errors, sensitive-content warnings, and an opaque provenance hash are shown without raw source data in logs.
+- **Reviewer:** inspect the preview status and approve `rehearsal only` with a reason. Confirm the status becomes `approved_for_rehearsal`, the action is audited, and no household, child, guardian, membership, or pickup records are created.
+- **Negative cases:** submit a non-synthetic source label, duplicate external identifiers, unknown household/guardian references, malformed rows, a parent account, a stale revision, and a replayed review key. Each must fail closed or remain in review without importing records or granting access.
+- **Evidence to close this slice:** environment, merged application commit, role label, browser, preview/review result, bounded counts, and audit outcome only. Do not record credentials, source exports, raw provider responses, child data, or idempotency keys.
+
+Provider-specific field mapping, OAuth/PAT credentials, real exports, resumable apply, reconciliation, rollback, and production cutover require separate owner/operator/provider authorization and are not acceptance evidence for this rehearsal.
+
 ## Evidence classification
 
 - **Automated unit tests:** domain transitions, validation, idempotency, revisions, and release evidence.

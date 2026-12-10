@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## 2026-12-10 synthetic Planning Center migration rehearsal release
+
+PR #53 merged as `489cd1d`, tagged `v0.10.5-planning-center-migration-rehearsal`, and deployed to the existing synthetic-only Firebase project. Firestore rules/indexes, Storage rules, and Functions deployed successfully, including `previewMigration` and `reviewMigration`. App Hosting rollout `build-2026-12-10-004` reached `SUCCEEDED` from the exact merged commit; `/migration` returned a non-sensitive HTTP 200 smoke response. This release does not connect to Planning Center, import records, create access grants, or close any provider, App Check, operator, physical, or production gate.
+
 ## 2026-12-08 final Priority 1 software-remediation release
 
 PR #44 merged as `d886b41`, tagged `v0.9.9-final-priority1-remediation`, and deployed to the existing synthetic-only staging project. Firestore rules/indexes, Storage rules, and all Functions deployed successfully from the same merged source. App Hosting rollout `build-2026-12-08-004` reached `SUCCEEDED` with `reconciling: false`. Non-sensitive HTTP smoke returned 200 for `/sign-in`, `/operations`, and `/families/changes`.

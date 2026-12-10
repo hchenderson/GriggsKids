@@ -1,6 +1,6 @@
 # Planning Center transition — controlled rehearsal and cutover
 
-Status: synthetic rehearsal tooling released, 2026-12-10. No Planning Center credentials, exports or real imports have been used. The connected `/migration` center now validates a bounded normalized synthetic row set, records a hashed preview with errors/warnings, and supports audited approval for rehearsal only. It never creates household, child, guardian, membership, or pickup authority records. The provider adapter, real CSV/API import, resumable apply, reconciliation and compensating rollback remain blocked by explicit authorization and source-format validation.
+Status: synthetic rehearsal tooling released in `v0.10.5-planning-center-migration-rehearsal` from `489cd1d`, 2026-12-10. No Planning Center credentials, exports or real imports have been used. The connected `/migration` center validates a bounded normalized synthetic row set, records an opaque hashed preview with errors/warnings, and supports audited approval for rehearsal only. It never creates household, child, guardian, membership, or pickup authority records. The provider adapter, real CSV/API import, resumable apply, reconciliation and compensating rollback remain blocked by explicit authorization and source-format validation.
 
 ## Authority while both systems exist
 

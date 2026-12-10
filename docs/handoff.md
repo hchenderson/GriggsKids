@@ -2,9 +2,11 @@
 
 ## Owner-approved Planning Center migration rehearsal release — 2026-12-10
 
-The sixth approved slice is implemented on `feature/planning-center-migration` as a synthetic-only migration center. It adds bounded normalized household/guardian/child preview validation, duplicate and relationship-reference errors, sensitive-content warnings, opaque source hashing, persisted migration history, administrator-only audited rehearsal approval, and an explicit no-import boundary. The UI is available at `/migration`; it does not connect to Planning Center or create access grants.
+The sixth approved slice is merged through PR #53 at `489cd1d` and tagged `v0.10.5-planning-center-migration-rehearsal`. It adds a synthetic-only `/migration` center with bounded normalized household/guardian/child preview validation, duplicate and relationship-reference errors, sensitive-content warnings, opaque source hashing, persisted migration history, administrator-only audited rehearsal approval, and an explicit no-import boundary. It does not connect to Planning Center or create access grants.
 
-This slice is ready for focused tests and release verification. Provider-specific API/CSV field mapping, credentials, resumable apply, reconciliation, compensating rollback, real data, and production cutover remain external or separately authorized gates. Exact next action is to run targeted migration tests and complete the release checkpoint; do not begin kiosk, printing, events, or curriculum.
+Release evidence: 44 unit tests, 39 rules tests, 45 callable emulator workflows, 26 connected desktop/mobile browser tests, typecheck, lint, production build, Functions build, and all six CI checks passed. Firebase rules/indexes, Storage rules, and Functions deployed successfully. App Hosting rollout `build-2026-12-10-004` reached `SUCCEEDED` from the exact merged commit; `/migration` returned a non-sensitive HTTP 200 smoke response.
+
+Provider-specific API/CSV field mapping, credentials, resumable apply, reconciliation, compensating rollback, real data, and production cutover remain external or separately authorized gates. Do not begin kiosk, printing, events, or curriculum from this checkpoint.
 
 ## Owner-approved branding and customization release — 2026-12-10
 

@@ -1,5 +1,11 @@
 # Module status
 
+## Planning Center migration — synthetic rehearsal released 2026-12-10
+
+Merged at `489cd1d` through PR #53 and tagged `v0.10.5-planning-center-migration-rehearsal`. The connected `/migration` center is administrator-only and synthetic-only: it validates bounded normalized household/guardian/child rows, reports duplicate and relationship-reference issues, records an opaque source hash and audited preview history, and supports an explicit `approved_for_rehearsal` review state. It never applies imported records or creates household, child, guardian, membership, or pickup authority records.
+
+Evidence passes: 44 unit tests, 39 rules tests, 45 callable emulator workflows, 26 connected desktop/mobile browser tests, typecheck, lint, production build, Functions build, and all six CI checks. Firebase rules/indexes, Storage rules, and Functions deployed successfully. App Hosting rollout `build-2026-12-10-004` reached `SUCCEEDED` from the exact merged commit and `/migration` returned HTTP 200. Provider-specific mapping, credentials, apply/resume/reconciliation/rollback, provider validation, real data, and production cutover remain open.
+
 ## Branding and customization — released 2026-12-10
 
 Merged at `a5d85f0` through PR #52 and tagged `v0.10.4-branding-customization`. The existing organization settings command persists a validated branding record. The administrator UI supports display name, short name, primary/accent/surface colors, optional approved logo path, live contrast preview, and explicit deferral of asset upload/favicon generation. The connected shell applies the organization display name, logo colors, and surface color after refresh; mandatory safety status styling remains controlled by the application. All six CI checks passed, Firebase backend/rules/Storage deployment succeeded, and App Hosting rollout `build-2026-12-10-003` succeeded. Normal App Check, deployed role acceptance, approved assets, broader surface propagation, and physical acceptance remain open. The next active slice is Planning Center migration.
