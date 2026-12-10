@@ -43,6 +43,8 @@ export const permissions = [
   "community.read",
   "community.create",
   "community.moderate",
+  "forms.manage",
+  "forms.respond",
   "communications.send",
   "events.read",
   "events.manage",
@@ -113,6 +115,7 @@ export const rolePermissions: Readonly<Record<Role, readonly Permission[]>> = {
     "assistance.acknowledge",
     "community.read",
     "community.create",
+    "forms.respond",
     "events.read"
   ],
   kiosk: ["kiosk.checkin"],
@@ -1433,6 +1436,73 @@ export const SaveNotificationPreferencesInputSchema = z.object({
   preferences: NotificationPreferencesSchema.omit({ organizationId: true, userId: true, revision: true })
 });
 export type SaveNotificationPreferencesInput = z.infer<typeof SaveNotificationPreferencesInputSchema>;
+
+export const FormFieldTypeSchema = z.enum(["short_text", "long_text", "yes_no", "date", "acknowledgment"]);
+export type FormFieldType = z.infer<typeof FormFieldTypeSchema>;
+export const FormAudienceSchema = z.enum(["parent", "staff"]);
+export const FormStatusSchema = z.enum(["draft", "published", "archived"]);
+export const FormFieldSchema = z.object({
+  id: DocumentIdSchema,
+  label: z.string().trim().min(2).max(160),
+  type: FormFieldTypeSchema,
+  required: z.boolean(),
+  helpText: z.string().trim().max(500)
+});
+export type FormField = z.infer<typeof FormFieldSchema>;
+export const FormVersionSchema = z.object({
+  organizationId: DocumentIdSchema,
+  formId: DocumentIdSchema,
+  versionId: DocumentIdSchema,
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(2000),
+  audience: FormAudienceSchema,
+  subject: z.enum(["household", "child"]),
+  fields: z.array(FormFieldSchema).min(1).max(40),
+  status: FormStatusSchema,
+  revision: z.number().int().nonnegative(),
+  publishedAt: z.string().datetime({ offset: true }).nullable()
+});
+export type FormVersion = z.infer<typeof FormVersionSchema>;
+export const FormResponseSchema = z.object({
+  organizationId: DocumentIdSchema,
+  formId: DocumentIdSchema,
+  versionId: DocumentIdSchema,
+  respondentUserId: DocumentIdSchema,
+  householdId: DocumentIdSchema.nullable(),
+  childId: DocumentIdSchema.nullable(),
+  answers: z.record(z.string().max(128), z.union([z.string().max(4000), z.boolean(), z.null()])),
+  status: z.literal("submitted"),
+  submittedAt: z.string().datetime({ offset: true }),
+  revision: z.number().int().positive()
+});
+export type FormResponse = z.infer<typeof FormResponseSchema>;
+export const GetFormsContextInputSchema = z.object({ organizationId: DocumentIdSchema });
+export type GetFormsContextInput = z.infer<typeof GetFormsContextInputSchema>;
+export const SaveFormVersionInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  formId: DocumentIdSchema.nullable().optional(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  idempotencyKey: z.string().uuid(),
+  form: z.object({
+    title: z.string().trim().min(2).max(160),
+    description: z.string().trim().max(2000),
+    audience: FormAudienceSchema,
+    subject: z.enum(["household", "child"]),
+    fields: z.array(FormFieldSchema).min(1).max(40),
+    publish: z.boolean()
+  })
+});
+export type SaveFormVersionInput = z.infer<typeof SaveFormVersionInputSchema>;
+export const SubmitFormResponseInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  formId: DocumentIdSchema,
+  versionId: DocumentIdSchema,
+  householdId: DocumentIdSchema.nullable(),
+  childId: DocumentIdSchema.nullable(),
+  answers: z.record(z.string().max(128), z.union([z.string().max(4000), z.boolean(), z.null()])),
+  idempotencyKey: z.string().uuid()
+});
+export type SubmitFormResponseInput = z.infer<typeof SubmitFormResponseInputSchema>;
 
 export const GetVolunteerOperationsInputSchema = z.object({
   organizationId: DocumentIdSchema,

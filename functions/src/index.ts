@@ -76,3 +76,8 @@ export {
   reactToCommunityPost,
   saveNotificationPreferences
 } from "./callable/community-communications.js";
+export {
+  getFormsContext,
+  saveFormVersion,
+  submitFormResponse
+} from "./callable/forms-consent.js";

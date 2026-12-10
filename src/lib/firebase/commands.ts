@@ -41,6 +41,9 @@ import type {
   ReactToCommunityPostInput,
   ReviewCommunityPostInput,
   SaveNotificationPreferencesInput
+  ,GetFormsContextInput
+  ,SaveFormVersionInput
+  ,SubmitFormResponseInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -500,6 +503,28 @@ export async function reactToCommunityPostCommand(input: ReactToCommunityPostInp
 export async function saveNotificationPreferencesCommand(input: SaveNotificationPreferencesInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SaveNotificationPreferencesInput, { revision: number; alreadySaved: boolean }>(functions, "saveNotificationPreferences")(input)).data;
+}
+
+export type FormsContext = {
+  forms: import("@griggs-kids/domain").FormVersion[];
+  responses: Array<{ id: string; formId: string; versionId: string; householdId: string | null; childId: string | null; submittedAt: string | null; status: "submitted" }>;
+  targets: { households: Array<{ id: string; displayName: string }>; children: Array<{ id: string; preferredName: string }> };
+  viewer: { administrator: boolean; userId: string };
+};
+
+export async function getFormsContextCommand(input: GetFormsContextInput): Promise<FormsContext> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetFormsContextInput, FormsContext>(functions, "getFormsContext")(input)).data;
+}
+
+export async function saveFormVersionCommand(input: SaveFormVersionInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveFormVersionInput, { formId: string; versionId: string; status: string; revision: number; alreadySaved: boolean }>(functions, "saveFormVersion")(input)).data;
+}
+
+export async function submitFormResponseCommand(input: SubmitFormResponseInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SubmitFormResponseInput, { responseId: string; status: string; alreadySubmitted: boolean }>(functions, "submitFormResponse")(input)).data;
 }
 
 export async function reviewAttendanceCorrectionCommand(

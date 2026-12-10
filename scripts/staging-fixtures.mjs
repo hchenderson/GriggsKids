@@ -143,6 +143,12 @@ export function buildStagingFixture(now = new Date(), options = {}) {
   add('communityPosts/synthetic-community-pending', { organizationId: fixtureOrganizationId, authorId: uid('parent'), authorName: 'SYNTHETIC Parent',
     audience: 'organization', classroomId: null, type: 'parent_post', title: 'SYNTHETIC parent submission', body: 'Pending synthetic content for moderation rehearsal.',
     status: 'pending', pinned: false, allowComments: true, scheduledAt: null, publishedAt: null, revision: 1, createdAt: now, updatedAt: now });
+  add('forms/synthetic-consent', { organizationId: fixtureOrganizationId, currentVersionId: 'v1', status: 'published', revision: 1, updatedAt: now, updatedBy: uid('administrator') });
+  add('forms/synthetic-consent/versions/v1', { organizationId: fixtureOrganizationId, formId: 'synthetic-consent', versionId: 'v1', title: 'SYNTHETIC family information acknowledgment',
+    description: 'Fictional rehearsal form. This wording is not final church policy.', audience: 'parent', subject: 'child', fields: [
+      { id: 'acknowledgment', label: 'I confirm this synthetic information is accurate.', type: 'acknowledgment', required: true, helpText: 'Recorded against this published version.' },
+      { id: 'notes', label: 'Optional notes', type: 'long_text', required: false, helpText: 'Synthetic notes only.' }
+    ], status: 'published', revision: 1, publishedAt: now, createdAt: now, createdBy: uid('administrator') });
   add('events/synthetic-event', { name: 'SYNTHETIC family rehearsal', status: 'draft', startsAt: at(10080), capacity: 40, price: 0 });
   add('auditLogs/synthetic-bootstrap-v1', { action: `${fixtureLabel}.synthetic.bootstrap`, actorId: 'authorized-cli-operator',
     occurredAt: now, details: { households: 15, children: 30, accounts: fixtureAccounts.length, externalDelivery: false } });
