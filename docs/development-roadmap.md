@@ -2,11 +2,11 @@
 
 This roadmap records the owner-approved order after the `v0.9.10-priority1-independent-verification` checkpoint. It does not change the production-readiness gates in the security remediation register.
 
-Volunteer management is released as `v0.10.0-volunteer-management-scheduling`; community and communications is released as `v0.10.1-community-communications`; digital forms and consent is the active working slice. The current application remains synthetic-only and no provider, App Check, physical, or production gate is closed by these releases.
+Volunteer management is released as `v0.10.0-volunteer-management-scheduling`; community and communications is released as `v0.10.1-community-communications`; digital forms and consent is released as `v0.10.2-digital-forms-consent`. The next active slice is reporting and analytics. The current application remains synthetic-only and no provider, App Check, physical, or production gate is closed by these releases.
 
 1. **Volunteer management and scheduling** — live profiles, clearance/training/qualification eligibility, availability and blackout dates, service/classroom assignments, recurring templates, weekly/monthly views, drafts/publication, conflict and staffing checks, responses, substitutes, participation history, and later reminder integration.
 2. **Community and communications** — private feed, moderation, consent-aware media processing, in-app notifications, FCM, preferences, support inbox, and transactional email abstraction.
-3. **Digital forms and consent** — immutable versioned forms, conditional fields, typed acknowledgments, consent history, and signer/child/event scope.
+3. **Digital forms and consent** — immutable versioned forms, typed acknowledgments, child/household authorization, and immutable response evidence are released; conditional fields, richer templates, response review/history, revocation/reporting, and event-specific consent remain open.
 4. **Reporting and analytics** — reconciled attendance, volunteer fulfillment, engagement/forms/notifications metrics, bounded exports, and privacy-preserving report access.
 5. **Branding and customization** — approved assets, semantic color tokens, contrast validation, previews, and organization-scoped propagation.
 6. **Planning Center migration** — official API/CSV capability research, synthetic dry run, mapping/validation/dedupe, approval, resume/rollback, reconciliation, and only later separately authorized real import work.

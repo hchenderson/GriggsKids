@@ -1,10 +1,12 @@
 # Phase III handoff
 
-## Owner-approved digital forms and consent milestone — 2026-12-09
+## Owner-approved digital forms and consent release — 2026-12-10
 
-The third approved slice is in active development after volunteer management and community/communications. The current working tree adds immutable form versions, typed acknowledgment/text/boolean fields, server-authorized publication, child-consent and household-access checks, immutable submitted responses, audit records, and a connected `/forms` route. Direct Firestore reads and writes for forms, responses, and operation records remain denied.
+The third approved slice is merged to `main` through PR #50 at `c08bbeb` and tagged `v0.10.2-digital-forms-consent`. It adds immutable form versions, typed acknowledgment/text/boolean/date fields, server-authorized publication, child-consent and household-access checks, immutable submitted responses, retry binding, audit records, and a connected `/forms` route. Direct Firestore reads and writes for forms, responses, and operation records remain denied.
 
-Focused evidence currently passes: 44 unit tests, 37 rules tests, 43 callable emulator workflows, the production build, typecheck, lint, and the targeted Chromium/mobile forms preview check. The local synthetic fixture now includes a published child-consent form version and totals 179 documents. The forms builder remains intentionally narrow: conditional branching, richer templates, response review UI, revocation/history reporting, event-specific forms, and provider/deployed-role acceptance remain open. Exact next task is to finish the focused browser/regression pass, then checkpoint this slice through PR/CI before deployment.
+Release evidence: 44 unit tests, 37 rules tests, 43 callable emulator workflows, targeted Chromium/mobile forms preview coverage, typecheck, lint, production build, Functions build, and all six PR checks passed. Firebase rules/indexes, Storage rules, and Functions deployed successfully. App Hosting rollout `build-2026-12-10-001` succeeded from `c08bbeb`; non-sensitive HTTPS smoke returned HTTP 200 for `/forms`. A Firestore-only additive reconciler created two missing synthetic forms documents without reading Authentication users or printing credentials under SR-22 restrictions. Local/staging fixture totals are 179 synthetic documents.
+
+The forms builder remains intentionally narrow: conditional branching, richer templates, response review/history UI, revocation/history reporting, event-specific forms, and provider/deployed-role acceptance remain open. Exact next task is the reporting and analytics slice; preserve synthetic-only data, SR-22 restrictions, App Check, and all physical/operator acceptance gates.
 
 ## Owner-approved community and communications milestone — 2026-12-09
 

@@ -1,10 +1,10 @@
 # Module status
 
-## Digital forms and consent — current milestone
+## Digital forms and consent — released 2026-12-10
 
-The third owner-approved slice is in active development. Organization-scoped callables now publish immutable form versions, return only authorized published versions, resolve parent household/child targets from live access records, validate typed answers, require `consentAllowed` for child forms, persist immutable responses, bind retries to actor/command/payload, and write audit evidence. The connected `/forms` route provides a narrow administrator publisher and parent response flow; direct Firestore access remains denied.
+Merged at `c08bbeb` through PR #50 and tagged `v0.10.2-digital-forms-consent`. Organization-scoped callables publish immutable form versions, return only authorized published versions, resolve parent household/child targets from live access records, validate typed answers, require `consentAllowed` for child forms, persist immutable responses, bind retries to actor/command/payload, and write audit evidence. The connected `/forms` route provides a narrow administrator publisher and parent response flow; direct Firestore access remains denied.
 
-Focused evidence passes: 44 unit tests, 37 rules tests, 43 callable emulator workflows, typecheck, lint, production build, and the targeted Chromium/mobile preview check. Local reset now seeds 179 synthetic documents, including a published child-consent form version. Conditional fields, richer templates, response review/history UI, revocation reporting, event-specific consent, and deployed role/App Check acceptance remain open.
+Evidence passes: 44 unit tests, 37 rules tests, 43 callable emulator workflows, targeted Chromium/mobile preview coverage, typecheck, lint, production build, Functions build, and all six PR checks. Firebase rules/indexes, Storage rules, and Functions are deployed; App Hosting rollout `build-2026-12-10-001` succeeded and `/forms` returned HTTP 200. Local and additive staging fixtures total 179 synthetic documents. Conditional fields, richer templates, response review/history UI, revocation reporting, event-specific consent, and deployed role/App Check acceptance remain open. The next active slice is reporting and analytics.
 
 ## Community and communications — current milestone
 
