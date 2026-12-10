@@ -1,5 +1,11 @@
 # Module status
 
+## Reporting and analytics — released 2026-12-10
+
+Merged at `9da88b0` through PR #51 and tagged `v0.10.3-reporting-analytics`. The live `/reports` interface now uses bounded organization-scoped callables for attendance/release reconciliation, volunteer fulfillment, form responses, and moderated community engagement. Administrator-only access, organization/time-zone date bounds, aggregate-only projections, idempotent audited CSV exports, formula-injection protection, and default-deny report-operation records are implemented.
+
+Evidence passes: 44 unit tests, 38 rules tests, 44 callable emulator workflows, 26 preview browser/axe tests, 8 authenticated local-emulator browser tests, typecheck, lint, production build, Functions build, and all six PR checks. Firebase rules/indexes, Storage rules, and Functions are deployed; App Hosting rollout `build-2026-12-10-002` succeeded and `/reports` returned HTTP 200. Deployed role/App Check acceptance remains open. Event/visitor/absence/outreach, birthday/promotion, PDF, scheduled aggregation, and provider-delivery metrics remain outside this slice. The next active slice is branding and customization.
+
 ## Digital forms and consent — released 2026-12-10
 
 Merged at `c08bbeb` through PR #50 and tagged `v0.10.2-digital-forms-consent`. Organization-scoped callables publish immutable form versions, return only authorized published versions, resolve parent household/child targets from live access records, validate typed answers, require `consentAllowed` for child forms, persist immutable responses, bind retries to actor/command/payload, and write audit evidence. The connected `/forms` route provides a narrow administrator publisher and parent response flow; direct Firestore access remains denied.
@@ -108,7 +114,7 @@ Last audited: 2026-12-03 against the original master prompt and Phase II require
 | Event registration | Not implemented | Organization-scoped read boundary only | Capacity/waitlist/eligibility/consent/volunteer/check-in transactions and UI |
 | Curriculum | UI without complete backend | Staff read and restricted Storage boundary; synthetic recaps | Series/lesson authoring, resources, calendar/scheduled publication, parent guides |
 | Digital forms and consent | Partially implemented | Immutable form versions, typed fields, server publication, consent-scoped responses, `/forms` interface | Conditional fields, richer templates, response review/history, revocation/reporting, event-specific consent, deployed/App Check acceptance |
-| Attendance and reporting | Core records / incomplete integration | Authoritative records, two-person correction amendments with live-config-aware review UI, and synthetic report experience | Reconciled metrics/aggregation, live report adapters, event/visitor/absence/outreach, CSV/PDF exports and staging correction smoke test |
+| Attendance and reporting | Implemented but requiring deployed verification | Authoritative records, reviewed corrections, bounded live report projections, aggregate attendance/volunteer/forms/community metrics, and audited CSV export | Event/visitor/absence/outreach definitions, birthday/promotion reports, PDF export, scheduled aggregation, provider-delivery metrics, authenticated staging role verification |
 | Administrative management | Partially implemented | Composable RBAC and default-deny mutation boundaries | Member/permission/settings/export/retention consoles and complete command coverage |
 | Customizable branding | Foundation | Basic name, primary/accent, logo path schema and shared shell | Full asset/color schema, admin editor, interactive contrast preview and all-surface propagation |
 | Planning Center migration | Not implemented | External-ID and migration paths reserved; access-grant invariant documented | Official API/CSV research, staged importer, fixtures, dry run, approval, resume and rollback |

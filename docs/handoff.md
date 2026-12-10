@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Owner-approved reporting and analytics release — 2026-12-10
+
+The fourth approved slice is merged to `main` through PR #51 at `9da88b0` and tagged `v0.10.3-reporting-analytics`. It replaces the synthetic reports page with bounded, organization-scoped reporting for attendance/release reconciliation, volunteer fulfillment, form responses, and moderated community engagement. The backend uses live Firestore records, organization time-zone-aware date bounds, administrator-only authorization, bounded reads, aggregate projections without child-level export rows, formula-injection-safe CSV generation, idempotent export operation records, and audit history. Direct report-operation reads and writes remain denied.
+
+Evidence: 44 unit tests, 38 rules tests, 44 callable emulator workflows, 26 preview browser/axe tests, 8 authenticated emulator browser tests, typecheck, lint, production build, Functions build, and all six PR checks passed. Firebase rules/indexes, Storage rules, and Functions deployed successfully, including `getReportingContext` and `exportReport`. App Hosting rollout `build-2026-12-10-002` succeeded from `9da88b0`; `/reports` returned a non-sensitive HTTP 200 smoke response. No authenticated staging role or App Check acceptance is implied.
+
+The current report scope intentionally excludes child-level exports, event/visitor/absence/outreach definitions, birthday/promotion reporting, PDF generation, scheduled aggregation jobs, and provider delivery metrics. Exact next task is branding and customization; preserve synthetic-only data, SR-22 restrictions, App Check, and all physical/operator acceptance gates.
+
 ## Owner-approved digital forms and consent release — 2026-12-10
 
 The third approved slice is merged to `main` through PR #50 at `c08bbeb` and tagged `v0.10.2-digital-forms-consent`. It adds immutable form versions, typed acknowledgment/text/boolean/date fields, server-authorized publication, child-consent and household-access checks, immutable submitted responses, retry binding, audit records, and a connected `/forms` route. Direct Firestore reads and writes for forms, responses, and operation records remain denied.
