@@ -165,7 +165,7 @@ function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: ()
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms", "/reports"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);

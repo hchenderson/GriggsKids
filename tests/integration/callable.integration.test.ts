@@ -2473,4 +2473,42 @@ describe("callable safeguarding workflows", () => {
     expect(next).toMatchObject({ versionId: "v2", revision: 2, status: "draft" });
     expect((await organizationRef.collection("forms").doc(saved.formId).collection("versions").doc(saved.versionId).get()).exists).toBe(true);
   });
+
+  it("returns bounded organization reports and audits idempotent aggregate exports", async () => {
+    const organizationId = `org-reporting-${randomUUID()}`;
+    const otherOrganizationId = `org-reporting-other-${randomUUID()}`;
+    const serviceInstanceId = "service-reporting";
+    const classroomId = "room-reporting";
+    const owner = await createVerifiedClient("reporting-owner");
+    const teacher = await createVerifiedClient("reporting-teacher");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const serviceRef = organizationRef.collection("serviceInstances").doc(serviceInstanceId);
+    const startsAt = Timestamp.fromDate(new Date("2026-12-07T15:00:00.000Z"));
+    const exportKey = randomUUID();
+    await Promise.all([
+      organizationRef.set({ organizationId, status: "active", timeZone: "America/New_York" }),
+      db.collection("organizations").doc(otherOrganizationId).set({ organizationId: otherOrganizationId, status: "active", timeZone: "UTC" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(teacher.uid).set(membership({ organizationId, userId: teacher.uid, roles: ["teacher"], assignedClassroomIds: [classroomId] })),
+      organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Synthetic Report Room", status: "active" }),
+      serviceRef.set({ organizationId, name: "Synthetic Report Service", status: "closed", startsAt, timeZone: "America/New_York" }),
+      serviceRef.collection("attendance").doc("child-reporting-present").set(attendanceRecord({ organizationId, serviceInstanceId, childId: "child-reporting-present", classroomId, state: "present" })),
+      serviceRef.collection("attendance").doc("child-reporting-out").set({ ...attendanceRecord({ organizationId, serviceInstanceId, childId: "child-reporting-out", classroomId, state: "present" }), state: "checked_out", checkedOutAt: startsAt }),
+      organizationRef.collection("volunteerAssignments").doc("assignment-reporting").set({ organizationId, serviceInstanceId, status: "accepted", attendanceStatus: "attended" }),
+      organizationRef.collection("forms").doc("form-reporting").set({ organizationId, status: "published" }),
+      organizationRef.collection("formResponses").doc("response-reporting").set({ organizationId, status: "submitted", submittedAt: startsAt }),
+      organizationRef.collection("communityPosts").doc("post-reporting").set({ organizationId, status: "approved", publishedAt: startsAt })
+    ]);
+    await expect(teacher.call("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const context = await owner.call<{ attendance: { serviceCount: number; physicalAttendance: number; completedReleases: number; services: Array<{ name: string }> }; volunteers: { attended: number }; engagement: { publishedForms: number; formResponses: number } }>("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" });
+    expect(context).toMatchObject({ attendance: { serviceCount: 1, physicalAttendance: 2, completedReleases: 1 }, volunteers: { attended: 1 }, engagement: { publishedForms: 1, formResponses: 1 } });
+    expect(context.attendance.services[0]?.name).toBe("Synthetic Report Service");
+    const exported = await owner.call<{ fileName: string; content: string; alreadyExported: boolean }>("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31", format: "csv", idempotencyKey: exportKey });
+    expect(exported).toMatchObject({ fileName: "griggs-kids-report-2026-12-01-2026-12-31.csv", alreadyExported: false });
+    expect(exported.content).toContain("Physical attendance records,2");
+    expect(exported.content).not.toContain("child-reporting");
+    await expect(owner.call("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-30", format: "csv", idempotencyKey: exportKey })).rejects.toMatchObject({ code: "functions/already-exists" });
+    await expect(owner.call("getReportingContext", { organizationId: otherOrganizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    expect((await organizationRef.collection("auditLogs").where("action", "==", "report_exported").get()).size).toBe(1);
+  });
 });

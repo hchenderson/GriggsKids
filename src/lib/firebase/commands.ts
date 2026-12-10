@@ -44,6 +44,7 @@ import type {
   ,GetFormsContextInput
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
+  ,ExportReportInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -525,6 +526,36 @@ export async function saveFormVersionCommand(input: SaveFormVersionInput) {
 export async function submitFormResponseCommand(input: SubmitFormResponseInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SubmitFormResponseInput, { responseId: string; status: string; alreadySubmitted: boolean }>(functions, "submitFormResponse")(input)).data;
+}
+
+export type ReportingContext = {
+  period: { fromDate: string; toDate: string; timeZone: string };
+  attendance: {
+    serviceCount: number;
+    preCheckedIn: number;
+    physicalAttendance: number;
+    pickupRequests: number;
+    completedReleases: number;
+    unresolvedCorrections: number;
+    unresolvedHeadcounts: number;
+    services: Array<{ id: string; name: string; date: string | null; status: string; preCheckedIn: number; physicallyPresent: number; pickupRequested: number; checkedOut: number; unresolvedCorrections: number; unresolvedHeadcounts: number }>;
+    classrooms: Array<{ classroomId: string; name: string; physicalAttendance: number; pickupRequests: number; checkedOut: number }>;
+  };
+  volunteers: { assignments: number; accepted: number; attended: number; noShows: number; fulfillmentRate: number | null };
+  engagement: { publishedForms: number; formResponses: number; approvedPosts: number; visibleComments: number; reactions: number };
+  generatedAt: string;
+};
+
+export async function getReportingContextCommand(input: { organizationId: string; fromDate: string; toDate: string }): Promise<ReportingContext> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<typeof input, ReportingContext>(functions, "getReportingContext")(input)).data;
+}
+
+export type ReportExportResult = { fileName: string; contentType: string; content: string; alreadyExported: boolean };
+
+export async function exportReportCommand(input: ExportReportInput): Promise<ReportExportResult> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ExportReportInput, ReportExportResult>(functions, "exportReport")(input)).data;
 }
 
 export async function reviewAttendanceCorrectionCommand(
