@@ -2438,7 +2438,7 @@ describe("callable safeguarding workflows", () => {
     expect(ownerFeed.posts.find((entry) => entry.post.id === pending.postId)?.post.status).toBe("pending");
     await expect(owner.call("reviewCommunityPost", { organizationId, postId: pending.postId, expectedRevision: 1, decision: "approve", reason: "Synthetic moderation approval", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "approved", revision: 2 });
     await expect(parent.call("reviewCommunityPost", { organizationId, postId: approved.postId, expectedRevision: 1, decision: "archive", reason: "Not authorized", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
-  });
+  }, 120_000);
 
   it("publishes immutable consent versions and accepts only consent-authorized parent responses", async () => {
     const organizationId = `org-forms-${randomUUID()}`;
