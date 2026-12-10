@@ -271,6 +271,39 @@ export const SaveOrganizationSettingsInputSchema = z.object({
 
 export type SaveOrganizationSettingsInput = z.infer<typeof SaveOrganizationSettingsInputSchema>;
 
+export const MigrationRowSchema = z.object({
+  entity: z.enum(["household", "guardian", "child"]),
+  externalId: z.string().trim().min(1).max(160),
+  householdExternalId: z.string().trim().max(160).optional(),
+  guardianExternalId: z.string().trim().max(160).optional(),
+  displayName: z.string().trim().max(160).optional(),
+  legalName: z.string().trim().max(160).optional(),
+  preferredName: z.string().trim().max(120).optional(),
+  dateOfBirth: z.string().trim().max(40).optional(),
+  grade: z.string().trim().max(40).nullable().optional(),
+  relationship: z.string().trim().max(80).optional()
+});
+export type MigrationRow = z.infer<typeof MigrationRowSchema>;
+
+export const PreviewMigrationInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  migrationId: z.string().uuid(),
+  sourceType: z.enum(["csv", "api"]),
+  sourceLabel: z.string().trim().min(3).max(120),
+  rows: z.array(MigrationRowSchema).min(1).max(500)
+});
+export type PreviewMigrationInput = z.infer<typeof PreviewMigrationInputSchema>;
+
+export const ReviewMigrationInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  migrationId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+  decision: z.enum(["approve_rehearsal", "reject"]),
+  reason: z.string().trim().min(10).max(500)
+});
+export type ReviewMigrationInput = z.infer<typeof ReviewMigrationInputSchema>;
+
 export const UpdateStaffMembershipInputSchema = z.object({
   organizationId: z.string().min(1).max(128),
   targetUserId: z.string().min(1).max(128),

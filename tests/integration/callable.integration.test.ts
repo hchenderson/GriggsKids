@@ -2514,4 +2514,29 @@ describe("callable safeguarding workflows", () => {
     await expect(owner.call("getReportingContext", { organizationId: otherOrganizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
     expect((await organizationRef.collection("auditLogs").where("action", "==", "report_exported").get()).size).toBe(1);
   });
+
+  it("previews synthetic migrations without creating access or imported family records", async () => {
+    const organizationId = `org-migration-${randomUUID()}`;
+    const owner = await createVerifiedClient("migration-owner");
+    const parent = await createVerifiedClient("migration-parent");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await Promise.all([
+      organizationRef.set({ organizationId, status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] }))
+    ]);
+    const migrationId = randomUUID();
+    const rows = [
+      { entity: "household", externalId: "SYNTH-HH-1", displayName: "Synthetic Migration Household" },
+      { entity: "guardian", externalId: "SYNTH-G-1", householdExternalId: "SYNTH-HH-1", displayName: "Synthetic Guardian", relationship: "parent" },
+      { entity: "child", externalId: "SYNTH-C-1", householdExternalId: "SYNTH-HH-1", guardianExternalId: "SYNTH-G-1", preferredName: "Synthetic Migrated Child", dateOfBirth: "2019-01-01", grade: "K" }
+    ];
+    await expect(parent.call("previewMigration", { organizationId, migrationId: randomUUID(), sourceType: "csv", sourceLabel: "SYNTHETIC rehearsal", rows })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const preview = await owner.call<{ migrationId: string; status: string; revision: number; counts: { total: number; households: number; guardians: number; children: number }; errors: string[] }>("previewMigration", { organizationId, migrationId, sourceType: "csv", sourceLabel: "SYNTHETIC rehearsal", rows });
+    expect(preview).toMatchObject({ migrationId, status: "previewed", revision: 1, counts: { total: 3, households: 1, guardians: 1, children: 1 }, errors: [] });
+    await expect(owner.call("reviewMigration", { organizationId, migrationId, expectedRevision: 1, idempotencyKey: randomUUID(), decision: "approve_rehearsal", reason: "Synthetic rehearsal only; no real import is authorized." })).resolves.toMatchObject({ migrationId, status: "approved_for_rehearsal", revision: 2 });
+    expect((await organizationRef.collection("households").get()).empty).toBe(true);
+    expect((await organizationRef.collection("children").get()).empty).toBe(true);
+    expect((await organizationRef.collection("migrations").doc(migrationId).get()).get("stagedRows")).toHaveLength(3);
+  });
 });

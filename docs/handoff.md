@@ -1,5 +1,11 @@
 # Phase III handoff
 
+## Owner-approved Planning Center migration rehearsal release — 2026-12-10
+
+The sixth approved slice is implemented on `feature/planning-center-migration` as a synthetic-only migration center. It adds bounded normalized household/guardian/child preview validation, duplicate and relationship-reference errors, sensitive-content warnings, opaque source hashing, persisted migration history, administrator-only audited rehearsal approval, and an explicit no-import boundary. The UI is available at `/migration`; it does not connect to Planning Center or create access grants.
+
+This slice is ready for focused tests and release verification. Provider-specific API/CSV field mapping, credentials, resumable apply, reconciliation, compensating rollback, real data, and production cutover remain external or separately authorized gates. Exact next action is to run targeted migration tests and complete the release checkpoint; do not begin kiosk, printing, events, or curriculum.
+
 ## Owner-approved branding and customization release — 2026-12-10
 
 The fifth approved slice is merged through PR #52 at `a5d85f0` and tagged `v0.10.4-branding-customization`. It extends the existing organization-settings command with a validated branding schema, persistent display/short names, primary/accent/surface colors, an optional approved Storage path, an administrator-only editor and contrast preview, and live shell propagation. Primary/white contrast must be at least 4.5:1 and accent/white contrast at least 3:1; mandatory safeguarding, emergency, audit, and child-release semantics remain application-controlled.

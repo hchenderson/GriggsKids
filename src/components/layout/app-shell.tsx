@@ -75,6 +75,7 @@ const navigation: NavItem[] = [
   { label: "Forms and consent", href: "/forms", icon: FileText, feature: "forms", anyPermissions: ["forms.manage", "forms.respond"] },
   { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar", anyPermissions: ["events.read", "schedules.read"] },
   { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting", anyPermissions: ["organization.audit.read"] },
+  { label: "Planning Center migration", href: "/migration", icon: FileText, feature: "migration", anyPermissions: ["organization.export.manage"] },
   {
     label: "Attendance review",
     href: "/attendance/corrections",
@@ -165,7 +166,7 @@ function SidebarContent({ onNavigate, permissions, features, branding }: { onNav
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms", "/reports"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms", "/reports", "/migration"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
