@@ -1504,6 +1504,19 @@ export const SubmitFormResponseInputSchema = z.object({
 });
 export type SubmitFormResponseInput = z.infer<typeof SubmitFormResponseInputSchema>;
 
+export const GetReportingContextInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  fromDate: serviceDateSchema,
+  toDate: serviceDateSchema
+}).refine((value) => value.fromDate <= value.toDate, { message: "The report start date must be on or before its end date." });
+export type GetReportingContextInput = z.infer<typeof GetReportingContextInputSchema>;
+
+export const ExportReportInputSchema = GetReportingContextInputSchema.extend({
+  format: z.literal("csv"),
+  idempotencyKey: z.string().uuid()
+});
+export type ExportReportInput = z.infer<typeof ExportReportInputSchema>;
+
 export const GetVolunteerOperationsInputSchema = z.object({
   organizationId: DocumentIdSchema,
   fromDate: serviceDateSchema.optional(),

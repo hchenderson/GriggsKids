@@ -81,3 +81,4 @@ export {
   saveFormVersion,
   submitFormResponse
 } from "./callable/forms-consent.js";
+export { getReportingContext, exportReport } from "./callable/reporting.js";

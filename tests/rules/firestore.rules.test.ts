@@ -736,4 +736,13 @@ describe("organization isolation rules", () => {
     await assertFails(setDoc(doc(adminDb, "organizations/org-a/formResponses/response-1"), { status: "submitted" }));
     await assertFails(setDoc(doc(adminDb, "organizations/org-a/formOperations/op-1"), { command: "submit_form_response" }));
   });
+
+  it("keeps report projections, exports, and report operations behind callable authorization", async () => {
+    await seed();
+    const adminDb = environment.authenticatedContext("admin-1", { email_verified: true }).firestore();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    await assertFails(getDoc(doc(adminDb, "organizations/org-a/reportOperations/export-1")));
+    await assertFails(setDoc(doc(adminDb, "organizations/org-a/reportOperations/export-1"), { command: "export_report" }));
+    await assertFails(getDocs(collection(parentDb, "organizations/org-a/reportOperations")));
+  });
 });

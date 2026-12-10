@@ -112,3 +112,8 @@ test("forms preview states its versioned consent boundary before connection", as
   await page.goto("/forms");
   await expect(page.getByText("Connect the isolated local emulator or staging Firebase environment to use digital forms.")).toBeVisible();
 });
+
+test("reports preview identifies its connected-data boundary before connection", async ({ page }) => {
+  await page.goto("/reports");
+  await expect(page.getByText("Connect the isolated local emulator or staging Firebase environment to use reporting.")).toBeVisible();
+});
