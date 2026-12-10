@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Owner-approved branding and customization release — 2026-12-10
+
+The fifth approved slice is implemented on `feature/branding-customization` and is ready for release verification. It extends the existing organization-settings command with a validated branding schema, persistent display/short names, primary/accent/surface colors, an optional approved Storage path, an administrator-only editor and contrast preview, and live shell propagation. Primary/white contrast must be at least 4.5:1 and accent/white contrast at least 3:1; mandatory safeguarding, emergency, audit, and child-release semantics remain application-controlled.
+
+Focused evidence: typecheck, lint, production build, Functions build, 44 unit tests, 38 rules tests, 44 callable emulator workflows including permission/persistence/contrast rejection, and 26 desktop/mobile preview browser tests passed. This work has not yet been merged or deployed. Approved asset upload/crops, favicon/PWA/email/print propagation, normal App Check, deployed role acceptance, and physical acceptance remain open.
+
+Exact next task after release checkpoint: document and implement the Planning Center migration capability/rehearsal slice using synthetic records only. Do not import real records or begin kiosk, printing, events, or curriculum.
+
 ## Owner-approved reporting and analytics release — 2026-12-10
 
 The fourth approved slice is merged to `main` through PR #51 at `9da88b0` and tagged `v0.10.3-reporting-analytics`. It replaces the synthetic reports page with bounded, organization-scoped reporting for attendance/release reconciliation, volunteer fulfillment, form responses, and moderated community engagement. The backend uses live Firestore records, organization time-zone-aware date bounds, administrator-only authorization, bounded reads, aggregate projections without child-level export rows, formula-injection-safe CSV generation, idempotent export operation records, and audit history. Direct report-operation reads and writes remain denied.

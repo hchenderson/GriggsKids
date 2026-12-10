@@ -1,5 +1,9 @@
 # Module status
 
+## Branding and customization — implementation ready for release verification 2026-12-10
+
+The existing organization settings command now persists a validated branding record. The administrator UI supports display name, short name, primary/accent/surface colors, optional approved logo path, live contrast preview, and explicit deferral of asset upload/favicon generation. The connected shell applies the organization display name, logo colors, and surface color after refresh; mandatory safety status styling remains controlled by the application. Focused callable authorization, persistence, contrast rejection, rules, unit, build, and preview-browser evidence passes. Merge, staging deployment, approved asset acceptance, and broader surface propagation remain open.
+
 ## Reporting and analytics — released 2026-12-10
 
 Merged at `9da88b0` through PR #51 and tagged `v0.10.3-reporting-analytics`. The live `/reports` interface now uses bounded organization-scoped callables for attendance/release reconciliation, volunteer fulfillment, form responses, and moderated community engagement. Administrator-only access, organization/time-zone date bounds, aggregate-only projections, idempotent audited CSV exports, formula-injection protection, and default-deny report-operation records are implemented.

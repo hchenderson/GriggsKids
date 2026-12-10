@@ -34,6 +34,7 @@ export const demoOrganization: Organization = {
     shortName: "GK",
     primaryColor: "#167F83",
     accentColor: "#E36548",
+    surfaceColor: "#F4F7F9",
     logoPath: null
   }
 };
