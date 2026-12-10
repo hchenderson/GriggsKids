@@ -54,12 +54,15 @@ async function signIn(page: Page) {
 
 const qr = (page: Page) => page.getByLabel("Secure scannable pickup credential", { exact: true });
 
-test("connected unfinished modules never expose simulated operational success", async ({ page }) => {
+test("connected modules do not expose the unfinished placeholder or unsafe controls", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/dashboard", "/community", "/volunteers"]) {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toBeVisible();
+  await expect(page.getByText(/no check-in, arrival, checkout, notification, or printing action has been completed/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: /confirm arrival|complete checkout|print label/i })).toHaveCount(0);
+  for (const path of ["/community", "/volunteers", "/forms"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toBeVisible();
-    await expect(page.getByText(/no check-in, arrival, checkout, notification, or printing action has been completed/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Staging integration in progress" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /confirm arrival|complete checkout|print label/i })).toHaveCount(0);
   }
   await page.goto("/check-in");
