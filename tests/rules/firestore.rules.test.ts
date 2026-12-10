@@ -725,4 +725,15 @@ describe("organization isolation rules", () => {
     await assertFails(setDoc(doc(parentDb, "organizations/org-a/communityPosts/approved-1"), { status: "approved" }, { merge: true }));
     await assertSucceeds(getDoc(doc(adminDb, "organizations/org-a/communityPosts/pending-1")));
   });
+
+  it("keeps form versions, responses, and operation records behind callable authorization", async () => {
+    await seed();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    const adminDb = environment.authenticatedContext("admin-1", { email_verified: true }).firestore();
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/forms/form-1")));
+    await assertFails(getDoc(doc(parentDb, "organizations/org-a/forms/form-1/versions/v1")));
+    await assertFails(setDoc(doc(parentDb, "organizations/org-a/forms/form-1"), { status: "published" }, { merge: true }));
+    await assertFails(setDoc(doc(adminDb, "organizations/org-a/formResponses/response-1"), { status: "submitted" }));
+    await assertFails(setDoc(doc(adminDb, "organizations/org-a/formOperations/op-1"), { command: "submit_form_response" }));
+  });
 });

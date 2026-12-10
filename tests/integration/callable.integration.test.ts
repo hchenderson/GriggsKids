@@ -2436,4 +2436,41 @@ describe("callable safeguarding workflows", () => {
     await expect(owner.call("reviewCommunityPost", { organizationId, postId: pending.postId, expectedRevision: 1, decision: "approve", reason: "Synthetic moderation approval", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "approved", revision: 2 });
     await expect(parent.call("reviewCommunityPost", { organizationId, postId: approved.postId, expectedRevision: 1, decision: "archive", reason: "Not authorized", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
   });
+
+  it("publishes immutable consent versions and accepts only consent-authorized parent responses", async () => {
+    const organizationId = `org-forms-${randomUUID()}`;
+    const owner = await createVerifiedClient("forms-owner");
+    const parent = await createVerifiedClient("forms-parent");
+    const restricted = await createVerifiedClient("forms-restricted");
+    const householdId = "household-forms";
+    const childId = "child-forms";
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      organizationRef.collection("members").doc(restricted.uid).set(membership({ organizationId, userId: restricted.uid, roles: ["parent"] })),
+      organizationRef.collection("households").doc(householdId).set({ organizationId, displayName: "Synthetic Forms Household", status: "active" }),
+      organizationRef.collection("households").doc(householdId).collection("access").doc(parent.uid).set({ status: "active", recordViewAllowed: true }),
+      organizationRef.collection("children").doc(childId).set({ organizationId, preferredName: "Synthetic Forms Child", status: "active", householdIds: [householdId] }),
+      organizationRef.collection("children").doc(childId).collection("access").doc(parent.uid).set({ organizationId, childId, status: "active", consentAllowed: true, recordViewAllowed: true, permissionVersion: 1, effectiveAt: null, expiresAt: null }),
+      organizationRef.collection("children").doc(childId).collection("access").doc(restricted.uid).set({ organizationId, childId, status: "active", consentAllowed: false, recordViewAllowed: true, permissionVersion: 1, effectiveAt: null, expiresAt: null })
+    ]);
+    const fields = [
+      { id: "ack", label: "I acknowledge the synthetic policy.", type: "acknowledgment", required: true, helpText: "Synthetic test wording." },
+      { id: "notes", label: "Notes", type: "long_text", required: false, helpText: "Optional." }
+    ];
+    const saved = await owner.call<{ formId: string; versionId: string; revision: number }>("saveFormVersion", { organizationId, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, publish: true } });
+    const context = await parent.call<{ forms: Array<{ formId: string; versionId: string }>; targets: { children: Array<{ id: string }> } }>("getFormsContext", { organizationId });
+    expect(context.forms).toEqual([{ organizationId, formId: saved.formId, versionId: saved.versionId, title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, status: "published", revision: 1, publishedAt: expect.any(String) }]);
+    expect(context.targets.children).toEqual([{ id: childId, preferredName: "Synthetic Forms Child" }]);
+    const responseInput = { organizationId, formId: saved.formId, versionId: saved.versionId, householdId: null, childId, answers: { ack: true, notes: "Synthetic response" }, idempotencyKey: randomUUID() };
+    await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
+    await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
+    await expect(restricted.call("submitFormResponse", { ...responseInput, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(parent.call("submitFormResponse", { ...responseInput, answers: { ack: false, notes: "Changed" } })).rejects.toMatchObject({ code: "functions/already-exists" });
+    const next = await owner.call<{ versionId: string; revision: number; status: string }>("saveFormVersion", { organizationId, formId: saved.formId, expectedRevision: 1, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Updated synthetic wording.", audience: "parent", subject: "child", fields, publish: false } });
+    expect(next).toMatchObject({ versionId: "v2", revision: 2, status: "draft" });
+    expect((await organizationRef.collection("forms").doc(saved.formId).collection("versions").doc(saved.versionId).get()).exists).toBe(true);
+  });
 });

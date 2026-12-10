@@ -107,3 +107,8 @@ test("community preview requires an isolated connected environment before enabli
   await page.goto("/community");
   await expect(page.getByText("Connect the isolated local emulator or staging Firebase environment to use the private community.")).toBeVisible();
 });
+
+test("forms preview states its versioned consent boundary before connection", async ({ page }) => {
+  await page.goto("/forms");
+  await expect(page.getByText("Connect the isolated local emulator or staging Firebase environment to use digital forms.")).toBeVisible();
+});

@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   FileClock,
   FileWarning,
+  FileText,
   HeartHandshake,
   Home,
   KeyRound,
@@ -71,6 +72,7 @@ const navigation: NavItem[] = [
   { label: "My family", href: "/family", icon: Users, feature: "families", anyPermissions: ["attendance.precheck"] },
   { label: "Volunteers", href: "/volunteers", icon: HeartHandshake, feature: "volunteers", anyPermissions: ["volunteers.read"] },
   { label: "Community", href: "/community", icon: MessageSquareText, feature: "community", anyPermissions: ["community.read"] },
+  { label: "Forms and consent", href: "/forms", icon: FileText, feature: "forms", anyPermissions: ["forms.manage", "forms.respond"] },
   { label: "Calendar", href: "/calendar", icon: CalendarDays, feature: "calendar", anyPermissions: ["events.read", "schedules.read"] },
   { label: "Reports", href: "/reports", icon: ClipboardCheck, feature: "reporting", anyPermissions: ["organization.audit.read"] },
   {
@@ -163,7 +165,7 @@ function SidebarContent({ onNavigate, permissions, features }: { onNavigate?: ()
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings"];
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms"];
   const unfinished = connected && !liveRoutes.includes(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
