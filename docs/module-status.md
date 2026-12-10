@@ -1,8 +1,8 @@
 # Module status
 
-## Branding and customization — implementation ready for release verification 2026-12-10
+## Branding and customization — released 2026-12-10
 
-The existing organization settings command now persists a validated branding record. The administrator UI supports display name, short name, primary/accent/surface colors, optional approved logo path, live contrast preview, and explicit deferral of asset upload/favicon generation. The connected shell applies the organization display name, logo colors, and surface color after refresh; mandatory safety status styling remains controlled by the application. Focused callable authorization, persistence, contrast rejection, rules, unit, build, and preview-browser evidence passes. Merge, staging deployment, approved asset acceptance, and broader surface propagation remain open.
+Merged at `a5d85f0` through PR #52 and tagged `v0.10.4-branding-customization`. The existing organization settings command persists a validated branding record. The administrator UI supports display name, short name, primary/accent/surface colors, optional approved logo path, live contrast preview, and explicit deferral of asset upload/favicon generation. The connected shell applies the organization display name, logo colors, and surface color after refresh; mandatory safety status styling remains controlled by the application. All six CI checks passed, Firebase backend/rules/Storage deployment succeeded, and App Hosting rollout `build-2026-12-10-003` succeeded. Normal App Check, deployed role acceptance, approved assets, broader surface propagation, and physical acceptance remain open. The next active slice is Planning Center migration.
 
 ## Reporting and analytics — released 2026-12-10
 

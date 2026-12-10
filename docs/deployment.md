@@ -214,3 +214,6 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 - Production project/URL: none.
 - Required server secret: `PICKUP_TOKEN_PEPPER`; existing enabled version 1 is bound only to the pickup runtime identity on the three credential callables.
 - Required client configuration: Firebase web app values, public VAPID key and reCAPTCHA Enterprise App Check site key are configured for staging; positive callable consumption and notification delivery remain unverified.
+## Current staging configuration — 2026-12-10
+
+Branding/customization release `v0.10.4-branding-customization` is merged at `a5d85f0`. Firebase rules/indexes, Storage rules, and Functions deployed successfully to `griggskids-abe36`; App Hosting rollout `build-2026-12-10-003` reached `SUCCEEDED`. Non-sensitive HTTPS smoke returned HTTP 200 for `/settings` and `/volunteers`. This confirms public route availability only; authenticated role, normal App Check, approved asset, and physical acceptance remain open.

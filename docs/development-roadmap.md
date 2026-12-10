@@ -8,8 +8,8 @@ Volunteer management is released as `v0.10.0-volunteer-management-scheduling`; c
 2. **Community and communications** — private feed, moderation, consent-aware media processing, in-app notifications, FCM, preferences, support inbox, and transactional email abstraction.
 3. **Digital forms and consent** — immutable versioned forms, typed acknowledgments, child/household authorization, and immutable response evidence are released; conditional fields, richer templates, response review/history, revocation/reporting, and event-specific consent remain open.
 4. **Reporting and analytics** — reconciled attendance, volunteer fulfillment, engagement/forms/notifications metrics, bounded exports, and privacy-preserving report access (released).
-5. **Branding and customization** — organization-scoped names/colors, contrast validation, preview, shell propagation, approved assets, and later favicon/PWA/login/print/email propagation (active).
-6. **Planning Center migration** — official API/CSV capability research, synthetic dry run, mapping/validation/dedupe, approval, resume/rollback, reconciliation, and only later separately authorized real import work.
+5. **Branding and customization** — organization-scoped names/colors, contrast validation, preview, and shell propagation are released as `v0.10.4-branding-customization`; approved assets and later favicon/PWA/login/print/email propagation remain open.
+6. **Planning Center migration** — next active slice: official API/CSV capability research, synthetic dry run, mapping/validation/dedupe, approval, resume/rollback, reconciliation, and only later separately authorized real import work.
 
 Deferred expansion milestones: kiosk and printing, events, and curriculum. Kiosk software may not be started during the current volunteer milestone. Physical printer/camera/tablet acceptance, App Check role acceptance, operator/provider findings, church policy approval, and production activation remain separate gates.
 
