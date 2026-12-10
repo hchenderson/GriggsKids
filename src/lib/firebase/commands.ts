@@ -45,6 +45,8 @@ import type {
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
   ,ExportReportInput
+  ,PreviewMigrationInput
+  ,ReviewMigrationInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -556,6 +558,25 @@ export type ReportExportResult = { fileName: string; contentType: string; conten
 export async function exportReportCommand(input: ExportReportInput): Promise<ReportExportResult> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<ExportReportInput, ReportExportResult>(functions, "exportReport")(input)).data;
+}
+
+export type MigrationPreviewResult = {
+  migrationId: string;
+  status: "previewed" | "needs_review" | "approved_for_rehearsal" | "rejected";
+  revision: number;
+  counts: { total: number; households: number; guardians: number; children: number };
+  errors: string[];
+  warnings: string[];
+};
+
+export async function previewMigrationCommand(input: PreviewMigrationInput): Promise<MigrationPreviewResult> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<PreviewMigrationInput, MigrationPreviewResult>(functions, "previewMigration")(input)).data;
+}
+
+export async function reviewMigrationCommand(input: ReviewMigrationInput): Promise<{ migrationId: string; status: "approved_for_rehearsal" | "rejected"; revision: number }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ReviewMigrationInput, { migrationId: string; status: "approved_for_rehearsal" | "rejected"; revision: number }>(functions, "reviewMigration")(input)).data;
 }
 
 export async function reviewAttendanceCorrectionCommand(

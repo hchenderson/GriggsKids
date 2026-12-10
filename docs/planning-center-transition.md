@@ -1,6 +1,6 @@
 # Planning Center transition — controlled rehearsal and cutover
 
-Status: preparation only, 2026-12-03. No Planning Center credentials, exports or real imports have been used. The migration center/API adapter is not implemented, and the source schema/API capabilities still require official documentation research and authorized validation. This guide does not claim compatibility with any actual Planning Center export.
+Status: synthetic rehearsal tooling released, 2026-12-10. No Planning Center credentials, exports or real imports have been used. The connected `/migration` center now validates a bounded normalized synthetic row set, records a hashed preview with errors/warnings, and supports audited approval for rehearsal only. It never creates household, child, guardian, membership, or pickup authority records. The provider adapter, real CSV/API import, resumable apply, reconciliation and compensating rollback remain blocked by explicit authorization and source-format validation.
 
 ## Authority while both systems exist
 
@@ -18,13 +18,13 @@ Any future real-data parallel pilot needs a separate explicit data/import author
 
 ## Gate 2 — build and rehearse migration tooling
 
-This gate is **not implemented**. Required software includes CSV upload/detection/mapping, normalization, relationship reconciliation, duplicate and sensitive-record review, dry run, administrative approval, resumable/idempotent import, history/error reports and safe compensating rollback.
+The synthetic portion of this gate is implemented in `previewMigration` and `reviewMigration`. It accepts only a source label beginning with `SYNTHETIC`, validates household/guardian/child references, records counts/errors/warnings and an opaque source hash, and requires an administrator review before a rehearsal is approved. It does not apply records. Required future software includes provider-specific CSV detection/mapping, normalization, relationship reconciliation, resumable/idempotent apply, reconciliation and safe compensating rollback.
 
 Use clearly labeled invented fixtures to exercise missing names/dates, multiple households, conflicting external identifiers, custody notes, duplicate rows, encoding issues and interrupted batches. Reject unsupported or ambiguous mappings without silently dropping records. Preserve source identifiers and provenance without logging sensitive fields.
 
 Imported family relationships must not create account access, guardian grants or pickup authority. An existing authenticated account must still complete the approved association/review process. Permission grants need independent review even if a source record calls someone a guardian.
 
-Investigate official People, Check-Ins and Services APIs and available CSV formats before claiming coverage. Record which fields are available, scopes/permissions, pagination/rate limits, history limits and explicit gaps; do not infer authority from a source column name. Never initiate a real import merely because a dry-run button exists.
+Planning Center documents a JSON:API-based REST API and supports OAuth applications or personal access tokens for authorized accounts: https://developer.planning.center/docs/. This release records only that capability and does not claim People, Check-Ins or Services field coverage, pagination/rate limits, history limits, or CSV compatibility without an approved source sample and provider-specific review. Never initiate a real import merely because a dry-run button exists.
 
 ## Gate 3 — separately authorized real-data preparation
 

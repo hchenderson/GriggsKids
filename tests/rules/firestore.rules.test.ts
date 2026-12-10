@@ -745,4 +745,13 @@ describe("organization isolation rules", () => {
     await assertFails(setDoc(doc(adminDb, "organizations/org-a/reportOperations/export-1"), { command: "export_report" }));
     await assertFails(getDocs(collection(parentDb, "organizations/org-a/reportOperations")));
   });
+
+  it("keeps migration previews and review operations behind callable authorization", async () => {
+    await seed();
+    const adminDb = environment.authenticatedContext("admin-1", { email_verified: true }).firestore();
+    const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
+    await assertFails(getDoc(doc(adminDb, "organizations/org-a/migrations/migration-1")));
+    await assertFails(setDoc(doc(adminDb, "organizations/org-a/migrationOperations/op-1"), { command: "review_migration" }));
+    await assertFails(getDocs(collection(parentDb, "organizations/org-a/migrations")));
+  });
 });
