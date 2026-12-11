@@ -7,10 +7,13 @@ import {
   ReactToCommunityPostInputSchema,
   ReviewCommunityPostInputSchema,
   SaveNotificationPreferencesInputSchema,
+  UploadCommunityMediaInputSchema,
   type CommunityPost
 } from "@griggs-kids/domain";
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import sharp from "sharp";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { isCurrentAccess } from "../core/current-access.js";
@@ -61,6 +64,53 @@ function postProjection(snapshot: DocumentSnapshot): CommunityPost | null {
 
 function operationResult(snapshot: DocumentSnapshot): Record<string, unknown> {
   return snapshot.get("result") as Record<string, unknown>;
+}
+
+function isCurrentGrant(snapshot: DocumentSnapshot, permission: "recordViewAllowed" | "consentAllowed"): boolean {
+  if (!snapshot.exists || snapshot.get("status") !== "active" || snapshot.get(permission) !== true) return false;
+  const now = Timestamp.now();
+  const effectiveAt = snapshot.get("effectiveAt");
+  const expiresAt = snapshot.get("expiresAt");
+  return (!(effectiveAt instanceof Timestamp) || effectiveAt <= now) && (!(expiresAt instanceof Timestamp) || expiresAt > now);
+}
+
+async function activePhotographyConsent(transaction: Transaction, organizationRef: DocumentReference, childId: string, uid: string, allowAdministrativeAccess: boolean): Promise<string> {
+  const childRef = organizationRef.collection("children").doc(childId);
+  const accessRef = childRef.collection("access").doc(uid);
+  const [child, access, responses] = await Promise.all([
+    transaction.get(childRef),
+    transaction.get(accessRef),
+    transaction.get(organizationRef.collection("formResponses").where("childId", "==", childId).limit(50))
+  ]);
+  if (!child.exists || child.get("status") !== "active" || (!allowAdministrativeAccess && (!isCurrentGrant(access, "recordViewAllowed") || !isCurrentGrant(access, "consentAllowed")))) {
+    throw new HttpsError("permission-denied", "The child is not authorized for this media operation.");
+  }
+  const candidates = responses.docs.filter((response) => {
+    if (response.get("consentStatus") !== "active") return false;
+    const expiresAt = response.get("consentExpiresAt");
+    return !(expiresAt instanceof Timestamp) || expiresAt > Timestamp.now();
+  });
+  for (const response of candidates) {
+    const formId = String(response.get("formId") ?? "");
+    const versionId = String(response.get("versionId") ?? "");
+    if (!formId || !versionId) continue;
+    const version = await transaction.get(organizationRef.collection("forms").doc(formId).collection("versions").doc(versionId));
+    if (version.exists && version.get("status") === "published" && version.get("consentCategory") === "photography") return response.id;
+  }
+  throw new HttpsError("failed-precondition", "Active photography consent is required before publishing this image.");
+}
+
+function decodeImage(input: { dataBase64: string; contentType: string }): Buffer {
+  const raw = input.dataBase64.includes(",") ? input.dataBase64.slice(input.dataBase64.indexOf(",") + 1) : input.dataBase64;
+  const buffer = Buffer.from(raw, "base64");
+  if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) throw new HttpsError("invalid-argument", "Images must be between 1 byte and 5 MB.");
+  const validSignature = input.contentType === "image/jpeg"
+    ? buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+    : input.contentType === "image/png"
+      ? buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      : buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+  if (!validSignature) throw new HttpsError("invalid-argument", "The image content does not match its declared type.");
+  return buffer;
 }
 
 async function requireCommunityMember(transaction: Transaction, organizationRef: DocumentReference, uid: string, permission: "community.read" | "community.create" | "community.moderate") {
@@ -126,7 +176,12 @@ export const getCommunityFeed = onCall(callableOptions, async (request) => {
   const preferences = preferencesSnapshot.exists
     ? NotificationPreferencesSchema.parse({ ...preferencesSnapshot.data(), organizationId: input.organizationId, userId: uid, revision: Number(preferencesSnapshot.get("revision") ?? 0) })
     : { organizationId: input.organizationId, userId: uid, inAppEnabled: true, pushEnabled: true, emailEnabled: true, quietHoursStart: null, quietHoursEnd: null, revision: 0 };
-  return { posts: postDetails, preferences, viewer: { userId: uid, administrator: isAdmin(scope.membership) } };
+  const children = await organizationRef.collection("children").where("status", "==", "active").limit(100).get();
+  const childAccess = await Promise.all(children.docs.map(async (child) => ({ child, access: await child.ref.collection("access").doc(uid).get() })));
+  const authorizedChildren = childAccess
+    .filter(({ access }) => isAdmin(scope.membership) || (isCurrentAccess(access, "recordViewAllowed") && isCurrentAccess(access, "consentAllowed")))
+    .map(({ child }) => ({ id: child.id, preferredName: String(child.get("preferredName") ?? child.get("legalName") ?? child.id) }));
+  return { posts: postDetails, preferences, viewer: { userId: uid, administrator: isAdmin(scope.membership), authorizedChildren } };
 });
 
 export const createCommunityPost = onCall(callableOptions, async (request) => {
@@ -253,6 +308,80 @@ export const reactToCommunityPost = onCall(callableOptions, async (request) => {
     transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
     return result;
   });
+});
+
+export const uploadCommunityMedia = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = UploadCommunityMediaInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Community image details are invalid.");
+  const input = parsed.data;
+  const buffer = decodeImage(input);
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const operationRef = organizationRef.collection("communityOperations").doc(input.idempotencyKey);
+  const mediaId = `media-${input.idempotencyKey}`;
+  const mediaRef = organizationRef.collection("communityMedia").doc(mediaId);
+  const command = "upload_community_media";
+  const hash = requestHash(uid, command, input);
+  const reservation = await db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.create");
+    const existingOperation = await transaction.get(operationRef);
+    if (existingOperation.exists) {
+      assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: hash });
+      return { existing: true, result: operationResult(existingOperation) };
+    }
+    const post = await transaction.get(organizationRef.collection("communityPosts").doc(input.postId));
+    if (!post.exists || !["pending", "approved", "scheduled"].includes(String(post.get("status")))) throw new HttpsError("failed-precondition", "Media can only be attached to an active community post.");
+    if (post.get("authorId") !== uid && !isAdmin(membership)) throw new HttpsError("permission-denied", "Only the post author or an administrator may attach media.");
+    const consentResponseId = await activePhotographyConsent(transaction, organizationRef, input.childId, uid, isAdmin(membership));
+    const sourcePath = `organizations/${input.organizationId}/community-quarantine/${mediaId}/source`;
+    const processedPath = `organizations/${input.organizationId}/community/${input.postId}/${mediaId}/processed.webp`;
+    const thumbnailPath = `organizations/${input.organizationId}/community/${input.postId}/${mediaId}/thumbnail.webp`;
+    const result = { mediaId, postId: input.postId, status: "processing", storagePath: processedPath, thumbnailPath, alreadyProcessed: false };
+    const now = FieldValue.serverTimestamp();
+    transaction.create(mediaRef, { organizationId: input.organizationId, mediaId, postId: input.postId, childId: input.childId, consentResponseId, status: "processing", sourcePath, storagePath: processedPath, thumbnailPath, contentType: "image/webp", createdBy: uid, createdAt: now, updatedAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
+    return { existing: false, result };
+  });
+  if (reservation.existing) return reservation.result;
+
+  const bucket = getStorage().bucket();
+  const sourcePath = `organizations/${input.organizationId}/community-quarantine/${mediaId}/source`;
+  const processedPath = `organizations/${input.organizationId}/community/${input.postId}/${mediaId}/processed.webp`;
+  const thumbnailPath = `organizations/${input.organizationId}/community/${input.postId}/${mediaId}/thumbnail.webp`;
+  const sourceFile = bucket.file(sourcePath);
+  try {
+    await sourceFile.save(buffer, { resumable: false, metadata: { contentType: input.contentType, metadata: { quarantine: "true", mediaId } } });
+    const source = sharp(buffer, { failOn: "error" });
+    const metadata = await source.metadata();
+    if (!metadata.width || !metadata.height || metadata.width > 10_000 || metadata.height > 10_000) throw new HttpsError("invalid-argument", "The image dimensions are not supported.");
+    const processed = await sharp(buffer).rotate().resize({ width: 2_000, height: 2_000, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    const thumbnail = await sharp(buffer).rotate().resize({ width: 400, height: 400, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+    await Promise.all([
+      bucket.file(processedPath).save(processed, { resumable: false, metadata: { contentType: "image/webp", metadata: { mediaId, sourceRemoved: "true" } } }),
+      bucket.file(thumbnailPath).save(thumbnail, { resumable: false, metadata: { contentType: "image/webp", metadata: { mediaId, sourceRemoved: "true" } } })
+    ]);
+    const ready = await db.runTransaction(async (transaction) => {
+      const post = await transaction.get(organizationRef.collection("communityPosts").doc(input.postId));
+      if (!post.exists || !["pending", "approved", "scheduled"].includes(String(post.get("status")))) throw new HttpsError("failed-precondition", "The community post is no longer publishable.");
+      const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.create");
+      const consentResponseId = await activePhotographyConsent(transaction, organizationRef, input.childId, uid, isAdmin(membership));
+      const now = FieldValue.serverTimestamp();
+      const result = { mediaId, postId: input.postId, status: "ready", storagePath: processedPath, thumbnailPath, alreadyProcessed: false };
+      transaction.update(mediaRef, { status: "ready", consentResponseId, processedAt: now, sourceDeletedAt: now, bytes: processed.byteLength, thumbnailBytes: thumbnail.byteLength, updatedAt: now });
+      transaction.update(operationRef, { result, completedAt: now });
+      transaction.create(organizationRef.collection("auditLogs").doc(`community-media-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "community", action: "community_media_processed", actorId: uid, targetType: "community_media", targetId: mediaId, postId: input.postId, childId: input.childId, consentResponseId, createdAt: now });
+      return result;
+    });
+    return ready;
+  } catch (error) {
+    await Promise.allSettled([bucket.file(processedPath).delete(), bucket.file(thumbnailPath).delete(), mediaRef.update({ status: "rejected", rejectionCode: error instanceof HttpsError ? error.code : "processing_failed", updatedAt: FieldValue.serverTimestamp() }), operationRef.update({ result: { mediaId, postId: input.postId, status: "rejected", alreadyProcessed: false }, completedAt: FieldValue.serverTimestamp() })]);
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError("invalid-argument", "The image could not be safely processed.");
+  } finally {
+    await sourceFile.delete().catch(() => undefined);
+  }
 });
 
 export const saveNotificationPreferences = onCall(callableOptions, async (request) => {

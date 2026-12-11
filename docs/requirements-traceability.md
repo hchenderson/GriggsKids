@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Functional completion continuation — protected community media 2026-12-11
+
+The local dependent branch `feature/community-media-quarantine` is based on `feature/forms-revocation-family-verification` at `fac3693`. It closes the independently actionable media-processing boundary in COM-003/NTF-002's consent dependency at the software/emulator layer: bounded image input, signature validation, Admin-SDK quarantine, metadata removal, compressed and thumbnail derivatives, source cleanup, auditable operation state, and current photography-consent rechecks. Storage reads fail closed after membership, child-grant, post, or consent revocation; direct Firestore media metadata reads and all client Storage writes remain denied. Focused evidence is 1 media callable workflow, 40 rules tests, 48 unit tests, lint, typecheck, Functions build/package, production build, and 26 operations browser tests. This is unmerged local evidence only; actual FCM/email delivery, deployed App Check, authenticated staging role acceptance, provider review, and physical acceptance remain open. Polls/resources, notification registration, reports/PDF, branding propagation, provider mapping, and older recovery adoption remain backlog items.
+
 ## Owner-approved development sequence override — 2026-12-08
 
 The owner superseded the prior kiosk/printing next-step note. The active sequence is: (1) volunteer management and scheduling, (2) community and communications, (3) digital forms and consent, (4) reporting and analytics, (5) branding and customization, and (6) Planning Center migration. Kiosk, printing, events, and curriculum are deferred to later expansion milestones. This override changes development order only; it does not close any outstanding security, operator, provider, policy, App Check, or physical-acceptance gate.

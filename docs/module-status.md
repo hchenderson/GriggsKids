@@ -1,5 +1,17 @@
 # Module status
 
+## Public transition and dependent integration — 2026-12-11
+
+The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PR #58 is merged at `3dbbc03` / `v0.10.9-community-scheduled-publication`; its synthetic backend deployment completed and App Hosting rollout `build-2026-12-11-004` is queued. PR #59 contains consent revocation, expiration/history, annual family verification, and classroom-audience revocation; it is based on current main at `4786b2f` and its six checks are running. The protected-media branch is the next dependent integration slice.
+
+The local integration harness now rejects non-loopback Auth/Firestore/Storage endpoints and forces the `demo-griggs-kids-integration-test` project. Unit coverage for that guard passes 4/4. No public visibility change affected Firebase permissions or staging data.
+
+## Community media quarantine — local dependent slice 2026-12-11
+
+Branch `feature/community-media-quarantine` is based on `feature/forms-revocation-family-verification` at `fac3693`; it is not merged, deployed, or eligible for CI review while GitHub Actions runner/account availability is unresolved. The administrator `/community` interface now connects to `uploadCommunityMedia`. The callable validates bounded JPEG/PNG/WebP signatures, requires an active published photography-consent response, writes a transient Admin-SDK quarantine object, strips metadata and generates compressed/thumbnail WebP derivatives with `sharp`, removes the source, records an auditable ready projection, and rechecks post/consent state before completion. Storage and Firestore rules deny direct writes and recheck current membership, child access, approved-post state, and consent on reads.
+
+Local evidence: focused media callable 1 passed with 46 unrelated callable workflows skipped; Storage/Firestore rules 40 passed; unit 48 passed; lint, typecheck, Functions build/package, production build, and 26 operations desktop/mobile browser tests passed. The test harness now includes the Storage emulator and explicit `FIREBASE_STORAGE_EMULATOR_HOST`; no external bucket or real data is used. PR #58 and the forms branch remain separate pending dependencies. Exact next task: review this media slice, then continue with polls/resource sharing and notification registration on a new dependent branch; do not merge, deploy, or rerun GitHub Actions until the account-level CI state is confirmed.
+
 ## CI recovery and forms/family verification — independent checkpoint 2026-12-11
 
 PR #58 remains open at `70a119c`; its required CI/Security jobs fail before steps with no provisioned runner. One rerun after the public Actions status returned operational reproduced the same pre-step failure. Repository Actions settings are enabled; account-level usage/billing state is not observable under the current read scope and is not inferred. The prior deployed release remains `v0.10.8-forms-review-integration` / `build-2026-12-11-003`.
@@ -12,15 +24,9 @@ The requirement-level assessment is recorded in [functional-completion-gap-regis
 
 Merged at `2a7f094` through PR #55 and tagged `v0.10.7-recovery-volunteer-recurrence`. Targeted evidence is green: typecheck, lint, app build, Functions build, 48 unit tests, 39 rules tests, 45 callable emulator workflows, and 48 connected desktop/mobile browser/accessibility tests; all six required CI checks passed after a callable-job rerun. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED` from the exact merged commit; `/sign-in`, `/volunteers`, and `/migration` returned HTTP 200. The next implementation slice is consent-aware community publication and forms/review linkage, followed by reporting and branding propagation. Kiosk, printing, events, and curriculum remain deferred.
 
-## Functional completion phase — community scheduled publication — 2026-12-11
+## Functional completion phase — forms review linkage — working slice
 
-This focused slice extends the existing private, moderated community feed with server-authoritative scheduled organization announcements. Administrators can choose an optional publication time in the connected `/community` interface. The existing 15-minute maintenance job promotes due posts only after a transactional status/time recheck, records deterministic audit evidence, and safely treats repeat runs as no-ops. It does not add media processing or external notification delivery.
-
-Focused evidence passes: the affected community callable workflow, full 45-workflow callable regression, 48 unit tests, lint, typecheck, Functions build, production app build, and 48 desktop/mobile browser/accessibility tests. Commit `81922b2` is open as PR #58. Two GitHub Actions attempts failed before executing any job steps across all required jobs; the preceding PR run executed normally. No merge or staging deployment is claimed until CI obtains an executed result. Media consent processing, provider delivery, classroom/poll breadth, and broader forms authoring/revocation remain open.
-
-## Functional completion phase — forms review linkage — 2026-12-11
-
-The forms-review slice is merged at `6fdb94a` through PR #57 and tagged `v0.10.8-forms-review-integration`. It adds a callable-backed administrator response-review projection to the existing immutable forms workflow. Parent projections remain limited to the submitting account; owner/administrator projections include bounded response answers and authorized target labels. The connected `/forms` interface presents the review table without direct Firestore access. Focused evidence passes: 45 callable emulator workflows, including the new owner-versus-parent projection assertion, 48 unit tests, lint, typecheck, Functions build, production app build, and 48 desktop/mobile browser/accessibility tests; all six PR checks passed. App Hosting rollout `build-2026-12-11-003` reached `SUCCEEDED` from the exact merged commit; `/sign-in`, `/forms`, `/volunteers`, and `/migration` returned HTTP 200. Community media consent, provider delivery, and broader forms authoring/revocation remain open.
+The working `feature/community-consent-integration` slice adds a callable-backed administrator response-review projection to the existing immutable forms workflow. Parent projections remain limited to the submitting account; owner/administrator projections include bounded response answers and authorized target labels. The connected `/forms` interface presents the review table without direct Firestore access. Focused evidence passes: 45 callable emulator workflows, including the new owner-versus-parent projection assertion, 48 unit tests, lint, typecheck, Functions build, production app build, and 48 desktop/mobile browser/accessibility tests. Community media consent, provider delivery, and broader forms authoring/revocation remain open; this branch is not yet merged or deployed.
 
 ## Planning Center migration — synthetic rehearsal released 2026-12-10
 

@@ -309,6 +309,12 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      match /communityMedia/{mediaId} {
+        // Media metadata is an internal authorization projection. Storage rules
+        // re-check the current post, child grant, and consent state on every read.
+        allow read, write: if false;
+      }
+
       match /notificationPreferences/{uid} {
         allow get: if activeMember(orgId) && request.auth.uid == uid;
         allow list, write: if false;

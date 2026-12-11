@@ -178,11 +178,7 @@ async function activateDueServices() {
 
 export async function publishDueCommunityPosts(now = Timestamp.now(), database?: Firestore): Promise<number> {
   const db = database ?? getFirestore();
-  const candidates = await db
-    .collectionGroup("communityPosts")
-    .where("status", "==", "scheduled")
-    .limit(200)
-    .get();
+  const candidates = await db.collectionGroup("communityPosts").where("status", "==", "scheduled").limit(200).get();
   let published = 0;
   for (const candidate of candidates.docs) {
     const scheduledAt = candidate.get("scheduledAt");
@@ -194,21 +190,9 @@ export async function publishDueCommunityPosts(now = Timestamp.now(), database?:
       if (!(currentScheduledAt instanceof Timestamp) || currentScheduledAt.toMillis() > now.toMillis()) return false;
       const organizationRef = candidate.ref.parent.parent;
       if (!organizationRef) return false;
-      transaction.update(candidate.ref, {
-        status: "approved",
-        publishedAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-        publicationSource: "scheduled-maintenance"
-      });
+      transaction.update(candidate.ref, { status: "approved", publishedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), publicationSource: "scheduled-maintenance" });
       transaction.create(organizationRef.collection("auditLogs").doc(`community-scheduled-${candidate.id}`), {
-        organizationId: current.get("organizationId"),
-        category: "community",
-        action: "scheduled_post_published",
-        actorId: "scheduled-maintenance",
-        targetType: "community_post",
-        targetId: candidate.id,
-        scheduledAt: currentScheduledAt,
-        createdAt: FieldValue.serverTimestamp()
+        organizationId: current.get("organizationId"), category: "community", action: "scheduled_post_published", actorId: "scheduled-maintenance", targetType: "community_post", targetId: candidate.id, scheduledAt: currentScheduledAt, createdAt: FieldValue.serverTimestamp()
       });
       return true;
     });

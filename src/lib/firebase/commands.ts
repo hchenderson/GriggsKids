@@ -41,7 +41,8 @@ import type {
   GetCommunityFeedInput,
   ReactToCommunityPostInput,
   ReviewCommunityPostInput,
-  SaveNotificationPreferencesInput
+  SaveNotificationPreferencesInput,
+  UploadCommunityMediaInput
   ,GetFormsContextInput
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
@@ -496,7 +497,7 @@ export type CommunityFeed = {
     reacted: boolean;
   }>;
   preferences: import("@griggs-kids/domain").NotificationPreferences;
-  viewer: { userId: string; administrator: boolean };
+  viewer: { userId: string; administrator: boolean; authorizedChildren: Array<{ id: string; preferredName: string }> };
 };
 
 export async function getCommunityFeedCommand(input: GetCommunityFeedInput): Promise<CommunityFeed> {
@@ -527,6 +528,11 @@ export async function reactToCommunityPostCommand(input: ReactToCommunityPostInp
 export async function saveNotificationPreferencesCommand(input: SaveNotificationPreferencesInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SaveNotificationPreferencesInput, { revision: number; alreadySaved: boolean }>(functions, "saveNotificationPreferences")(input)).data;
+}
+
+export async function uploadCommunityMediaCommand(input: UploadCommunityMediaInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<UploadCommunityMediaInput, { mediaId: string; postId: string; status: string; storagePath?: string; thumbnailPath?: string; alreadyProcessed: boolean }>(functions, "uploadCommunityMedia")(input)).data;
 }
 
 export type FormsContext = {

@@ -48,6 +48,36 @@ service firebase.storage {
           || isOrgAdmin(orgId));
     }
 
+    function canReadProcessedCommunityMedia(orgId, postId, mediaId) {
+      let postPath = /databases/(default)/documents/organizations/$(orgId)/communityPosts/$(postId);
+      let mediaPath = /databases/(default)/documents/organizations/$(orgId)/communityMedia/$(mediaId);
+      return activeMember(orgId)
+        && !hasRole(orgId, ['kiosk', 'printing_agent'])
+        && firestore.exists(postPath)
+        && firestore.exists(mediaPath)
+        && firestore.get(mediaPath).data.organizationId == orgId
+        && firestore.get(mediaPath).data.postId == postId
+        && firestore.get(mediaPath).data.status == 'ready'
+        && firestore.get(postPath).data.status == 'approved'
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId))
+        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)).data.status == 'active'
+        && (isOrgAdmin(orgId)
+          || (firestore.exists(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid))
+            && firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.status == 'active'
+            && firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.recordViewAllowed == true
+            && (!('effectiveAt' in firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data)
+              || firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.effectiveAt == null
+              || firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.effectiveAt <= request.time)
+            && (!('expiresAt' in firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data)
+              || firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.expiresAt == null
+              || firestore.get(/databases/(default)/documents/organizations/$(orgId)/children/$(firestore.get(mediaPath).data.childId)/access/$(request.auth.uid)).data.expiresAt > request.time)))
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/formResponses/$(firestore.get(mediaPath).data.consentResponseId))
+        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/formResponses/$(firestore.get(mediaPath).data.consentResponseId)).data.consentStatus == 'active'
+        && (!('consentExpiresAt' in firestore.get(/databases/(default)/documents/organizations/$(orgId)/formResponses/$(firestore.get(mediaPath).data.consentResponseId)).data)
+          || firestore.get(/databases/(default)/documents/organizations/$(orgId)/formResponses/$(firestore.get(mediaPath).data.consentResponseId)).data.consentExpiresAt == null
+          || firestore.get(/databases/(default)/documents/organizations/$(orgId)/formResponses/$(firestore.get(mediaPath).data.consentResponseId)).data.consentExpiresAt > request.time);
+    }
+
     function isSafeImage() {
       return request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
@@ -69,6 +99,11 @@ service firebase.storage {
       allow read: if canReadCommunityMedia(orgId, postId);
       // All community media writes go through a processing function that compresses images,
       // removes metadata, verifies photography consent, and writes with the Admin SDK.
+      allow write: if false;
+    }
+
+    match /organizations/{orgId}/community/{postId}/{mediaId}/{fileName} {
+      allow read: if canReadProcessedCommunityMedia(orgId, postId, mediaId);
       allow write: if false;
     }
 
