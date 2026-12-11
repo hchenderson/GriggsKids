@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Public repository transition checkpoint — 2026-12-11
+
+The focused publication audit is recorded in [public-release-audit.md](public-release-audit.md). Current branch is `feature/community-media-quarantine` at `a02c0a8`, with a clean working tree before this checkpoint. The audit found no tracked or retained-artifact credentials or real ministry records in the accessible surface; public Firebase browser identifiers and the public VAPID key are intentional. Contributor identity metadata in Git history is an owner-visible disclosure item, not a credential. SR-22 restrictions remain in force and its raw evidence was not inspected or published.
+
+The local integration harness now fails closed unless the synthetic `demo-griggs-kids-integration-test` project and loopback Auth/Firestore/Storage endpoints are used. A prior omitted-Storage-emulator attempt was stopped before a successful external mutation; corrected focused tests pass. `.github/workflows/codeql.yml` adds public-repository CodeQL analysis with job-scoped permissions.
+
+Exact next task: complete the authorized GitHub visibility transition, configure public-repository protections and security alerts, then rerun PR #58's required checks once. If green, merge/tag/deploy the scheduled publication slice; next review and release the forms branch, then the dependent media branch. Do not deploy or merge while required checks fail. Continue synthetic-only development; kiosk, printing, events, curriculum, real notifications, and production operations remain gated.
+
 ## Protected community media continuation — 2026-12-11
 
 Current working branch: `feature/community-media-quarantine`, based on `feature/forms-revocation-family-verification` at `fac3693`. It adds a protected `uploadCommunityMedia` callable and connected administrator media panel. The command uses actor/command/payload-bound idempotency, requires active published photography consent, quarantines source bytes through Admin SDK, validates image signatures and dimensions, strips EXIF/metadata with `sharp`, creates compressed and thumbnail WebP derivatives, deletes the quarantine source, and records an auditable media projection. The final transaction rechecks the post and consent state. Firestore media metadata and Storage writes remain denied to clients; Storage reads recheck current membership, child access, approved post state, and consent.
