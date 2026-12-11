@@ -1777,7 +1777,7 @@ export const GetReportingContextInputSchema = z.object({
 export type GetReportingContextInput = z.infer<typeof GetReportingContextInputSchema>;
 
 export const ExportReportInputSchema = GetReportingContextInputSchema.extend({
-  format: z.literal("csv"),
+  format: z.enum(["csv", "pdf"]),
   idempotencyKey: z.string().uuid()
 });
 export type ExportReportInput = z.infer<typeof ExportReportInputSchema>;

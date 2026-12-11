@@ -6,7 +6,7 @@ Repository `hchenderson/GriggsKids` is now public with main protection requiring
 
 PR #58 merged as `3dbbc03`, PR #59 merged as `3a09d53`, and PR #60 merged as `beda3ab`; their required checks passed, including CodeQL on the public repository. Release `v0.10.11-community-media-consent` is tagged. Backend rules/indexes/Storage/Functions deployment completed; App Hosting rollout `build-2026-12-11-005` succeeded.
 
-PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. App Hosting rollout `build-2026-12-11-006` succeeded for the exact merged commit. The notification branch is checkpointed at `fb892fa`; it adds account-scoped web registration, permission-aware service-worker foreground/background handling, metadata-only device context, and logout/inactivity cleanup. Exact next task: add any remaining simulated delivery receipts, then continue with reporting/exports. Keep real external delivery gated.
+PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. App Hosting rollout `build-2026-12-11-006` succeeded for the exact merged commit. Notification registration is merged at `e1ba283` / `v0.10.13-notification-registration`; backend deployment completed and App Hosting rollout `build-2026-12-11-007` is queued. The current reporting branch is checkpointed at `039b107`; it adds administrator-authorized, idempotent CSV/PDF aggregate exports. Exact next task: finish the focused reporting PR, then continue broader reporting metrics and delivery abstraction. Keep real external delivery gated.
 
 ## Community polls and resource sharing — recoverable local checkpoint — 2026-12-11
 

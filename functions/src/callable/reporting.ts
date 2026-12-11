@@ -260,6 +260,58 @@ function toCsv(context: ReportingContext): string {
   return rows.map((row) => row.map((value) => csvCell(value)).join(",")).join("\n");
 }
 
+function pdfEscape(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)");
+}
+
+function toPdf(context: ReportingContext): Buffer {
+  const lines = [
+    "Griggs Kids organization report",
+    `Period: ${context.period.fromDate} through ${context.period.toDate} (${context.period.timeZone})`,
+    "",
+    `Services: ${context.attendance.serviceCount}`,
+    `Pre-check-ins: ${context.attendance.preCheckedIn}`,
+    `Physical attendance records: ${context.attendance.physicalAttendance}`,
+    `Pickup requests: ${context.attendance.pickupRequests}`,
+    `Completed releases: ${context.attendance.completedReleases}`,
+    `Unresolved corrections: ${context.attendance.unresolvedCorrections}`,
+    `Unresolved headcounts: ${context.attendance.unresolvedHeadcounts}`,
+    "",
+    `Volunteer assignments: ${context.volunteers.assignments}`,
+    `Volunteer attended: ${context.volunteers.attended}`,
+    `Volunteer no-shows: ${context.volunteers.noShows}`,
+    `Volunteer fulfillment: ${context.volunteers.fulfillmentRate === null ? "—" : `${context.volunteers.fulfillmentRate}%`}`,
+    "",
+    `Published forms: ${context.engagement.publishedForms}`,
+    `Submitted form responses: ${context.engagement.formResponses}`,
+    `Approved community posts: ${context.engagement.approvedPosts}`,
+    `Visible comments: ${context.engagement.visibleComments}`,
+    `Reactions: ${context.engagement.reactions}`,
+    "",
+    "Service reconciliation",
+    ...context.attendance.services.map((service) => `${service.name} | ${service.date ?? "—"} | ${service.status} | physical ${service.physicallyPresent + service.checkedOut} | released ${service.checkedOut} | review ${service.unresolvedCorrections + service.unresolvedHeadcounts}`)
+  ];
+  const content = ["BT", "/F1 10 Tf", "40 760 Td", ...lines.flatMap((line) => [`(${pdfEscape(line.slice(0, 150))}) Tj`, "0 -14 Td"]), "ET"].join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(pdf, "utf8"));
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let index = 1; index <= objects.length; index += 1) pdf += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, "utf8");
+}
+
 export const getReportingContext = onCall(callableOptions, async (request) => {
   requireVerifiedRequest(request);
   const parsed = GetReportingContextInputSchema.safeParse(request.data);
@@ -291,7 +343,10 @@ export const exportReport = onCall(callableOptions, async (request) => {
     return existing.get("result") as Record<string, unknown>;
   }
   const context = await buildReportingContext(input);
-  const result = { fileName: `griggs-kids-report-${input.fromDate}-${input.toDate}.csv`, contentType: "text/csv;charset=utf-8", content: toCsv(context), alreadyExported: false };
+  const pdf = input.format === "pdf" ? toPdf(context) : null;
+  const result = input.format === "pdf"
+    ? { fileName: `griggs-kids-report-${input.fromDate}-${input.toDate}.pdf`, contentType: "application/pdf", content: pdf!.toString("base64"), alreadyExported: false }
+    : { fileName: `griggs-kids-report-${input.fromDate}-${input.toDate}.csv`, contentType: "text/csv;charset=utf-8", content: toCsv(context), alreadyExported: false };
   await db.runTransaction(async (transaction) => {
     const current = await transaction.get(operationRef);
     if (current.exists) { assertIdempotentReplay(current, { actorId: uid, command, requestHash: hash }); return; }
