@@ -10,6 +10,10 @@ Verification: 48 unit tests, 39 rules tests, 4 focused outcome-recovery tests, 4
 
 This slice adopts stable outcome recovery in the highest-consequence connected operations, including emergency and service lifecycle actions, and adds duplicate-safe volunteer recurrence plus synthetic in-app reminders. Exact next task after this checkpoint: complete consent-aware community publication and forms/review linkage, then reporting and branding propagation. Preserve synthetic-only data and all SR-22 restrictions. Do not begin kiosk, printing, events, or curriculum.
 
+## Forms review linkage — working slice
+
+The next focused branch is `feature/community-consent-integration` after `2a7f094`. It adds an authorized administrator response-review projection to the immutable forms workflow and a responsive `/forms` review table. Parents continue to receive only their own response metadata; administrators receive bounded answers, target labels, respondent identifiers, form/version, and timestamps through `getFormsContext`, with no direct Firestore access. Evidence: 45 callable emulator workflows, 48 unit tests, lint, typecheck, Functions build, app build, and 48 desktop/mobile browser/accessibility tests pass. This slice is not yet merged or deployed. Exact next task after its checkpoint: implement the smallest consent-aware community publication boundary, then continue the remaining forms/revocation integration gaps. Preserve synthetic-only data and all SR-22 restrictions.
+
 ## Owner-approved Planning Center migration rehearsal release — 2026-12-10
 
 The sixth approved slice is merged through PR #53 at `489cd1d` and tagged `v0.10.5-planning-center-migration-rehearsal`. It adds a synthetic-only `/migration` center with bounded normalized household/guardian/child preview validation, duplicate and relationship-reference errors, sensitive-content warnings, opaque source hashing, persisted migration history, administrator-only audited rehearsal approval, and an explicit no-import boundary. It does not connect to Planning Center or create access grants.

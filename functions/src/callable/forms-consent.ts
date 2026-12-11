@@ -78,20 +78,33 @@ export const getFormsContext = onCall(callableOptions, async (request) => {
     if (!version || (!administrator && (version.status !== "published" || version.audience !== "parent"))) return null;
     return { ...version, formId: form.id };
   }))).filter((form): form is FormVersion => form !== null);
-  const responseSnapshots = await organizationRef.collection("formResponses").where("respondentUserId", "==", uid).limit(100).get();
-  const responses = responseSnapshots.docs.map((response) => ({
-    id: response.id,
-    formId: String(response.get("formId")),
-    versionId: String(response.get("versionId")),
-    householdId: (response.get("householdId") as string | null) ?? null,
-    childId: (response.get("childId") as string | null) ?? null,
-    submittedAt: asIso(response.get("submittedAt")),
-    status: "submitted" as const
-  }));
   const [householdSnapshots, childSnapshots] = await Promise.all([
     organizationRef.collection("households").limit(100).get(),
     organizationRef.collection("children").limit(100).get()
   ]);
+  const responseSnapshots = administrator
+    ? await organizationRef.collection("formResponses").limit(100).get()
+    : await organizationRef.collection("formResponses").where("respondentUserId", "==", uid).limit(100).get();
+  const householdNames = new Map(householdSnapshots.docs.map((household) => [household.id, String(household.get("displayName") ?? household.id)]));
+  const childNames = new Map(childSnapshots.docs.map((child) => [child.id, String(child.get("preferredName") ?? child.get("legalName") ?? child.id)]));
+  const formTitles = new Map(forms.map((form) => [`${form.formId}:${form.versionId}`, form.title]));
+  const responses = responseSnapshots.docs.map((response) => {
+    const householdId = (response.get("householdId") as string | null) ?? null;
+    const childId = (response.get("childId") as string | null) ?? null;
+    return {
+      id: response.id,
+      formId: String(response.get("formId")),
+      versionId: String(response.get("versionId")),
+      formTitle: formTitles.get(`${response.get("formId")}:${response.get("versionId")}`) ?? "Archived form version",
+      householdId,
+      childId,
+      targetLabel: childId ? childNames.get(childId) ?? childId : householdId ? householdNames.get(householdId) ?? householdId : "Unspecified target",
+      respondentUserId: administrator ? String(response.get("respondentUserId") ?? "") : undefined,
+      answers: administrator ? (response.get("answers") as Record<string, string | boolean | null> ?? {}) : undefined,
+      submittedAt: asIso(response.get("submittedAt")),
+      status: "submitted" as const
+    };
+  });
   const householdAccess = await Promise.all(householdSnapshots.docs.map(async (household) => ({ household, access: await household.ref.collection("access").doc(uid).get() })));
   const childAccess = await Promise.all(childSnapshots.docs.map(async (child) => ({ child, access: await child.ref.collection("access").doc(uid).get() })));
   return {
