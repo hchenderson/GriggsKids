@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint: notification registration is merged at `e1ba283` / `v0.10.13-notification-registration`; Firebase backend deployment completed and App Hosting rollout `build-2026-12-11-007` is queued. The reporting PDF slice is locally checkpointed at `039b107` on `feature/reporting-pdf-export`; all new evidence is synthetic/local unless explicitly stated, and deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
+Checkpoint: notification registration is merged at `e1ba283` / `v0.10.13-notification-registration`; Firebase backend deployment completed and App Hosting rollout `build-2026-12-11-007` succeeded. Reporting PDF export is merged at `317e0a1` / `v0.10.14-reporting-pdf`; Functions deployment completed and App Hosting rollout `build-2026-12-11-008` is queued. All new evidence is synthetic/local unless explicitly stated, and deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |
