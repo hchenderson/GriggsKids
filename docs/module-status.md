@@ -1,10 +1,10 @@
 # Module status
 
-## Functional completion phase — first integration slice — 2026-12-11
+## Functional completion phase — recovery and volunteer recurrence — 2026-12-11
 
 The requirement-level assessment is recorded in [functional-completion-gap-register.md](functional-completion-gap-register.md). The current functional slice adopts `executeWithOutcomeRecovery` across live attendance, pickup, corrections, family approvals, forms, migration, and volunteer actions. It also adds duplicate-safe recurring volunteer schedule generation and deterministic synthetic in-app reminder records through the existing maintenance schedule. The migration rehearsal remains isolated and never creates household, child, guardian, membership, or pickup authority.
 
-Targeted evidence for the working slice is green: typecheck, lint, app build, Functions build, 48 unit tests, 39 rules tests, and 45 callable emulator workflows, including emergency/service-lifecycle recovery and recurrence duplicate prevention. The prior connected desktop/mobile browser/accessibility suite remains 48 tests. The branch is not yet merged or deployed. The next implementation slice is consent-aware community publication and forms/review linkage, followed by reporting and branding propagation. Kiosk, printing, events, and curriculum remain deferred.
+Merged at `2a7f094` through PR #55 and tagged `v0.10.7-recovery-volunteer-recurrence`. Targeted evidence is green: typecheck, lint, app build, Functions build, 48 unit tests, 39 rules tests, 45 callable emulator workflows, and 48 connected desktop/mobile browser/accessibility tests; all six required CI checks passed after a callable-job rerun. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED` from the exact merged commit; `/sign-in`, `/volunteers`, and `/migration` returned HTTP 200. The next implementation slice is consent-aware community publication and forms/review linkage, followed by reporting and branding propagation. Kiosk, printing, events, and curriculum remain deferred.
 
 ## Planning Center migration — synthetic rehearsal released 2026-12-10
 

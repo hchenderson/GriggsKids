@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## 2026-12-11 recovery and volunteer recurrence release
+
+PR #55 merged as `2a7f094`, tagged `v0.10.7-recovery-volunteer-recurrence`, and deployed to the existing synthetic-only Firebase project. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED` from the exact merged commit. Non-sensitive staging HTTP smoke returned HTTP 200 for `/sign-in`, `/volunteers`, and `/migration`. The release adds connected outcome recovery across consequential operations plus duplicate-safe volunteer recurrence and deterministic in-app reminder records. Authenticated role/App Check acceptance, external delivery, provider/operator actions, physical acceptance, and production activation remain open.
+
 ## 2026-12-11 functional completion recovery and migration rehearsal release
 
 PR #54 merged as `60721e5`, tagged `v0.10.6-functional-completion-recovery-migration`, and deployed to the existing synthetic-only Firebase project. Firestore rules/indexes, Storage rules, and Functions deployed successfully; the one transient `respondToVolunteerAssignment` update was retried and completed successfully. App Hosting rollout `build-2026-12-11-001` reached `SUCCEEDED` from the exact merged commit. Non-sensitive staging HTTP smoke returned 200 for `/sign-in` and `/migration`. This release adds server-authorized operation-status recovery, explicit client outcome states, and resumable/compensating synthetic migration rehearsal. Authenticated role/App Check acceptance, provider/operator actions, physical acceptance, and production activation remain open.
