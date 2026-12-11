@@ -2432,12 +2432,21 @@ describe("callable safeguarding workflows", () => {
     await Promise.all([
       organizationRef.set({ status: "active" }),
       organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
-      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] }))
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      organizationRef.collection("classrooms").doc("room-community").set({ organizationId, status: "active", name: "Synthetic Community Room" }),
+      organizationRef.collection("children").doc("child-community").set({ organizationId, status: "active", classroomId: "room-community", householdIds: ["household-community"], preferredName: "Synthetic Community Child" }),
+      organizationRef.collection("children").doc("child-community").collection("access").doc(parent.uid).set({ organizationId, userId: parent.uid, childId: "child-community", status: "active", recordViewAllowed: true, effectiveAt: null, expiresAt: null, permissionVersion: 1 })
     ]);
     const approved = await owner.call<{ postId: string; revision: number; status: string }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "organization", classroomId: null, type: "announcement", title: "Synthetic welcome", body: "A synthetic approved ministry update.", allowComments: true, scheduledAt: null });
     expect(approved).toMatchObject({ status: "approved", revision: 1 });
     const parentFeed = await parent.call<{ posts: Array<{ post: { id: string } }>; preferences: { revision: number } }>("getCommunityFeed", { organizationId, limit: 10 });
     expect(parentFeed.posts.map((entry) => entry.post.id)).toContain(approved.postId);
+    const classroomPost = await owner.call<{ postId: string }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "classroom", classroomId: "room-community", type: "announcement", title: "Synthetic classroom update", body: "Only the explicitly authorized classroom family should receive this.", allowComments: true, scheduledAt: null });
+    const classroomFeed = await parent.call<{ posts: Array<{ post: { id: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
+    expect(classroomFeed.posts.map((entry) => entry.post.id)).toContain(classroomPost.postId);
+    await organizationRef.collection("children").doc("child-community").collection("access").doc(parent.uid).update({ status: "revoked", permissionVersion: 2 });
+    const revokedClassroomFeed = await parent.call<{ posts: Array<{ post: { id: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
+    expect(revokedClassroomFeed.posts.map((entry) => entry.post.id)).not.toContain(classroomPost.postId);
     await expect(parent.call("addCommunityComment", { organizationId, postId: approved.postId, body: "Synthetic comment", idempotencyKey: randomUUID() })).resolves.toMatchObject({ alreadyAdded: false });
     await expect(parent.call("reactToCommunityPost", { organizationId, postId: approved.postId, reaction: "like", idempotencyKey: randomUUID() })).resolves.toMatchObject({ active: true });
     await expect(parent.call("saveNotificationPreferences", { organizationId, expectedRevision: parentFeed.preferences.revision, idempotencyKey: randomUUID(), preferences: { inAppEnabled: false, pushEnabled: false, emailEnabled: true, quietHoursStart: null, quietHoursEnd: null } })).resolves.toMatchObject({ revision: 1 });

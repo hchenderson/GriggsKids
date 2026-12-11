@@ -13,6 +13,7 @@ import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Docum
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
+import { isCurrentAccess } from "../core/current-access.js";
 import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 const callableOptions = {
@@ -68,9 +69,25 @@ async function requireCommunityMember(transaction: Transaction, organizationRef:
   return membership;
 }
 
-function canSeePost(post: CommunityPost, membership: { roles: readonly string[]; assignedClassroomIds: readonly string[] }, uid: string): boolean {
+function canSeePost(post: CommunityPost, membership: { roles: readonly string[]; assignedClassroomIds: readonly string[] }, uid: string, authorizedClassroomIds: ReadonlySet<string>): boolean {
   if (post.audience === "organization") return true;
-  return isAdmin(membership) || membership.assignedClassroomIds.includes(post.classroomId ?? "") || post.authorId === uid;
+  return isAdmin(membership) || authorizedClassroomIds.has(post.classroomId ?? "") || post.authorId === uid;
+}
+
+async function resolveAuthorizedClassrooms(transaction: Transaction, organizationRef: DocumentReference, uid: string, membership: { roles: readonly string[]; assignedClassroomIds: readonly string[] }): Promise<Set<string>> {
+  const classrooms = new Set(membership.assignedClassroomIds);
+  if (isAdmin(membership)) return classrooms;
+  const children = await transaction.get(organizationRef.collection("children").where("status", "==", "active").limit(200));
+  if (children.empty) return classrooms;
+  const accesses = await transaction.getAll(...children.docs.map((child) => child.ref.collection("access").doc(uid)));
+  for (let index = 0; index < children.docs.length; index += 1) {
+    const child = children.docs[index];
+    const access = accesses[index];
+    if (!child || !access) continue;
+    const classroomId = child.get("classroomId");
+    if (typeof classroomId === "string" && classroomId && isCurrentAccess(access, "recordViewAllowed")) classrooms.add(classroomId);
+  }
+  return classrooms;
 }
 
 export const getCommunityFeed = onCall(callableOptions, async (request) => {
@@ -81,12 +98,16 @@ export const getCommunityFeed = onCall(callableOptions, async (request) => {
   const db = getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const uid = request.auth!.uid;
-  const membership = await db.runTransaction(async (transaction) => requireCommunityMember(transaction, organizationRef, uid, "community.read"));
+  const scope = await db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.read");
+    const authorizedClassroomIds = await resolveAuthorizedClassrooms(transaction, organizationRef, uid, membership);
+    return { membership, authorizedClassroomIds };
+  });
   const snapshots = await organizationRef.collection("communityPosts").limit(input.limit ?? 50).get();
   const posts = snapshots.docs
     .map(postProjection)
     .filter((post): post is CommunityPost => post !== null)
-    .filter((post) => canSeePost(post, membership, uid) && (post.status === "approved" || post.authorId === uid || isAdmin(membership)))
+    .filter((post) => canSeePost(post, scope.membership, uid, scope.authorizedClassroomIds) && (post.status === "approved" || post.authorId === uid || isAdmin(scope.membership)))
     .sort((left, right) => new Date(right.publishedAt ?? right.scheduledAt ?? 0).getTime() - new Date(left.publishedAt ?? left.scheduledAt ?? 0).getTime());
   const postDetails = await Promise.all(posts.map(async (post) => {
     const postRef = organizationRef.collection("communityPosts").doc(post.id);
@@ -105,7 +126,7 @@ export const getCommunityFeed = onCall(callableOptions, async (request) => {
   const preferences = preferencesSnapshot.exists
     ? NotificationPreferencesSchema.parse({ ...preferencesSnapshot.data(), organizationId: input.organizationId, userId: uid, revision: Number(preferencesSnapshot.get("revision") ?? 0) })
     : { organizationId: input.organizationId, userId: uid, inAppEnabled: true, pushEnabled: true, emailEnabled: true, quietHoursStart: null, quietHoursEnd: null, revision: 0 };
-  return { posts: postDetails, preferences, viewer: { userId: uid, administrator: isAdmin(membership) } };
+  return { posts: postDetails, preferences, viewer: { userId: uid, administrator: isAdmin(scope.membership) } };
 });
 
 export const createCommunityPost = onCall(callableOptions, async (request) => {
@@ -192,7 +213,8 @@ export const addCommunityComment = onCall(callableOptions, async (request) => {
     const post = await transaction.get(postRef);
     if (!post.exists || post.get("status") !== "approved" || post.get("allowComments") !== true) throw new HttpsError("failed-precondition", "Comments are unavailable for this post.");
     const projected = postProjection(post);
-    if (!projected || !canSeePost(projected, membership, uid)) throw new HttpsError("permission-denied", "This post is outside your authorized community scope.");
+    const authorizedClassroomIds = await resolveAuthorizedClassrooms(transaction, organizationRef, uid, membership);
+    if (!projected || !canSeePost(projected, membership, uid, authorizedClassroomIds)) throw new HttpsError("permission-denied", "This post is outside your authorized community scope.");
     const result = { commentId: commentRef.id, alreadyAdded: false };
     const now = FieldValue.serverTimestamp();
     transaction.create(commentRef, { organizationId: input.organizationId, postId: input.postId, authorId: uid, authorName: authorName(request), body: input.body, status: "visible", createdAt: now });
@@ -221,7 +243,8 @@ export const reactToCommunityPost = onCall(callableOptions, async (request) => {
     const post = await transaction.get(postRef);
     if (!post.exists || post.get("status") !== "approved") throw new HttpsError("failed-precondition", "Reactions are unavailable for this post.");
     const projected = postProjection(post);
-    if (!projected || !canSeePost(projected, membership, uid)) throw new HttpsError("permission-denied", "This post is outside your authorized community scope.");
+    const authorizedClassroomIds = await resolveAuthorizedClassrooms(transaction, organizationRef, uid, membership);
+    if (!projected || !canSeePost(projected, membership, uid, authorizedClassroomIds)) throw new HttpsError("permission-denied", "This post is outside your authorized community scope.");
     const existingReaction = await transaction.get(reactionRef);
     const active = existingReaction.exists && existingReaction.get("reaction") === input.reaction;
     const now = FieldValue.serverTimestamp();
