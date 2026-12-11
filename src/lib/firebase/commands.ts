@@ -47,6 +47,9 @@ import type {
   ,ExportReportInput
   ,PreviewMigrationInput
   ,ReviewMigrationInput
+  ,MigrationExecutionInput
+  ,MigrationRollbackInput
+  ,GetOperationStatusInput
 } from "@griggs-kids/domain";
 import { httpsCallable as firebaseCallable, type Functions } from "firebase/functions";
 
@@ -562,7 +565,7 @@ export async function exportReportCommand(input: ExportReportInput): Promise<Rep
 
 export type MigrationPreviewResult = {
   migrationId: string;
-  status: "previewed" | "needs_review" | "approved_for_rehearsal" | "rejected";
+  status: "previewed" | "needs_review" | "approved_for_rehearsal" | "rejected" | "rehearsal_in_progress" | "rehearsal_completed" | "rehearsal_rolled_back";
   revision: number;
   counts: { total: number; households: number; guardians: number; children: number };
   errors: string[];
@@ -577,6 +580,39 @@ export async function previewMigrationCommand(input: PreviewMigrationInput): Pro
 export async function reviewMigrationCommand(input: ReviewMigrationInput): Promise<{ migrationId: string; status: "approved_for_rehearsal" | "rejected"; revision: number }> {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<ReviewMigrationInput, { migrationId: string; status: "approved_for_rehearsal" | "rejected"; revision: number }>(functions, "reviewMigration")(input)).data;
+}
+
+export type MigrationExecutionResult = {
+  migrationId: string;
+  runId: string;
+  status: "rehearsal_in_progress" | "rehearsal_completed";
+  revision: number;
+  processed: number;
+  completed: number;
+  remaining: number;
+};
+
+export async function executeMigrationRehearsalCommand(input: MigrationExecutionInput): Promise<MigrationExecutionResult> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<MigrationExecutionInput, MigrationExecutionResult>(functions, "executeMigrationRehearsal")(input)).data;
+}
+
+export async function rollbackMigrationRehearsalCommand(input: MigrationRollbackInput): Promise<{ migrationId: string; status: "rehearsal_rolled_back"; revision: number; compensatedRecords: number }> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<MigrationRollbackInput, { migrationId: string; status: "rehearsal_rolled_back"; revision: number; compensatedRecords: number }>(functions, "rollbackMigrationRehearsal")(input)).data;
+}
+
+export type OperationStatusResult = {
+  status: "committed" | "not_found";
+  command: string;
+  idempotencyKey: string;
+  result?: Record<string, unknown> | null;
+  committedAt?: unknown;
+};
+
+export async function getOperationStatusCommand(input: GetOperationStatusInput): Promise<OperationStatusResult> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetOperationStatusInput, OperationStatusResult>(functions, "getOperationStatus")(input)).data;
 }
 
 export async function reviewAttendanceCorrectionCommand(

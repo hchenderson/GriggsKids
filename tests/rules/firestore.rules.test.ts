@@ -752,6 +752,8 @@ describe("organization isolation rules", () => {
     const parentDb = environment.authenticatedContext("parent-1", { email_verified: true }).firestore();
     await assertFails(getDoc(doc(adminDb, "organizations/org-a/migrations/migration-1")));
     await assertFails(setDoc(doc(adminDb, "organizations/org-a/migrationOperations/op-1"), { command: "review_migration" }));
+    await assertFails(getDoc(doc(adminDb, "organizations/org-a/migrationRehearsalRecords/migration-1-0")));
+    await assertFails(setDoc(doc(adminDb, "organizations/org-a/migrationRehearsalRecords/migration-1-0"), { authorizationGranted: true }));
     await assertFails(getDocs(collection(parentDb, "organizations/org-a/migrations")));
   });
 });

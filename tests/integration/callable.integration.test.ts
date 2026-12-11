@@ -2535,8 +2535,17 @@ describe("callable safeguarding workflows", () => {
     const preview = await owner.call<{ migrationId: string; status: string; revision: number; counts: { total: number; households: number; guardians: number; children: number }; errors: string[] }>("previewMigration", { organizationId, migrationId, sourceType: "csv", sourceLabel: "SYNTHETIC rehearsal", rows });
     expect(preview).toMatchObject({ migrationId, status: "previewed", revision: 1, counts: { total: 3, households: 1, guardians: 1, children: 1 }, errors: [] });
     await expect(owner.call("reviewMigration", { organizationId, migrationId, expectedRevision: 1, idempotencyKey: randomUUID(), decision: "approve_rehearsal", reason: "Synthetic rehearsal only; no real import is authorized." })).resolves.toMatchObject({ migrationId, status: "approved_for_rehearsal", revision: 2 });
+    const firstBatchKey = randomUUID();
+    await expect(owner.call("executeMigrationRehearsal", { organizationId, migrationId, expectedRevision: 1, idempotencyKey: randomUUID(), batchSize: 2 })).rejects.toMatchObject({ code: "functions/aborted" });
+    await expect(owner.call("executeMigrationRehearsal", { organizationId, migrationId, expectedRevision: 2, idempotencyKey: firstBatchKey, batchSize: 2 })).resolves.toMatchObject({ migrationId, status: "rehearsal_in_progress", processed: 2, completed: 2, remaining: 1, revision: 3 });
+    await expect(parent.call("getOperationStatus", { organizationId, command: "execute_migration_rehearsal", idempotencyKey: firstBatchKey })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(owner.call("getOperationStatus", { organizationId, command: "execute_migration_rehearsal", idempotencyKey: firstBatchKey })).resolves.toMatchObject({ status: "committed", command: "execute_migration_rehearsal", result: { completed: 2 } });
+    await expect(owner.call("executeMigrationRehearsal", { organizationId, migrationId, expectedRevision: 3, idempotencyKey: randomUUID(), batchSize: 2 })).resolves.toMatchObject({ migrationId, status: "rehearsal_completed", processed: 1, completed: 3, remaining: 0, revision: 4 });
+    const rollbackKey = randomUUID();
+    await expect(owner.call("rollbackMigrationRehearsal", { organizationId, migrationId, expectedRevision: 4, idempotencyKey: rollbackKey, reason: "Synthetic compensating rollback rehearsal." })).resolves.toMatchObject({ migrationId, status: "rehearsal_rolled_back", compensatedRecords: 3, revision: 5 });
     expect((await organizationRef.collection("households").get()).empty).toBe(true);
     expect((await organizationRef.collection("children").get()).empty).toBe(true);
     expect((await organizationRef.collection("migrations").doc(migrationId).get()).get("stagedRows")).toHaveLength(3);
+    expect((await organizationRef.collection("migrationRehearsalRecords").where("migrationId", "==", migrationId).get()).docs.every((record) => record.get("status") === "rolled_back")).toBe(true);
   });
 });

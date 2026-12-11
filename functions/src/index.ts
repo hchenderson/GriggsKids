@@ -82,4 +82,5 @@ export {
   submitFormResponse
 } from "./callable/forms-consent.js";
 export { getReportingContext, exportReport } from "./callable/reporting.js";
-export { previewMigration, reviewMigration } from "./callable/migration.js";
+export { previewMigration, reviewMigration, executeMigrationRehearsal, rollbackMigrationRehearsal } from "./callable/migration.js";
+export { getOperationStatus } from "./callable/operation-status.js";
