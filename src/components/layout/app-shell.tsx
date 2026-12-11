@@ -40,6 +40,7 @@ import { allFeaturesEnabled, demoOrganization } from "@/lib/demo-data";
 import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
 import { advanceSessionBoundary } from "@/lib/firebase/session-boundary";
+import { unregisterWebPushDevice } from "@/lib/firebase/messaging";
 
 type NavItem = {
   label: string;
@@ -219,6 +220,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (timer !== undefined) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (auth.currentUser) {
+          const organizationId = getConfiguredOrganizationId();
+          if (organizationId) void unregisterWebPushDevice(organizationId).catch(() => undefined);
           advanceSessionBoundary("shared-device-inactivity");
           void signOut(auth).finally(() => window.location.replace("/sign-in"));
         }
@@ -239,6 +242,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function endSession() {
     setSessionError(null);
     try {
+      const organizationId = getConfiguredOrganizationId();
+      if (organizationId) await unregisterWebPushDevice(organizationId).catch(() => undefined);
       if (isFirebaseConfigured()) await signOut(getFirebaseServices().auth);
       advanceSessionBoundary("signed-out");
       // A full navigation discards every mounted module's in-memory private state.

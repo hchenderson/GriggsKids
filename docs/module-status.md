@@ -2,7 +2,7 @@
 
 ## Public transition and community engagement slice — 2026-12-11
 
-The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PRs #58, #59, and #60 are merged at `beda3ab`; release `v0.10.11-community-media-consent` is tagged. The combined synthetic Firebase backend deployment completed, and App Hosting rollout `build-2026-12-11-005` is queued for the exact merged commit.
+The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PRs #58, #59, #60, and #62 are merged through `d92d9c5`; releases `v0.10.11-community-media-consent` and `v0.10.12-community-polls-resources` are tagged. The combined synthetic Firebase backend deployments completed, and App Hosting rollouts `build-2026-12-11-005` and `build-2026-12-11-006` succeeded for their exact commits.
 
 The local integration harness now rejects non-loopback Auth/Firestore/Storage endpoints and forces the `demo-griggs-kids-integration-test` project. Unit coverage for that guard passes 4/4. No public visibility change affected Firebase permissions or staging data.
 
@@ -10,7 +10,7 @@ The local integration harness now rejects non-loopback Auth/Firestore/Storage en
 
 The merged `/community` interface includes consent-protected media processing and now adds administrator-created single/multiple-choice polls with private transactional responses, configurable result visibility, response replacement, closed-poll enforcement, and organization-scoped external resource publishing/archival. Resource attachments remain intentionally outside this slice; only validated external links are supported. Poll/resource definitions and responses are callable-only projections, with direct Firestore writes denied.
 
-Local evidence on `feature/community-polls-resources`: focused community integration passed 1 selected workflow with 46 unrelated workflows skipped, including poll response privacy/aggregation, resource authorization/publication/archival, and scheduled publication; 40 rules tests, lint, typecheck, Functions build/package, and production build pass. Exact next task: add FCM registration lifecycle and controlled delivery receipts using simulated adapters; physical delivery remains unverified.
+PR #62 merged at `d92d9c5` and tagged `v0.10.12-community-polls-resources`; Firebase deployment completed and rollout `build-2026-12-11-006` succeeded. The notification registration slice is locally checkpointed at `fb892fa` on `feature/notification-registration-delivery`: callable device registration/revocation is organization- and account-scoped, direct device reads/writes remain denied, the browser requests permission from an explicit user action, and session cleanup revokes the local registration best-effort. Local evidence: focused community integration passed 1 selected workflow with 46 unrelated workflows skipped, 40 rules tests, lint, typecheck, Functions build/package, production build, and 26 desktop/mobile operations browser tests pass. Physical FCM delivery remains unverified.
 
 ## CI recovery and forms/family verification — independent checkpoint 2026-12-11
 

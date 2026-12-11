@@ -4,15 +4,15 @@
 
 Repository `hchenderson/GriggsKids` is now public with main protection requiring pull requests, the six existing CI/Security checks, conversation resolution, and no force pushes or branch deletion. Vulnerability alerts, Dependabot security updates, secret scanning/push protection, and public CodeQL workflow are enabled. The intentional Firebase browser API-key alert was classified as a false positive without changing Firebase configuration. SR-22 remains open and no protected Auth material was accessed.
 
-PR #58 merged as `3dbbc03`, PR #59 merged as `3a09d53`, and PR #60 merged as `beda3ab`; their required checks passed, including CodeQL on the public repository. Release `v0.10.11-community-media-consent` is tagged. Backend rules/indexes/Storage/Functions deployment completed; App Hosting rollout `build-2026-12-11-005` is queued.
+PR #58 merged as `3dbbc03`, PR #59 merged as `3a09d53`, and PR #60 merged as `beda3ab`; their required checks passed, including CodeQL on the public repository. Release `v0.10.11-community-media-consent` is tagged. Backend rules/indexes/Storage/Functions deployment completed; App Hosting rollout `build-2026-12-11-005` succeeded.
 
-Exact next task: finish `feature/community-polls-resources`, open its focused PR after local verification, then continue with FCM registration lifecycle and simulated delivery receipts. All production, App Check, physical, provider, and real-delivery gates remain open.
+PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. App Hosting rollout `build-2026-12-11-006` succeeded for the exact merged commit. The notification branch is checkpointed at `fb892fa`; it adds account-scoped web registration, permission-aware service-worker foreground/background handling, metadata-only device context, and logout/inactivity cleanup. Exact next task: add any remaining simulated delivery receipts, then continue with reporting/exports. Keep real external delivery gated.
 
 ## Community polls and resource sharing — recoverable local checkpoint — 2026-12-11
 
-Current branch: `feature/community-polls-resources`, based on merged main `beda3ab` / `v0.10.11-community-media-consent`. New callable operations provide private poll responses and aggregate projections, organization/classroom-aware external resource projections, administrator publication/archival, idempotency, audit records, and direct-write-denied Firestore boundaries. The connected `/community` interface supports poll creation/voting and safe external resource publication.
+PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. The new callable operations provide private poll responses and aggregate projections, organization/classroom-aware external resource projections, administrator publication/archival, idempotency, audit records, and direct-write-denied Firestore boundaries. The connected `/community` interface supports poll creation/voting and safe external resource publication.
 
-Verification: focused callable integration passed 1 selected workflow with 46 unrelated workflows skipped; 40 rules tests, lint, typecheck, Functions build/package, and production build passed. The focused workflow ran against the isolated demo project with Auth, Firestore, Functions, and Storage emulators. No PR, merge, deployment, or physical/provider acceptance exists for this branch yet.
+Verification: focused callable integration passed 1 selected workflow with 46 unrelated workflows skipped; 40 rules tests, lint, typecheck, Functions build/package, production build, and 26 desktop/mobile operations browser tests passed. The focused workflow ran against the isolated demo project with Auth, Firestore, Functions, and Storage emulators. No physical FCM delivery or provider acceptance is claimed.
 
 ## Public repository transition checkpoint — 2026-12-11
 

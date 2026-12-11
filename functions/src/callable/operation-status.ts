@@ -60,6 +60,8 @@ const locations: Record<OperationStatusCommand, OperationLocation> = {
   upload_community_media: { kind: "organization", collection: "communityOperations" },
   save_community_resource: { kind: "organization", collection: "communityOperations" },
   review_community_resource: { kind: "organization", collection: "communityOperations" },
+  register_notification_device: { kind: "organization", collection: "communityOperations" },
+  unregister_notification_device: { kind: "organization", collection: "communityOperations" },
   save_organization_settings: { kind: "organization", collection: "organizationOperations" },
   update_staff_membership: { kind: "organization", collection: "memberOperations" },
   create_staff_invitation: { kind: "organization", collection: "invitationOperations" },

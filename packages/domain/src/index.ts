@@ -331,7 +331,7 @@ const operationStatusCommands = [
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
-  "react_to_community_post", "respond_to_community_poll", "create_community_post", "upload_community_media", "save_community_resource", "review_community_resource", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
+  "react_to_community_post", "respond_to_community_poll", "create_community_post", "upload_community_media", "save_community_resource", "review_community_resource", "register_notification_device", "unregister_notification_device", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
   "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
 ] as const;
@@ -1519,6 +1519,23 @@ export const NotificationPreferencesSchema = z.object({
   revision: z.number().int().nonnegative()
 });
 export type NotificationPreferences = z.infer<typeof NotificationPreferencesSchema>;
+
+export const RegisterNotificationDeviceInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  installationId: z.string().trim().min(10).max(256),
+  platform: z.enum(["web"]),
+  permission: z.enum(["granted", "denied", "default"]),
+  idempotencyKey: z.string().uuid()
+});
+export type RegisterNotificationDeviceInput = z.infer<typeof RegisterNotificationDeviceInputSchema>;
+export const UnregisterNotificationDeviceInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  installationId: z.string().trim().min(10).max(256),
+  idempotencyKey: z.string().uuid()
+});
+export type UnregisterNotificationDeviceInput = z.infer<typeof UnregisterNotificationDeviceInputSchema>;
+export const GetNotificationContextInputSchema = z.object({ organizationId: DocumentIdSchema });
+export type GetNotificationContextInput = z.infer<typeof GetNotificationContextInputSchema>;
 
 export const GetCommunityFeedInputSchema = z.object({ organizationId: DocumentIdSchema, limit: z.number().int().min(1).max(50).optional() });
 export type GetCommunityFeedInput = z.infer<typeof GetCommunityFeedInputSchema>;

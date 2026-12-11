@@ -2452,6 +2452,14 @@ describe("callable safeguarding workflows", () => {
     await expect(parent.call("addCommunityComment", { organizationId, postId: approved.postId, body: "Synthetic comment", idempotencyKey: randomUUID() })).resolves.toMatchObject({ alreadyAdded: false });
     await expect(parent.call("reactToCommunityPost", { organizationId, postId: approved.postId, reaction: "like", idempotencyKey: randomUUID() })).resolves.toMatchObject({ active: true });
     await expect(parent.call("saveNotificationPreferences", { organizationId, expectedRevision: parentFeed.preferences.revision, idempotencyKey: randomUUID(), preferences: { inAppEnabled: false, pushEnabled: false, emailEnabled: true, quietHoursStart: null, quietHoursEnd: null } })).resolves.toMatchObject({ revision: 1 });
+    const installationId = `synthetic-fid-${randomUUID()}`;
+    const registrationInput = { organizationId, installationId, platform: "web", permission: "granted", idempotencyKey: randomUUID() };
+    await expect(parent.call("registerNotificationDevice", registrationInput)).resolves.toMatchObject({ installationId, status: "active", alreadyRegistered: false });
+    await expect(parent.call("registerNotificationDevice", registrationInput)).resolves.toMatchObject({ installationId, status: "active", alreadyRegistered: false });
+    const notificationContext = await parent.call<{ devices: Array<{ installationId: string; status: string }> }>("getNotificationContext", { organizationId });
+    expect(notificationContext.devices).toEqual([expect.objectContaining({ installationId, status: "active" })]);
+    await expect(owner.call("unregisterNotificationDevice", { organizationId, installationId, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    await expect(parent.call("unregisterNotificationDevice", { organizationId, installationId, idempotencyKey: randomUUID() })).resolves.toMatchObject({ installationId, status: "revoked" });
     const pending = await parent.call<{ postId: string; status: string; revision: number }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "organization", classroomId: null, type: "parent_post", title: "Synthetic parent post", body: "This must be reviewed.", allowComments: true, scheduledAt: null });
     expect(pending).toMatchObject({ status: "pending", revision: 1 });
     const ownerFeed = await owner.call<{ posts: Array<{ post: { id: string; status: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
