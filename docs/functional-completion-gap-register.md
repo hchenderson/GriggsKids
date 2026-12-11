@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint: `main` at `6fdb94a`, tagged `v0.10.8-forms-review-integration`, deployed as App Hosting rollout `build-2026-12-11-003`. This register records the current requirement-level completion slices. Evidence remains synthetic/local unless explicitly stated; deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
+Checkpoint: working branch `feature/community-scheduled-publication` at `81922b2` / PR #58, based on `main` at `6fdb94a` (`v0.10.8-forms-review-integration`, App Hosting rollout `build-2026-12-11-003`). Local evidence is green; the two CI attempts failed before executing any job steps, so this slice is not merged or deployed. Evidence remains synthetic/local unless explicitly stated; deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |

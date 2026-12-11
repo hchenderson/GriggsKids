@@ -10,7 +10,7 @@ Merged at `2a7f094` through PR #55 and tagged `v0.10.7-recovery-volunteer-recurr
 
 This focused slice extends the existing private, moderated community feed with server-authoritative scheduled organization announcements. Administrators can choose an optional publication time in the connected `/community` interface. The existing 15-minute maintenance job promotes due posts only after a transactional status/time recheck, records deterministic audit evidence, and safely treats repeat runs as no-ops. It does not add media processing or external notification delivery.
 
-Focused evidence passes: the affected community callable workflow, full 45-workflow callable regression, 48 unit tests, lint, typecheck, Functions build, production app build, and 48 desktop/mobile browser/accessibility tests. The staging release and CI checkpoint will be recorded after the application PR is merged. Media consent processing, provider delivery, classroom/poll breadth, and broader forms authoring/revocation remain open.
+Focused evidence passes: the affected community callable workflow, full 45-workflow callable regression, 48 unit tests, lint, typecheck, Functions build, production app build, and 48 desktop/mobile browser/accessibility tests. Commit `81922b2` is open as PR #58. Two GitHub Actions attempts failed before executing any job steps across all required jobs; the preceding PR run executed normally. No merge or staging deployment is claimed until CI obtains an executed result. Media consent processing, provider delivery, classroom/poll breadth, and broader forms authoring/revocation remain open.
 
 ## Functional completion phase — forms review linkage — 2026-12-11
 

@@ -2,7 +2,7 @@
 
 ## 2026-12-11 scheduled community publication — pending release
 
-The current working slice adds optional administrator scheduling for organization announcements and a transactional, duplicate-safe publication pass to the existing 15-minute maintenance job. Local callable, unit, build, lint, typecheck, and connected browser evidence is green; deployment evidence will be recorded only after the PR and required CI checks pass. Media processing, external notification delivery, authenticated role/App Check acceptance, physical acceptance, and production activation remain open.
+The current working slice is commit `81922b2` / PR #58. It adds optional administrator scheduling for organization announcements and a transactional, duplicate-safe publication pass to the existing 15-minute maintenance job. Local callable, unit, build, lint, typecheck, and connected browser evidence is green. Two GitHub Actions attempts failed before executing any job steps, so the previous `v0.10.8` rollout remains the deployed checkpoint; deployment evidence for this slice will be recorded only after an executed, green CI run and merge. Media processing, external notification delivery, authenticated role/App Check acceptance, physical acceptance, and production activation remain open.
 
 ## 2026-12-11 administrator form response review release
 
