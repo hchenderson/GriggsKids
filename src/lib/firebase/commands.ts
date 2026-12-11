@@ -527,7 +527,7 @@ export async function saveNotificationPreferencesCommand(input: SaveNotification
 
 export type FormsContext = {
   forms: import("@griggs-kids/domain").FormVersion[];
-  responses: Array<{ id: string; formId: string; versionId: string; householdId: string | null; childId: string | null; submittedAt: string | null; status: "submitted" }>;
+  responses: Array<{ id: string; formId: string; versionId: string; formTitle: string; householdId: string | null; childId: string | null; targetLabel: string; respondentUserId?: string; answers?: Record<string, string | boolean | null>; submittedAt: string | null; status: "submitted" }>;
   targets: { households: Array<{ id: string; displayName: string }>; children: Array<{ id: string; preferredName: string }> };
   viewer: { administrator: boolean; userId: string };
 };

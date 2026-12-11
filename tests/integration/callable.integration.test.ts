@@ -2479,6 +2479,9 @@ describe("callable safeguarding workflows", () => {
     const responseInput = { organizationId, formId: saved.formId, versionId: saved.versionId, householdId: null, childId, answers: { ack: true, notes: "Synthetic response" }, idempotencyKey: randomUUID() };
     await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
     await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
+    const ownerContext = await owner.call<{ responses: Array<{ formTitle: string; targetLabel: string; respondentUserId: string; answers: Record<string, unknown> }> }>("getFormsContext", { organizationId });
+    expect(ownerContext.responses).toEqual([expect.objectContaining({ formTitle: "Synthetic consent", targetLabel: "Synthetic Forms Child", respondentUserId: parent.uid, answers: responseInput.answers })]);
+    expect(context).not.toHaveProperty("responses.0.answers");
     await expect(restricted.call("submitFormResponse", { ...responseInput, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(parent.call("submitFormResponse", { ...responseInput, answers: { ack: false, notes: "Changed" } })).rejects.toMatchObject({ code: "functions/already-exists" });
     const next = await owner.call<{ versionId: string; revision: number; status: string }>("saveFormVersion", { organizationId, formId: saved.formId, expectedRevision: 1, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Updated synthetic wording.", audience: "parent", subject: "child", fields, publish: false } });
