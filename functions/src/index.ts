@@ -80,6 +80,10 @@ export {
   reviewCommunityPost,
   addCommunityComment,
   reactToCommunityPost,
+  respondToCommunityPoll,
+  getCommunityResources,
+  saveCommunityResource,
+  reviewCommunityResource,
   saveNotificationPreferences,
   uploadCommunityMedia
 } from "./callable/community-communications.js";

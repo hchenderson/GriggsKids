@@ -331,7 +331,7 @@ const operationStatusCommands = [
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
-  "react_to_community_post", "create_community_post", "upload_community_media", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
+  "react_to_community_post", "respond_to_community_poll", "create_community_post", "upload_community_media", "save_community_resource", "review_community_resource", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
   "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
 ] as const;
@@ -1466,6 +1466,36 @@ export const CommunityPostSchema = z.object({
 });
 export type CommunityPost = z.infer<typeof CommunityPostSchema>;
 
+export const CommunityPollOptionSchema = z.object({
+  id: DocumentIdSchema,
+  label: z.string().trim().min(1).max(160)
+});
+export const CommunityPollSchema = z.object({
+  postId: DocumentIdSchema,
+  options: z.array(CommunityPollOptionSchema).min(2).max(8),
+  allowMultiple: z.boolean(),
+  resultsVisibility: z.enum(["after_vote", "always", "never"]),
+  closesAt: z.string().datetime({ offset: true }).nullable()
+});
+export type CommunityPoll = z.infer<typeof CommunityPollSchema>;
+
+export const CommunityResourceSchema = z.object({
+  organizationId: DocumentIdSchema,
+  id: DocumentIdSchema,
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().min(2).max(2000),
+  category: z.string().trim().min(2).max(80),
+  externalUrl: z.string().url().max(2000),
+  audience: CommunityPostAudienceSchema,
+  classroomId: DocumentIdSchema.nullable(),
+  pinned: z.boolean(),
+  status: z.enum(["draft", "pending", "published", "rejected", "archived"]),
+  authorId: DocumentIdSchema,
+  revision: z.number().int().nonnegative(),
+  publishedAt: z.string().datetime({ offset: true }).nullable()
+});
+export type CommunityResource = z.infer<typeof CommunityResourceSchema>;
+
 export const CommunityCommentSchema = z.object({
   organizationId: DocumentIdSchema,
   postId: DocumentIdSchema,
@@ -1501,7 +1531,13 @@ export const CreateCommunityPostInputSchema = z.object({
   title: z.string().trim().min(2).max(160),
   body: z.string().trim().min(2).max(5000),
   allowComments: z.boolean().default(true),
-  scheduledAt: z.string().datetime({ offset: true }).nullable().optional()
+  scheduledAt: z.string().datetime({ offset: true }).nullable().optional(),
+  poll: z.object({
+    options: z.array(CommunityPollOptionSchema).min(2).max(8),
+    allowMultiple: z.boolean().default(false),
+    resultsVisibility: z.enum(["after_vote", "always", "never"]).default("after_vote"),
+    closesAt: z.string().datetime({ offset: true }).nullable().default(null)
+  }).nullable().optional()
 });
 export type CreateCommunityPostInput = z.infer<typeof CreateCommunityPostInputSchema>;
 export const ReviewCommunityPostInputSchema = z.object({
@@ -1517,6 +1553,39 @@ export const AddCommunityCommentInputSchema = z.object({ organizationId: Documen
 export type AddCommunityCommentInput = z.infer<typeof AddCommunityCommentInputSchema>;
 export const ReactToCommunityPostInputSchema = z.object({ organizationId: DocumentIdSchema, postId: DocumentIdSchema, reaction: z.enum(["like", "celebrate", "pray"]), idempotencyKey: z.string().uuid() });
 export type ReactToCommunityPostInput = z.infer<typeof ReactToCommunityPostInputSchema>;
+export const RespondToCommunityPollInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  postId: DocumentIdSchema,
+  optionIds: z.array(DocumentIdSchema).min(1).max(8),
+  idempotencyKey: z.string().uuid()
+});
+export type RespondToCommunityPollInput = z.infer<typeof RespondToCommunityPollInputSchema>;
+export const GetCommunityResourcesInputSchema = z.object({ organizationId: DocumentIdSchema, limit: z.number().int().min(1).max(50).optional() });
+export type GetCommunityResourcesInput = z.infer<typeof GetCommunityResourcesInputSchema>;
+export const SaveCommunityResourceInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  id: DocumentIdSchema.nullable().optional(),
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().min(2).max(2000),
+  category: z.string().trim().min(2).max(80),
+  externalUrl: z.string().url().max(2000),
+  audience: CommunityPostAudienceSchema,
+  classroomId: DocumentIdSchema.nullable(),
+  pinned: z.boolean().default(false),
+  publish: z.boolean().default(false),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  idempotencyKey: z.string().uuid()
+});
+export type SaveCommunityResourceInput = z.infer<typeof SaveCommunityResourceInputSchema>;
+export const ReviewCommunityResourceInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  resourceId: DocumentIdSchema,
+  expectedRevision: z.number().int().nonnegative(),
+  decision: z.enum(["approve", "reject", "archive"]),
+  reason: z.string().trim().min(2).max(500),
+  idempotencyKey: z.string().uuid()
+});
+export type ReviewCommunityResourceInput = z.infer<typeof ReviewCommunityResourceInputSchema>;
 export const SaveNotificationPreferencesInputSchema = z.object({
   organizationId: DocumentIdSchema,
   idempotencyKey: z.string().uuid(),

@@ -1,16 +1,16 @@
 # Module status
 
-## Public transition and dependent integration — 2026-12-11
+## Public transition and community engagement slice — 2026-12-11
 
-The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PR #58 is merged at `3dbbc03` / `v0.10.9-community-scheduled-publication`; its synthetic backend deployment completed and App Hosting rollout `build-2026-12-11-004` is queued. PR #59 contains consent revocation, expiration/history, annual family verification, and classroom-audience revocation; it is based on current main at `4786b2f` and its six checks are running. The protected-media branch is the next dependent integration slice.
+The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PRs #58, #59, and #60 are merged at `beda3ab`; release `v0.10.11-community-media-consent` is tagged. The combined synthetic Firebase backend deployment completed, and App Hosting rollout `build-2026-12-11-005` is queued for the exact merged commit.
 
 The local integration harness now rejects non-loopback Auth/Firestore/Storage endpoints and forces the `demo-griggs-kids-integration-test` project. Unit coverage for that guard passes 4/4. No public visibility change affected Firebase permissions or staging data.
 
-## Community media quarantine — local dependent slice 2026-12-11
+## Community media, polls, and resources — current slice 2026-12-11
 
-Branch `feature/community-media-quarantine` is based on `feature/forms-revocation-family-verification` at `fac3693`; it is not merged, deployed, or eligible for CI review while GitHub Actions runner/account availability is unresolved. The administrator `/community` interface now connects to `uploadCommunityMedia`. The callable validates bounded JPEG/PNG/WebP signatures, requires an active published photography-consent response, writes a transient Admin-SDK quarantine object, strips metadata and generates compressed/thumbnail WebP derivatives with `sharp`, removes the source, records an auditable ready projection, and rechecks post/consent state before completion. Storage and Firestore rules deny direct writes and recheck current membership, child access, approved-post state, and consent on reads.
+The merged `/community` interface includes consent-protected media processing and now adds administrator-created single/multiple-choice polls with private transactional responses, configurable result visibility, response replacement, closed-poll enforcement, and organization-scoped external resource publishing/archival. Resource attachments remain intentionally outside this slice; only validated external links are supported. Poll/resource definitions and responses are callable-only projections, with direct Firestore writes denied.
 
-Local evidence: focused media callable 1 passed with 46 unrelated callable workflows skipped; Storage/Firestore rules 40 passed; unit 48 passed; lint, typecheck, Functions build/package, production build, and 26 operations desktop/mobile browser tests passed. The test harness now includes the Storage emulator and explicit `FIREBASE_STORAGE_EMULATOR_HOST`; no external bucket or real data is used. PR #58 and the forms branch remain separate pending dependencies. Exact next task: review this media slice, then continue with polls/resource sharing and notification registration on a new dependent branch; do not merge, deploy, or rerun GitHub Actions until the account-level CI state is confirmed.
+Local evidence on `feature/community-polls-resources`: focused community integration passed 1 selected workflow with 46 unrelated workflows skipped, including poll response privacy/aggregation, resource authorization/publication/archival, and scheduled publication; 40 rules tests, lint, typecheck, Functions build/package, and production build pass. Exact next task: add FCM registration lifecycle and controlled delivery receipts using simulated adapters; physical delivery remains unverified.
 
 ## CI recovery and forms/family verification — independent checkpoint 2026-12-11
 
