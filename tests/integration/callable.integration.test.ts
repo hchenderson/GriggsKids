@@ -2434,12 +2434,21 @@ describe("callable safeguarding workflows", () => {
     await Promise.all([
       organizationRef.set({ status: "active" }),
       organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
-      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] }))
+      organizationRef.collection("members").doc(parent.uid).set(membership({ organizationId, userId: parent.uid, roles: ["parent"] })),
+      organizationRef.collection("classrooms").doc("room-community").set({ organizationId, status: "active", name: "Synthetic Community Room" }),
+      organizationRef.collection("children").doc("child-community").set({ organizationId, status: "active", classroomId: "room-community", householdIds: ["household-community"], preferredName: "Synthetic Community Child" }),
+      organizationRef.collection("children").doc("child-community").collection("access").doc(parent.uid).set({ organizationId, userId: parent.uid, childId: "child-community", status: "active", recordViewAllowed: true, effectiveAt: null, expiresAt: null, permissionVersion: 1 })
     ]);
     const approved = await owner.call<{ postId: string; revision: number; status: string }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "organization", classroomId: null, type: "announcement", title: "Synthetic welcome", body: "A synthetic approved ministry update.", allowComments: true, scheduledAt: null });
     expect(approved).toMatchObject({ status: "approved", revision: 1 });
     const parentFeed = await parent.call<{ posts: Array<{ post: { id: string } }>; preferences: { revision: number } }>("getCommunityFeed", { organizationId, limit: 10 });
     expect(parentFeed.posts.map((entry) => entry.post.id)).toContain(approved.postId);
+    const classroomPost = await owner.call<{ postId: string }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "classroom", classroomId: "room-community", type: "announcement", title: "Synthetic classroom update", body: "Only the explicitly authorized classroom family should receive this.", allowComments: true, scheduledAt: null });
+    const classroomFeed = await parent.call<{ posts: Array<{ post: { id: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
+    expect(classroomFeed.posts.map((entry) => entry.post.id)).toContain(classroomPost.postId);
+    await organizationRef.collection("children").doc("child-community").collection("access").doc(parent.uid).update({ status: "revoked", permissionVersion: 2 });
+    const revokedClassroomFeed = await parent.call<{ posts: Array<{ post: { id: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
+    expect(revokedClassroomFeed.posts.map((entry) => entry.post.id)).not.toContain(classroomPost.postId);
     await expect(parent.call("addCommunityComment", { organizationId, postId: approved.postId, body: "Synthetic comment", idempotencyKey: randomUUID() })).resolves.toMatchObject({ alreadyAdded: false });
     await expect(parent.call("reactToCommunityPost", { organizationId, postId: approved.postId, reaction: "like", idempotencyKey: randomUUID() })).resolves.toMatchObject({ active: true });
     await expect(parent.call("saveNotificationPreferences", { organizationId, expectedRevision: parentFeed.preferences.revision, idempotencyKey: randomUUID(), preferences: { inAppEnabled: false, pushEnabled: false, emailEnabled: true, quietHoursStart: null, quietHoursEnd: null } })).resolves.toMatchObject({ revision: 1 });
@@ -2480,22 +2489,76 @@ describe("callable safeguarding workflows", () => {
       { id: "ack", label: "I acknowledge the synthetic policy.", type: "acknowledgment", required: true, helpText: "Synthetic test wording." },
       { id: "notes", label: "Notes", type: "long_text", required: false, helpText: "Optional." }
     ];
-    const saved = await owner.call<{ formId: string; versionId: string; revision: number }>("saveFormVersion", { organizationId, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, publish: true } });
+    const saved = await owner.call<{ formId: string; versionId: string; revision: number }>("saveFormVersion", { organizationId, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, publish: true, consentCategory: "photography", renewalIntervalDays: 365 } });
     const context = await parent.call<{ forms: Array<{ formId: string; versionId: string }>; targets: { children: Array<{ id: string }> } }>("getFormsContext", { organizationId });
-    expect(context.forms).toEqual([{ organizationId, formId: saved.formId, versionId: saved.versionId, title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, status: "published", revision: 1, publishedAt: expect.any(String) }]);
+    expect(context.forms).toEqual([{ organizationId, formId: saved.formId, versionId: saved.versionId, title: "Synthetic consent", description: "Synthetic versioned consent form.", audience: "parent", subject: "child", fields, status: "published", revision: 1, publishedAt: expect.any(String), consentCategory: "photography", renewalIntervalDays: 365 }]);
     expect(context.targets.children).toEqual([{ id: childId, preferredName: "Synthetic Forms Child" }]);
     const responseInput = { organizationId, formId: saved.formId, versionId: saved.versionId, householdId: null, childId, answers: { ack: true, notes: "Synthetic response" }, idempotencyKey: randomUUID() };
-    await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
+    const submitted = await parent.call<{ responseId: string; status: string; alreadySubmitted: boolean }>("submitFormResponse", responseInput);
+    expect(submitted).toMatchObject({ status: "submitted", alreadySubmitted: false });
     await expect(parent.call("submitFormResponse", responseInput)).resolves.toMatchObject({ status: "submitted", alreadySubmitted: false });
     const ownerContext = await owner.call<{ responses: Array<{ formTitle: string; targetLabel: string; respondentUserId: string; answers: Record<string, unknown> }> }>("getFormsContext", { organizationId });
     expect(ownerContext.responses).toEqual([expect.objectContaining({ formTitle: "Synthetic consent", targetLabel: "Synthetic Forms Child", respondentUserId: parent.uid, answers: responseInput.answers })]);
     expect(context).not.toHaveProperty("responses.0.answers");
+    await expect(parent.call("revokeFormConsent", { organizationId, responseId: submitted.responseId, reason: "Synthetic family preference changed", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "revoked", alreadyRevoked: false });
+    const revokedContext = await parent.call<{ responses: Array<{ id: string; consentStatus: string; answers?: unknown }> }>("getFormsContext", { organizationId });
+    expect(revokedContext.responses).toEqual([expect.objectContaining({ id: submitted.responseId, consentStatus: "revoked" })]);
+    const renewed = await parent.call<{ responseId: string; status: string; alreadySubmitted: boolean }>("submitFormResponse", { ...responseInput, idempotencyKey: randomUUID() });
+    expect(renewed).toMatchObject({ status: "submitted", alreadySubmitted: false });
+    expect(renewed.responseId).not.toBe(submitted.responseId);
+    await organizationRef.collection("formResponses").doc(renewed.responseId).update({ consentExpiresAt: Timestamp.fromMillis(Date.now() - 1) });
+    const expiredContext = await parent.call<{ responses: Array<{ id: string; consentStatus: string }> }>("getFormsContext", { organizationId });
+    expect(expiredContext.responses).toEqual(expect.arrayContaining([expect.objectContaining({ id: renewed.responseId, consentStatus: "expired" })]));
+    const renewedAfterExpiry = await parent.call<{ responseId: string; status: string }>("submitFormResponse", { ...responseInput, idempotencyKey: randomUUID() });
+    expect(renewedAfterExpiry).toMatchObject({ status: "submitted" });
+    expect(renewedAfterExpiry.responseId).not.toBe(renewed.responseId);
     await expect(restricted.call("submitFormResponse", { ...responseInput, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(parent.call("submitFormResponse", { ...responseInput, answers: { ack: false, notes: "Changed" } })).rejects.toMatchObject({ code: "functions/already-exists" });
     const next = await owner.call<{ versionId: string; revision: number; status: string }>("saveFormVersion", { organizationId, formId: saved.formId, expectedRevision: 1, idempotencyKey: randomUUID(), form: { title: "Synthetic consent", description: "Updated synthetic wording.", audience: "parent", subject: "child", fields, publish: false } });
     expect(next).toMatchObject({ versionId: "v2", revision: 2, status: "draft" });
     expect((await organizationRef.collection("forms").doc(saved.formId).collection("versions").doc(saved.versionId).get()).exists).toBe(true);
   });
+
+  it("records annual family verification, routes requested changes for review, and keeps completion scoped to a legal guardian", async () => {
+    const organizationId = `org-family-verification-${randomUUID()}`;
+    const owner = await createVerifiedClient("verification-owner");
+    const guardian = await createVerifiedClient("verification-guardian");
+    const unrelated = await createVerifiedClient("verification-unrelated");
+    const householdId = "household-verification";
+    const childId = "child-verification";
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("members").doc(guardian.uid).set(membership({ organizationId, userId: guardian.uid, roles: ["parent"] })),
+      organizationRef.collection("members").doc(unrelated.uid).set(membership({ organizationId, userId: unrelated.uid, roles: ["parent"] })),
+      organizationRef.collection("households").doc(householdId).set({ organizationId, displayName: "Synthetic Verification Household", status: "active", revision: 2, primaryContact: { name: "Synthetic Guardian", email: "guardian@example.invalid", phone: "555-0100" }, communicationPreferences: { email: true, sms: false, phone: true } }),
+      organizationRef.collection("households").doc(householdId).collection("access").doc(guardian.uid).set({ organizationId, userId: guardian.uid, status: "active", recordViewAllowed: true, permissionVersion: 3 }),
+      organizationRef.collection("children").doc(childId).set({ organizationId, preferredName: "Synthetic Verification Child", status: "active", revision: 4, householdIds: [householdId] }),
+      organizationRef.collection("children").doc(childId).collection("access").doc(guardian.uid).set({ organizationId, userId: guardian.uid, childId, status: "active", legalGuardian: true, recordViewAllowed: true, updateInfoAllowed: true, permissionVersion: 5, effectiveAt: null, expiresAt: null })
+    ]);
+    const before = await guardian.call<{ policy: { verificationIntervalDays: number }; targets: Array<{ id: string; status: string }>; viewer: { administrator: boolean } }>("getFamilyVerificationContext", { organizationId });
+    expect(before.policy.verificationIntervalDays).toBe(365);
+    expect(before.targets).toEqual(expect.arrayContaining([expect.objectContaining({ id: childId, status: "due" }), expect.objectContaining({ id: householdId, status: "due" })]));
+    expect(before.viewer.administrator).toBe(false);
+    await expect(unrelated.call("completeFamilyVerification", { organizationId, householdId, childIds: [childId], reviewedSections: ["contact", "emergency_contacts", "child_information", "medical_and_allergies", "existing_consents"], idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const completed = await guardian.call<{ verificationId: string; status: string; requestIds: string[] }>("completeFamilyVerification", {
+      organizationId,
+      householdId,
+      childIds: [childId],
+      reviewedSections: ["contact", "emergency_contacts", "child_information", "medical_and_allergies", "existing_consents"],
+      contactChange: { householdId, proposedChanges: { primaryContact: { name: "Updated Synthetic Guardian", email: "updated@example.invalid", phone: "555-0101" } } },
+      idempotencyKey: randomUUID()
+    });
+    expect(completed).toMatchObject({ status: "completed" });
+    expect(completed.requestIds).toHaveLength(1);
+    expect((await organizationRef.collection("familyVerifications").doc(completed.verificationId).get()).data()).toMatchObject({ reviewerUserId: guardian.uid, householdId, childIds: [childId], status: "completed" });
+    expect((await organizationRef.collection("familyChangeRequests").doc(completed.requestIds[0]!).get()).data()).toMatchObject({ origin: "family_verification", status: "submitted", kind: "contact" });
+    const after = await guardian.call<{ targets: Array<{ id: string; status: string }>; recent: Array<{ id: string }> }>("getFamilyVerificationContext", { organizationId });
+    expect(after.targets).toEqual(expect.arrayContaining([expect.objectContaining({ id: childId, status: "current" }), expect.objectContaining({ id: householdId, status: "current" })]));
+    await expect(owner.call("reviewFamilyChangeRequest", { organizationId, requestId: completed.requestIds[0], decision: "approve", reason: "Synthetic verification change reviewed", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "approved" });
+    expect((await organizationRef.collection("households").doc(householdId).get()).get("primaryContact")).toMatchObject({ name: "Updated Synthetic Guardian" });
+  }, 120_000);
 
   it("returns bounded organization reports and audits idempotent aggregate exports", async () => {
     const organizationId = `org-reporting-${randomUUID()}`;

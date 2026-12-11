@@ -330,7 +330,7 @@ const operationStatusCommands = [
   "review_family_change_request", "save_volunteer_profile", "save_volunteer_schedule_template", "save_volunteer_assignment",
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
   "generate_volunteer_schedule",
-  "save_form_version", "submit_form_response", "export_report", "review_migration", "review_community_post", "add_community_comment",
+  "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
   "react_to_community_post", "create_community_post", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
   "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
@@ -1529,6 +1529,8 @@ export const FormFieldTypeSchema = z.enum(["short_text", "long_text", "yes_no", 
 export type FormFieldType = z.infer<typeof FormFieldTypeSchema>;
 export const FormAudienceSchema = z.enum(["parent", "staff"]);
 export const FormStatusSchema = z.enum(["draft", "published", "archived"]);
+export const FormConsentCategorySchema = z.enum(["general", "photography"]);
+export type FormConsentCategory = z.infer<typeof FormConsentCategorySchema>;
 export const FormFieldSchema = z.object({
   id: DocumentIdSchema,
   label: z.string().trim().min(2).max(160),
@@ -1548,7 +1550,10 @@ export const FormVersionSchema = z.object({
   fields: z.array(FormFieldSchema).min(1).max(40),
   status: FormStatusSchema,
   revision: z.number().int().nonnegative(),
-  publishedAt: z.string().datetime({ offset: true }).nullable()
+  publishedAt: z.string().datetime({ offset: true }).nullable(),
+  consentCategory: FormConsentCategorySchema.optional(),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  renewalIntervalDays: z.number().int().min(1).max(730).nullable().optional()
 });
 export type FormVersion = z.infer<typeof FormVersionSchema>;
 export const FormResponseSchema = z.object({
@@ -1561,7 +1566,10 @@ export const FormResponseSchema = z.object({
   answers: z.record(z.string().max(128), z.union([z.string().max(4000), z.boolean(), z.null()])),
   status: z.literal("submitted"),
   submittedAt: z.string().datetime({ offset: true }),
-  revision: z.number().int().positive()
+  revision: z.number().int().positive(),
+  consentStatus: z.enum(["active", "revoked", "expired"]).optional(),
+  consentExpiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  revokedAt: z.string().datetime({ offset: true }).nullable().optional()
 });
 export type FormResponse = z.infer<typeof FormResponseSchema>;
 export const GetFormsContextInputSchema = z.object({ organizationId: DocumentIdSchema });
@@ -1577,7 +1585,10 @@ export const SaveFormVersionInputSchema = z.object({
     audience: FormAudienceSchema,
     subject: z.enum(["household", "child"]),
     fields: z.array(FormFieldSchema).min(1).max(40),
-    publish: z.boolean()
+    publish: z.boolean(),
+    consentCategory: FormConsentCategorySchema.optional(),
+    expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+    renewalIntervalDays: z.number().int().min(1).max(730).nullable().optional()
   })
 });
 export type SaveFormVersionInput = z.infer<typeof SaveFormVersionInputSchema>;
@@ -1591,6 +1602,75 @@ export const SubmitFormResponseInputSchema = z.object({
   idempotencyKey: z.string().uuid()
 });
 export type SubmitFormResponseInput = z.infer<typeof SubmitFormResponseInputSchema>;
+export const RevokeFormConsentInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  responseId: DocumentIdSchema,
+  reason: z.string().trim().min(3).max(500),
+  idempotencyKey: z.string().uuid()
+});
+export type RevokeFormConsentInput = z.infer<typeof RevokeFormConsentInputSchema>;
+
+export const FamilyVerificationSectionSchema = z.enum([
+  "contact",
+  "emergency_contacts",
+  "child_information",
+  "medical_and_allergies",
+  "existing_consents"
+]);
+export type FamilyVerificationSection = z.infer<typeof FamilyVerificationSectionSchema>;
+
+const FamilyVerificationContactChangeSchema = z.object({
+  householdId: DocumentIdSchema,
+  proposedChanges: z.object({
+    primaryContact: SaveHouseholdInputSchema.shape.household.shape.primaryContact.optional(),
+    communicationPreferences: SaveHouseholdInputSchema.shape.household.shape.communicationPreferences.optional()
+  }).refine((value) => Object.keys(value).length > 0, { message: "A contact change is required." })
+});
+
+const FamilyVerificationChildChangeSchema = z.object({
+  childId: DocumentIdSchema,
+  proposedChanges: z.object({
+    preferredName: z.string().trim().min(1).max(120).optional(),
+    grade: z.string().trim().max(40).nullable().optional()
+  }).refine((value) => Object.keys(value).length > 0, { message: "A child change is required." })
+});
+
+export const SaveFamilyVerificationPolicyInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  verificationIntervalDays: z.number().int().min(30).max(730),
+  reminderLeadDays: z.number().int().min(1).max(90),
+  enabled: z.boolean(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+  idempotencyKey: z.string().uuid()
+});
+export type SaveFamilyVerificationPolicyInput = z.infer<typeof SaveFamilyVerificationPolicyInputSchema>;
+
+export const GetFamilyVerificationContextInputSchema = z.object({ organizationId: DocumentIdSchema });
+export type GetFamilyVerificationContextInput = z.infer<typeof GetFamilyVerificationContextInputSchema>;
+
+export const CompleteFamilyVerificationInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  householdId: DocumentIdSchema,
+  childIds: z.array(DocumentIdSchema).min(1).max(20),
+  reviewedSections: z.array(FamilyVerificationSectionSchema).min(1).max(5),
+  contactChange: FamilyVerificationContactChangeSchema.optional(),
+  childChanges: z.array(FamilyVerificationChildChangeSchema).max(20).default([]),
+  idempotencyKey: z.string().uuid()
+}).superRefine((input, ctx) => {
+  const requiredSections = ["contact", "emergency_contacts", "child_information", "medical_and_allergies", "existing_consents"] as const;
+  if (requiredSections.some((section) => !input.reviewedSections.includes(section))) {
+    ctx.addIssue({ code: "custom", path: ["reviewedSections"], message: "Every family verification section must be reviewed before completion." });
+  }
+  if (input.contactChange && input.contactChange.householdId !== input.householdId) {
+    ctx.addIssue({ code: "custom", path: ["contactChange", "householdId"], message: "The contact change must target the verified household." });
+  }
+  for (const change of input.childChanges) {
+    if (!input.childIds.includes(change.childId)) {
+      ctx.addIssue({ code: "custom", path: ["childChanges"], message: "Every requested child change must be part of this verification." });
+    }
+  }
+});
+export type CompleteFamilyVerificationInput = z.infer<typeof CompleteFamilyVerificationInputSchema>;
 
 export const GetReportingContextInputSchema = z.object({
   organizationId: DocumentIdSchema,

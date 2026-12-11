@@ -338,7 +338,8 @@ export const reviewFamilyChangeRequest = onCall(callableOptions, async (request)
       if (!target.exists || (Number(target.get("revision")) || 0) !== familyRequest.targetRevision) throw new HttpsError("aborted", "The target changed after submission. Review a new request.");
       await requireActiveMembership(transaction, organizationRef.collection("members").doc(String(familyRequest.requesterUserId)), "attendance.read");
       const grant = await transaction.get(targetRef.collection("access").doc(String(familyRequest.requesterUserId)));
-      if (!isCurrentAccess(grant, kind === "contact" ? "manageHouseholdAllowed" : "updateInfoAllowed") || (Number(grant.get("permissionVersion")) || 0) !== familyRequest.requesterPermissionVersion) throw new HttpsError("permission-denied", "The requester's target authority changed. Resubmit after review.");
+      const requestedPermission = familyRequest.origin === "family_verification" ? "recordViewAllowed" : kind === "contact" ? "manageHouseholdAllowed" : "updateInfoAllowed";
+      if (!isCurrentAccess(grant, requestedPermission) || (Number(grant.get("permissionVersion")) || 0) !== familyRequest.requesterPermissionVersion || (familyRequest.origin === "family_verification" && kind === "child_profile" && grant.get("legalGuardian") !== true)) throw new HttpsError("permission-denied", "The requester's target authority changed. Resubmit after review.");
       if (kind === "contact" && typeof familyRequest.householdId === "string") {
         const householdRef = organizationRef.collection("households").doc(familyRequest.householdId);
         const household = await transaction.get(householdRef);

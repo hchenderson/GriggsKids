@@ -36,6 +36,11 @@ export {
   reviewFamilyChangeRequest
 } from "./callable/family-administration.js";
 export {
+  getFamilyVerificationContext,
+  saveFamilyVerificationPolicy,
+  completeFamilyVerification
+} from "./callable/family-verification.js";
+export {
   acceptStaffInvitation,
   cancelStaffInvitation,
   createStaffInvitation,
@@ -80,7 +85,8 @@ export {
 export {
   getFormsContext,
   saveFormVersion,
-  submitFormResponse
+  submitFormResponse,
+  revokeFormConsent
 } from "./callable/forms-consent.js";
 export { getReportingContext, exportReport } from "./callable/reporting.js";
 export { previewMigration, reviewMigration, executeMigrationRehearsal, rollbackMigrationRehearsal } from "./callable/migration.js";
