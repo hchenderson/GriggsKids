@@ -1,5 +1,11 @@
 # Module status
 
+## Community media quarantine — local dependent slice 2026-12-11
+
+Branch `feature/community-media-quarantine` is based on `feature/forms-revocation-family-verification` at `fac3693`; it is not merged, deployed, or eligible for CI review while GitHub Actions runner/account availability is unresolved. The administrator `/community` interface now connects to `uploadCommunityMedia`. The callable validates bounded JPEG/PNG/WebP signatures, requires an active published photography-consent response, writes a transient Admin-SDK quarantine object, strips metadata and generates compressed/thumbnail WebP derivatives with `sharp`, removes the source, records an auditable ready projection, and rechecks post/consent state before completion. Storage and Firestore rules deny direct writes and recheck current membership, child access, approved-post state, and consent on reads.
+
+Local evidence: focused media callable 1 passed with 46 unrelated callable workflows skipped; Storage/Firestore rules 40 passed; unit 48 passed; lint, typecheck, Functions build/package, production build, and 26 operations desktop/mobile browser tests passed. The test harness now includes the Storage emulator and explicit `FIREBASE_STORAGE_EMULATOR_HOST`; no external bucket or real data is used. PR #58 and the forms branch remain separate pending dependencies. Exact next task: review this media slice, then continue with polls/resource sharing and notification registration on a new dependent branch; do not merge, deploy, or rerun GitHub Actions until the account-level CI state is confirmed.
+
 ## CI recovery and forms/family verification — independent checkpoint 2026-12-11
 
 PR #58 remains open at `70a119c`; its required CI/Security jobs fail before steps with no provisioned runner. One rerun after the public Actions status returned operational reproduced the same pre-step failure. Repository Actions settings are enabled; account-level usage/billing state is not observable under the current read scope and is not inferred. The prior deployed release remains `v0.10.8-forms-review-integration` / `build-2026-12-11-003`.

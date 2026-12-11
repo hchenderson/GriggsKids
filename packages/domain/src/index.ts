@@ -331,7 +331,7 @@ const operationStatusCommands = [
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
-  "react_to_community_post", "create_community_post", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
+  "react_to_community_post", "create_community_post", "upload_community_media", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
   "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
 ] as const;
@@ -1524,6 +1524,17 @@ export const SaveNotificationPreferencesInputSchema = z.object({
   preferences: NotificationPreferencesSchema.omit({ organizationId: true, userId: true, revision: true })
 });
 export type SaveNotificationPreferencesInput = z.infer<typeof SaveNotificationPreferencesInputSchema>;
+
+export const UploadCommunityMediaInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  postId: DocumentIdSchema,
+  childId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  fileName: z.string().trim().min(1).max(120).regex(/^[a-zA-Z0-9._-]+$/),
+  dataBase64: z.string().min(16).max(7_000_000)
+});
+export type UploadCommunityMediaInput = z.infer<typeof UploadCommunityMediaInputSchema>;
 
 export const FormFieldTypeSchema = z.enum(["short_text", "long_text", "yes_no", "date", "acknowledgment"]);
 export type FormFieldType = z.infer<typeof FormFieldTypeSchema>;

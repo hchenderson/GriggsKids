@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { deleteApp as deleteAdminApp, getApps as getAdminApps, initializeApp as initializeAdminApp } from "firebase-admin/app";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
+import { getStorage as getAdminStorage } from "firebase-admin/storage";
 import { FieldValue, Timestamp, getFirestore as getAdminFirestore } from "firebase-admin/firestore";
 import { deleteApp, initializeApp, type FirebaseApp } from "firebase/app";
 import {
@@ -2510,6 +2511,36 @@ describe("callable safeguarding workflows", () => {
     expect(next).toMatchObject({ versionId: "v2", revision: 2, status: "draft" });
     expect((await organizationRef.collection("forms").doc(saved.formId).collection("versions").doc(saved.versionId).get()).exists).toBe(true);
   });
+
+  it("processes community media through quarantine and blocks revoked photography consent", async () => {
+    const organizationId = `org-media-${randomUUID()}`;
+    const owner = await createVerifiedClient("media-owner");
+    const organizationRef = db.collection("organizations").doc(organizationId);
+    const childId = "child-media";
+    const postId = "post-media";
+    const responseId = "response-media";
+    await Promise.all([
+      organizationRef.set({ status: "active" }),
+      organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
+      organizationRef.collection("children").doc(childId).set({ organizationId, status: "active", preferredName: "Synthetic Media Child", classroomId: "room-media" }),
+      organizationRef.collection("forms").doc("form-photo").collection("versions").doc("v1").set({ organizationId, formId: "form-photo", versionId: "v1", status: "published", consentCategory: "photography" }),
+      organizationRef.collection("formResponses").doc(responseId).set({ organizationId, formId: "form-photo", versionId: "v1", childId, respondentUserId: owner.uid, consentStatus: "active", consentExpiresAt: null }),
+      organizationRef.collection("communityPosts").doc(postId).set({ organizationId, authorId: owner.uid, status: "approved", audience: "organization", classroomId: null, revision: 1 })
+    ]);
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC";
+    const upload = await owner.call<{ mediaId: string; status: string; storagePath: string; thumbnailPath: string }>("uploadCommunityMedia", { organizationId, postId, childId, idempotencyKey: randomUUID(), contentType: "image/png", fileName: "synthetic-photo.png", dataBase64: png });
+    expect(upload).toMatchObject({ status: "ready", storagePath: expect.stringContaining("processed.webp"), thumbnailPath: expect.stringContaining("thumbnail.webp") });
+    const media = await organizationRef.collection("communityMedia").doc(upload.mediaId).get();
+    expect(media.data()).toMatchObject({ status: "ready", consentResponseId: responseId, sourcePath: expect.stringContaining("community-quarantine") });
+    const [processedExists, sourceExists] = await Promise.all([
+      getAdminStorage(adminApp).bucket("demo-griggs-kids-integration-test.appspot.com").file(upload.storagePath).exists(),
+      getAdminStorage(adminApp).bucket("demo-griggs-kids-integration-test.appspot.com").file(media.get("sourcePath")).exists()
+    ]);
+    expect(processedExists[0]).toBe(true);
+    expect(sourceExists[0]).toBe(false);
+    await organizationRef.collection("formResponses").doc(responseId).update({ consentStatus: "revoked" });
+    await expect(owner.call("uploadCommunityMedia", { organizationId, postId, childId, idempotencyKey: randomUUID(), contentType: "image/png", fileName: "synthetic-photo.png", dataBase64: png })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+  }, 120_000);
 
   it("records annual family verification, routes requested changes for review, and keeps completion scoped to a legal guardian", async () => {
     const organizationId = `org-family-verification-${randomUUID()}`;

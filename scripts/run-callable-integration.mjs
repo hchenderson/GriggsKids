@@ -6,6 +6,10 @@ const secretPath = resolve("deployment/functions/.secret.local");
 const syntheticSecret =
   "PICKUP_TOKEN_PEPPER=integration-only-never-deploy-synthetic-pepper\n";
 const browserMode = process.argv.includes("--browser");
+const filterArg = process.argv.find((argument) => argument.startsWith("--filter="));
+const testCommand = browserMode
+  ? "playwright test --config playwright.live.config.ts"
+  : `./node_modules/.bin/vitest run --config vitest.integration.config.ts${filterArg ? ` -t ${JSON.stringify(filterArg.slice("--filter=".length))}` : ""}`;
 
 let createdSecretFile = false;
 try {
@@ -33,12 +37,12 @@ try {
     [
       "emulators:exec",
       "--only",
-      "auth,firestore,functions",
+      "auth,firestore,storage,functions",
       "--project",
       "demo-griggs-kids-integration-test",
-      browserMode ? "playwright test --config playwright.live.config.ts" : "vitest run --config vitest.integration.config.ts"
+      testCommand
     ],
-    { env: process.env, stdio: "inherit" }
+    { env: { ...process.env, FIREBASE_STORAGE_EMULATOR_HOST: process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? "127.0.0.1:9199" }, stdio: "inherit" }
   );
   if (result.error) {
     throw result.error;

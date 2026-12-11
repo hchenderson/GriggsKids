@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Protected community media continuation — 2026-12-11
+
+Current working branch: `feature/community-media-quarantine`, based on `feature/forms-revocation-family-verification` at `fac3693`. It adds a protected `uploadCommunityMedia` callable and connected administrator media panel. The command uses actor/command/payload-bound idempotency, requires active published photography consent, quarantines source bytes through Admin SDK, validates image signatures and dimensions, strips EXIF/metadata with `sharp`, creates compressed and thumbnail WebP derivatives, deletes the quarantine source, and records an auditable media projection. The final transaction rechecks the post and consent state. Firestore media metadata and Storage writes remain denied to clients; Storage reads recheck current membership, child access, approved post state, and consent.
+
+Verification: 48 unit tests, 40 Firestore/Storage rules tests, focused media callable workflow passed (with 46 unrelated workflows skipped), lint, typecheck, Functions build/package, production build, and 26 operations desktop/mobile browser tests passed. The integration harness was corrected to start the Storage emulator and set `FIREBASE_STORAGE_EMULATOR_HOST`; no real bucket or ministry data was used. The first full run was stopped after it revealed the missing emulator isolation; the corrected focused run passed. This is local evidence only.
+
+Pending dependency chain is recorded in [pending-release-register.md](pending-release-register.md). PR #58 remains open and CI-blocked before runner assignment; the forms branch and media branch are not merged or deployed. Do not rerun GitHub Actions until the owner confirms account-level billing/usage state. Do not deploy or merge this slice while required CI is unavailable.
+
+Exact next task: review the media boundary and continue on a new child branch with community polls/resource sharing, then FCM registration lifecycle/preferences and controlled delivery receipts. Preserve SR-22 restrictions, current consent/access checks, synthetic-only data, and the no-real-bucket local harness.
+
 ## CI recovery and independent functional-completion checkpoint — 2026-12-11
 
 PR #58 (`feature/community-scheduled-publication`) remains open at `70a119c`, with `81922b2` as its prior commit. CI and Security attempts, including one rerun after GitHub reported Actions operational, failed in 1–2 seconds before any step executed; job metadata had no runner ID/name and the repository Actions policy is enabled with all actions allowed. The account-level usage endpoint requires an unavailable `user` scope, so allowance or billing exhaustion is not inferred. No workflow or application change was made to bypass the required gate, and no further identical reruns are justified. The prior deployed checkpoint remains `v0.10.8-forms-review-integration` / `build-2026-12-11-003`.

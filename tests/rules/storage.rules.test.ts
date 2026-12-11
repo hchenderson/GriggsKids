@@ -168,6 +168,24 @@ describe("private media storage rules", () => {
     }
   });
 
+  it("rechecks the media projection and photography consent on every processed-image read", async () => {
+    await seed();
+    const path = "organizations/org-a/community/approved-post/media-1/processed.webp";
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "organizations/org-a/children/child-1"), { status: "active", classroomId: "room-1" });
+      await setDoc(doc(context.firestore(), "organizations/org-a/children/child-1/access/parent-1"), { status: "active", recordViewAllowed: true, effectiveAt: null, expiresAt: null });
+      await setDoc(doc(context.firestore(), "organizations/org-a/formResponses/response-1"), { consentStatus: "active", consentExpiresAt: null });
+      await setDoc(doc(context.firestore(), "organizations/org-a/communityMedia/media-1"), { organizationId: "org-a", postId: "approved-post", childId: "child-1", consentResponseId: "response-1", status: "ready" });
+      await uploadBytes(ref(context.storage(), path), new Uint8Array([1, 2, 3]), { contentType: "image/webp" });
+    });
+    const storage = environment.authenticatedContext("parent-1", { email_verified: true }).storage();
+    await assertSucceeds(getBytes(ref(storage, path)));
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "organizations/org-a/formResponses/response-1"), { consentStatus: "revoked" }, { merge: true });
+    });
+    await assertFails(getBytes(ref(storage, path)));
+  });
+
   it("keeps incident evidence uploads closed until the inspection pipeline exists", async () => {
     await seed();
     const storage = environment

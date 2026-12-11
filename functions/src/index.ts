@@ -80,7 +80,8 @@ export {
   reviewCommunityPost,
   addCommunityComment,
   reactToCommunityPost,
-  saveNotificationPreferences
+  saveNotificationPreferences,
+  uploadCommunityMedia
 } from "./callable/community-communications.js";
 export {
   getFormsContext,

@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, isFirebaseConfigured } from "@/lib/firebase/client";
-import { addCommunityCommentCommand, createCommunityPostCommand, getCommunityFeedCommand, reactToCommunityPostCommand, reviewCommunityPostCommand, saveNotificationPreferencesCommand, type CommunityFeed } from "@/lib/firebase/commands";
+import { addCommunityCommentCommand, createCommunityPostCommand, getCommunityFeedCommand, reactToCommunityPostCommand, reviewCommunityPostCommand, saveNotificationPreferencesCommand, uploadCommunityMediaCommand, type CommunityFeed } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 function statusTone(status: string): "neutral" | "success" | "warning" | "danger" | "info" {
   if (status === "approved") return "success";
@@ -32,6 +33,8 @@ export function CommunityCenter() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [comment, setComment] = useState<Record<string, string>>({});
+  const [mediaChildId, setMediaChildId] = useState("");
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
 
   const refresh = useCallback(async () => {
     if (!organizationId || !isFirebaseConfigured()) { setLoading(false); return; }
@@ -70,6 +73,20 @@ export function CommunityCenter() {
     try { await saveNotificationPreferencesCommand({ organizationId, idempotencyKey: crypto.randomUUID(), expectedRevision: data.preferences.revision, preferences: { inAppEnabled: value, pushEnabled: value, emailEnabled: data.preferences.emailEnabled, quietHoursStart: data.preferences.quietHoursStart, quietHoursEnd: data.preferences.quietHoursEnd } }); setMessage("Notification preferences saved."); await refresh(); } catch { setError("Notification preferences changed elsewhere. Reload and try again."); } finally { setBusy(false); }
   }
 
+  async function uploadMedia() {
+    if (!organizationId || !mediaChildId || !mediaFile || !data?.viewer.administrator) return;
+    if (mediaFile.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(mediaFile.type)) { setError("Choose a JPEG, PNG, or WebP image no larger than 5 MB."); return; }
+    setBusy(true); setError(null); setMessage(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error("read_failed")); reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(mediaFile); });
+      const idempotencyKey = crypto.randomUUID();
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "upload_community_media", idempotencyKey, execute: (key) => uploadCommunityMediaCommand({ organizationId, postId: data.posts.find(({ post }) => post.status === "approved")?.post.id ?? "", childId: mediaChildId, idempotencyKey: key, contentType: mediaFile.type as "image/jpeg" | "image/png" | "image/webp", fileName: mediaFile.name, dataBase64: dataUrl }) });
+      if (outcome.status === "unknown") { setError("Media processing is still unknown. Review the operation before retrying with the same identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setMediaFile(null); setMessage("The image was validated, stripped of metadata, compressed, and added to the private media projection.");
+    } catch { setError("The image was not processed. Confirm an approved post, active photography consent, and administrator access."); } finally { setBusy(false); }
+  }
+
   if (!isFirebaseConfigured() || !organizationId) return <Card className="p-6 text-sm text-slate-600">Connect the isolated local emulator or staging Firebase environment to use the private community.</Card>;
   if (loading) return <Card className="p-6 text-sm text-slate-600">Loading authorized community posts…</Card>;
   const pending = data?.posts.filter(({ post }) => post.status === "pending") ?? [];
@@ -86,7 +103,7 @@ export function CommunityCenter() {
       <aside className="space-y-5">
         {data?.viewer.administrator ? <Card className="p-5"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-ocean-700" /><h2 className="font-extrabold">Moderation queue</h2></div><p className="mt-2 text-sm text-slate-500">{pending.length} pending post{pending.length === 1 ? "" : "s"} require review.</p><div className="mt-4 space-y-3">{pending.map(({ post }) => <div className="rounded-xl border border-slate-200 p-3" key={post.id}><p className="font-bold">{post.title}</p><p className="mt-1 line-clamp-2 text-sm text-slate-600">{post.body}</p><div className="mt-3 flex gap-2"><Button disabled={busy} onClick={() => void review(post.id, post.revision, "approve")} size="sm" variant="ocean"><Check className="size-4" />Approve</Button><Button disabled={busy} onClick={() => void review(post.id, post.revision, "reject")} size="sm" variant="ghost"><X className="size-4" />Reject</Button></div></div>)}</div></Card> : null}
         <Card className="p-5"><div className="flex items-center gap-2"><Bell className="size-5 text-ocean-700" /><h2 className="font-extrabold">Notification preferences</h2></div><p className="mt-2 text-sm text-slate-500">In-app and push preferences are stored per account. Delivery is not claimed until the approved provider integration is enabled.</p><Button className="mt-4 w-full" disabled={busy} onClick={() => void savePreferences(!data?.preferences.inAppEnabled)} variant="secondary">{data?.preferences.inAppEnabled ? "Pause in-app and push" : "Enable in-app and push"}</Button></Card>
-        <Card className="p-5"><div className="flex items-center gap-2 text-slate-500"><ThumbsUp className="size-4" /><p className="text-sm font-semibold">Media processing is intentionally unavailable until consent-aware quarantine, compression, and EXIF removal are deployed.</p></div></Card>
+        {data?.viewer.administrator ? <Card className="p-5"><div className="flex items-center gap-2"><ThumbsUp className="size-4 text-ocean-700" /><h2 className="font-extrabold">Private photo processing</h2></div><p className="mt-2 text-sm text-slate-500">Images are quarantined, validated, metadata-stripped, compressed, and retained only when active photography consent is present.</p><div className="mt-4 space-y-3"><label><span className="label">Child with active photography consent</span><select className="input" onChange={(event) => setMediaChildId(event.target.value)} value={mediaChildId}><option value="">Choose a child</option>{data.viewer.authorizedChildren.map((child) => <option key={child.id} value={child.id}>{child.preferredName}</option>)}</select></label><label><span className="label">Image</span><input accept="image/jpeg,image/png,image/webp" className="input" onChange={(event) => setMediaFile(event.target.files?.[0] ?? null)} type="file" /></label><Button className="w-full" disabled={busy || !mediaChildId || !mediaFile || !data.posts.some(({ post }) => post.status === "approved")} onClick={() => void uploadMedia()} variant="ocean">Process private image</Button></div></Card> : null}
       </aside>
     </div>
   </div>;
