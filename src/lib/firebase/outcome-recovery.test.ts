@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 import { executeWithOutcomeRecovery } from "./outcome-recovery";
@@ -6,7 +7,7 @@ describe("executeWithOutcomeRecovery", () => {
   const base = {
     organizationId: "org-synthetic",
     command: "transition_attendance" as const,
-    idempotencyKey: "3038dad0-7b55-41b0-adc5-81f654c7b083"
+    idempotencyKey: randomUUID()
   };
 
   it("returns the command result without a lookup after success", async () => {
