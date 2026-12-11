@@ -1,12 +1,12 @@
 # Phase III handoff
 
-## Functional completion phase — first integration slice — 2026-12-10
+## Functional completion phase — first integration slice — 2026-12-11
 
-Current working checkpoint follows `489cd1d` / `v0.10.5-planning-center-migration-rehearsal`; application changes in this slice are not yet released or deployed. The requirement-level gap register is [functional-completion-gap-register.md](functional-completion-gap-register.md).
+Current verified checkpoint is `60721e5` / `v0.10.6-functional-completion-recovery-migration`, merged through PR #54 and deployed as App Hosting rollout `build-2026-12-11-001`. The requirement-level gap register is [functional-completion-gap-register.md](functional-completion-gap-register.md).
 
-Implemented locally: an allowlisted `getOperationStatus` callable that is organization/path/command bound and readable only by the original active actor or an authorized administrator; a reusable `executeWithOutcomeRecovery` client helper that reports `confirmed`, `unknown`, or `rejected`; and synthetic Planning Center rehearsal execution with bounded resumable batches, provenance, revision checkpoints, idempotent operation records, and compensating rollback. Rehearsal records explicitly carry `authorizationGranted: false`; no family or authentication authority is created.
+Implemented and deployed: an allowlisted `getOperationStatus` callable that is organization/path/command bound and readable only by the original active actor or an authorized administrator; a reusable `executeWithOutcomeRecovery` client helper that reports `confirmed`, `unknown`, or `rejected`; and synthetic Planning Center rehearsal execution with bounded resumable batches, provenance, revision checkpoints, idempotent operation records, and compensating rollback. Rehearsal records explicitly carry `authorizationGranted: false`; no family or authentication authority is created.
 
-Verification so far: `npm run typecheck`, lint, app build, Functions build, 48 unit tests, 39 rules tests, 4 focused outcome-recovery tests, 45 callable emulator workflows, and 48 desktop/mobile browser/accessibility tests pass. The first integration attempt was blocked by sandbox localhost `EPERM`; the escalated isolated-emulator rerun passed. CI, PR, release tag, and staging deployment are still required.
+Verification: 48 unit tests, 39 rules tests, 4 focused outcome-recovery tests, 45 callable emulator workflows, and 48 desktop/mobile browser/accessibility tests pass, with lint, typecheck, app build, Functions build, and all required CI checks green. Rules/Storage/Functions deployed successfully; the single transient volunteer-function update was retried successfully. Staging `/sign-in` and `/migration` returned HTTP 200. This is route/build evidence, not authenticated role, App Check, or physical acceptance.
 
 Exact next task: adopt the common recovery helper in the highest-consequence connected operations, then complete targeted cross-module integration gaps (volunteer recurrence/reminders, consent-aware community publishing, forms/review linkage, reports, and branding surface propagation) in focused slices. Preserve synthetic-only data and all SR-22 restrictions. Do not begin kiosk, printing, events, or curriculum.
 

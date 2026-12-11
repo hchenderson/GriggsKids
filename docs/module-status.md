@@ -1,10 +1,10 @@
 # Module status
 
-## Functional completion phase — first integration slice — 2026-12-10
+## Functional completion phase — first integration slice — 2026-12-11
 
 The requirement-level assessment is recorded in [functional-completion-gap-register.md](functional-completion-gap-register.md). The first independently actionable gaps are now implemented on the working tree: `getOperationStatus` provides an allowlisted, organization-scoped recovery lookup for committed idempotent operations, and `executeWithOutcomeRecovery` returns confirmed, unknown, or rejected outcomes without treating a lost child-release response as success. The migration center now supports administrator-approved synthetic batch execution with revision checkpoints and compensating rollback records; rehearsal records are isolated and never create household, child, guardian, membership, or pickup authority.
 
-Targeted evidence is green: 45 callable emulator workflows, including operation-status authorization and migration batch/rollback, plus 4 outcome-recovery unit tests. The current full local checks also pass: 48 unit tests, 39 rules tests, 48 desktop/mobile browser and accessibility tests, lint, typecheck, app build, and Functions build. CI, a verified release, and staging deployment remain pending. The next implementation slice is adoption of the common recovery helper in consequential connected workflows, followed by volunteer recurrence/reminder integration and the remaining cross-module gaps. Kiosk, printing, events, and curriculum remain deferred.
+Targeted evidence is green: 45 callable emulator workflows, including operation-status authorization and migration batch/rollback, plus 4 outcome-recovery unit tests. The full local checks pass: 48 unit tests, 39 rules tests, 48 desktop/mobile browser and accessibility tests, lint, typecheck, app build, and Functions build. All required CI checks passed; release `v0.10.6-functional-completion-recovery-migration` is merged at `60721e5` and deployed as App Hosting rollout `build-2026-12-11-001`. The next implementation slice is adoption of the common recovery helper in consequential connected workflows, followed by volunteer recurrence/reminder integration and the remaining cross-module gaps. Kiosk, printing, events, and curriculum remain deferred.
 
 ## Planning Center migration — synthetic rehearsal released 2026-12-10
 

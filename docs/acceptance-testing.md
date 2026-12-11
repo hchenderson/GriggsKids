@@ -4,7 +4,7 @@ This is a synthetic-data acceptance guide for local development and Firebase sta
 
 ## Functional completion phase additions
 
-The latest 26 connected desktop/mobile browser tests supplement the earlier 42 preview browser/axe checks; they do not replace them. The preview suite remains the broad responsive/accessibility baseline, while connected tests exercise configured local/emulator data and authoritative callables. The current migration/recovery slice adds 45 callable emulator workflows and 4 focused client outcome-recovery unit tests; full browser and CI regression is still a release gate.
+The latest 26 connected desktop/mobile browser tests supplement the earlier 42 preview browser/axe checks; they do not replace them. The preview suite remains the broad responsive/accessibility baseline, while connected tests exercise configured local/emulator data and authoritative callables. The current migration/recovery slice adds 45 callable emulator workflows and 4 focused client outcome-recovery unit tests; the full 48-test browser suite and all required CI checks passed for `v0.10.6-functional-completion-recovery-migration` / App Hosting rollout `build-2026-12-11-001`.
 
 For a lost response in a consequential operation, retain the same idempotency key and use the bounded status lookup. A committed result may be shown only after the server confirms it. A missing result remains outcome-unknown and requires retry with the same key or administrative intervention; never announce a child release as successful from a timeout alone.
 

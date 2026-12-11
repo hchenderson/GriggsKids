@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## 2026-12-11 functional completion recovery and migration rehearsal release
+
+PR #54 merged as `60721e5`, tagged `v0.10.6-functional-completion-recovery-migration`, and deployed to the existing synthetic-only Firebase project. Firestore rules/indexes, Storage rules, and Functions deployed successfully; the one transient `respondToVolunteerAssignment` update was retried and completed successfully. App Hosting rollout `build-2026-12-11-001` reached `SUCCEEDED` from the exact merged commit. Non-sensitive staging HTTP smoke returned 200 for `/sign-in` and `/migration`. This release adds server-authorized operation-status recovery, explicit client outcome states, and resumable/compensating synthetic migration rehearsal. Authenticated role/App Check acceptance, provider/operator actions, physical acceptance, and production activation remain open.
+
 ## 2026-12-10 synthetic Planning Center migration rehearsal release
 
 PR #53 merged as `489cd1d`, tagged `v0.10.5-planning-center-migration-rehearsal`, and deployed to the existing synthetic-only Firebase project. Firestore rules/indexes, Storage rules, and Functions deployed successfully, including `previewMigration` and `reviewMigration`. App Hosting rollout `build-2026-12-10-004` reached `SUCCEEDED` from the exact merged commit; `/migration` returned a non-sensitive HTTP 200 smoke response. This release does not connect to Planning Center, import records, create access grants, or close any provider, App Check, operator, physical, or production gate.

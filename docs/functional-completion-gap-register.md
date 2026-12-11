@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint: working tree after `v0.10.5-planning-center-migration-rehearsal` (`489cd1d`). This register records requirement-level gaps found from the traceability matrix and implementation review. It is synthetic-only evidence; it does not close deployed, App Check, provider, policy, or physical acceptance gates.
+Checkpoint: `v0.10.6-functional-completion-recovery-migration` (`60721e5`, PR #54), deployed as App Hosting rollout `build-2026-12-11-001`. This register records requirement-level gaps found from the traceability matrix and implementation review. It is synthetic-only evidence; it does not close deployed-role, App Check, provider, policy, or physical acceptance gates.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |
