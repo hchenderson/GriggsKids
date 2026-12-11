@@ -3,7 +3,7 @@ import { getMessaging, isSupported, onMessage, onRegistered, register, unregiste
 import { getFirebaseServices } from "./client";
 import { registerNotificationDeviceCommand, unregisterNotificationDeviceCommand } from "./commands";
 
-const installationStorageKey = "griggs-kids:notification-installation";
+let installationIdForSession: string | null = null;
 
 function isLocalEmulator(): boolean {
   return process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
@@ -32,7 +32,7 @@ export async function registerWebPushDevice(organizationId: string): Promise<{ s
     let settled = false;
     const stop = onRegistered(context.messaging, (installationId) => {
       void registerNotificationDeviceCommand({ organizationId, installationId, platform: "web", permission: "granted", idempotencyKey: crypto.randomUUID() }).then((result) => {
-        sessionStorage.setItem(installationStorageKey, installationId);
+        installationIdForSession = installationId;
         settled = true;
         stop();
         resolve({ status: result.status === "active" ? "registered" : "denied", installationId });
@@ -43,7 +43,7 @@ export async function registerWebPushDevice(organizationId: string): Promise<{ s
 }
 
 export async function unregisterWebPushDevice(organizationId: string): Promise<void> {
-  const installationId = sessionStorage.getItem(installationStorageKey);
+  const installationId = installationIdForSession;
   const context = await messagingContext();
   let backendError: unknown;
   if (installationId) {
@@ -54,7 +54,7 @@ export async function unregisterWebPushDevice(organizationId: string): Promise<v
     }
   }
   if (context) await unregister(context.messaging).catch(() => undefined);
-  sessionStorage.removeItem(installationStorageKey);
+  installationIdForSession = null;
   if (backendError) throw backendError;
 }
 
