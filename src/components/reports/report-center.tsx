@@ -42,17 +42,18 @@ export function ReportCenter() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function exportCsv() {
+  async function exportReport(format: "csv" | "pdf") {
     if (!organizationId) return;
     setBusy(true); setError(null); setMessage(null);
     try {
-      const report = await exportReportCommand({ organizationId, fromDate, toDate, format: "csv", idempotencyKey: crypto.randomUUID() });
-      const blob = new Blob([report.content], { type: report.contentType });
+      const report = await exportReportCommand({ organizationId, fromDate, toDate, format, idempotencyKey: crypto.randomUUID() });
+      const content = format === "pdf" ? Uint8Array.from(atob(report.content), (character) => character.charCodeAt(0)) : report.content;
+      const blob = new Blob([content], { type: report.contentType });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = report.fileName; anchor.click();
       URL.revokeObjectURL(url);
-      setMessage("The bounded aggregate CSV was generated and recorded in the organization audit history.");
+      setMessage(`The bounded aggregate ${format.toUpperCase()} was generated and recorded in the organization audit history.`);
     } catch { setError("The report export was not generated. Confirm administrator export permission and try again."); }
     finally { setBusy(false); }
   }
@@ -63,7 +64,7 @@ export function ReportCenter() {
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3"><FileBarChart className="mt-1 size-5 text-ocean-700" /><div><h2 className="font-extrabold">Reconciled organization reporting</h2><p className="mt-1 text-sm text-slate-500">Aggregates are calculated from authoritative attendance, volunteer, form, and community records. Child-level records are not included in exports.</p></div></div>
-        <Button disabled={busy || !context} onClick={() => void exportCsv()} variant="secondary"><Download aria-hidden="true" className="size-4" />Export CSV</Button>
+        <div className="flex flex-wrap gap-2"><Button disabled={busy || !context} onClick={() => void exportReport("csv")} variant="secondary"><Download aria-hidden="true" className="size-4" />Export CSV</Button><Button disabled={busy || !context} onClick={() => void exportReport("pdf")} variant="secondary"><Download aria-hidden="true" className="size-4" />Export PDF</Button></div>
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-3"><label><span className="label">From</span><input className="input" onChange={(event) => setFromDate(event.target.value)} type="date" value={fromDate} /></label><label><span className="label">To</span><input className="input" onChange={(event) => setToDate(event.target.value)} type="date" value={toDate} /></label><div className="flex items-end"><Button className="w-full" disabled={loading || fromDate > toDate} onClick={() => void refresh()} variant="ocean">Refresh report</Button></div></div>
     </Card>

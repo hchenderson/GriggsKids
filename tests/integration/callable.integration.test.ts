@@ -2646,9 +2646,14 @@ describe("callable safeguarding workflows", () => {
     expect(exported).toMatchObject({ fileName: "griggs-kids-report-2026-12-01-2026-12-31.csv", alreadyExported: false });
     expect(exported.content).toContain("Physical attendance records,2");
     expect(exported.content).not.toContain("child-reporting");
+    const pdf = await owner.call<{ fileName: string; contentType: string; content: string }>("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31", format: "pdf", idempotencyKey: randomUUID() });
+    expect(pdf).toMatchObject({ fileName: "griggs-kids-report-2026-12-01-2026-12-31.pdf", contentType: "application/pdf" });
+    expect(Buffer.from(pdf.content, "base64").subarray(0, 8).toString("ascii")).toBe("%PDF-1.4");
     await expect(owner.call("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-30", format: "csv", idempotencyKey: exportKey })).rejects.toMatchObject({ code: "functions/already-exists" });
     await expect(owner.call("getReportingContext", { organizationId: otherOrganizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
-    expect((await organizationRef.collection("auditLogs").where("action", "==", "report_exported").get()).size).toBe(1);
+    const reportAudits = await organizationRef.collection("auditLogs").where("action", "==", "report_exported").get();
+    expect(reportAudits.size).toBe(2);
+    expect(reportAudits.docs.map((audit) => audit.get("format")).sort()).toEqual(["csv", "pdf"]);
   });
 
   it("previews synthetic migrations without creating access or imported family records", async () => {
