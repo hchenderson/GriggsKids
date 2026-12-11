@@ -2,7 +2,7 @@
 
 ## Public community engagement checkpoint — 2026-12-11
 
-The public repository transition is complete. PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and the Firebase backend deployment succeeded; App Hosting rollout `build-2026-12-11-006` succeeded. Notification registration is merged at `e1ba283` / `v0.10.13-notification-registration`, with explicit browser permission, account-scoped installation records, service-worker handling, and session cleanup; its backend deployment completed and rollout `build-2026-12-11-007` is queued. The current reporting branch `feature/reporting-pdf-export` is locally checkpointed at `039b107` with administrator-authorized idempotent CSV/PDF aggregate exports. External FCM/email delivery, physical delivery, provider acceptance, App Check, and production gates remain open.
+The public repository transition is complete. PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and the Firebase backend deployment succeeded; App Hosting rollout `build-2026-12-11-006` succeeded. Notification registration is merged at `e1ba283` / `v0.10.13-notification-registration`, with explicit browser permission, account-scoped installation records, service-worker handling, and session cleanup; its backend deployment and rollout `build-2026-12-11-007` succeeded. Reporting PDF export is merged at `317e0a1` / `v0.10.14-reporting-pdf`; Functions deployment succeeded and rollout `build-2026-12-11-008` is queued. External FCM/email delivery, physical delivery, provider acceptance, App Check, and production gates remain open.
 
 ## Functional completion continuation — protected community media 2026-12-11
 
