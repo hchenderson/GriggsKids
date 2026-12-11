@@ -47,6 +47,9 @@ import type {
   ReviewCommunityPostInput,
   SaveNotificationPreferencesInput,
   UploadCommunityMediaInput
+  ,RegisterNotificationDeviceInput
+  ,UnregisterNotificationDeviceInput
+  ,GetNotificationContextInput
   ,GetFormsContextInput
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
@@ -558,6 +561,21 @@ export async function saveNotificationPreferencesCommand(input: SaveNotification
 export async function uploadCommunityMediaCommand(input: UploadCommunityMediaInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<UploadCommunityMediaInput, { mediaId: string; postId: string; status: string; storagePath?: string; thumbnailPath?: string; alreadyProcessed: boolean }>(functions, "uploadCommunityMedia")(input)).data;
+}
+
+export async function registerNotificationDeviceCommand(input: RegisterNotificationDeviceInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RegisterNotificationDeviceInput, { installationId: string; status: string; alreadyRegistered: boolean }>(functions, "registerNotificationDevice")(input)).data;
+}
+
+export async function unregisterNotificationDeviceCommand(input: UnregisterNotificationDeviceInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<UnregisterNotificationDeviceInput, { installationId: string; status: string; alreadyUnregistered: boolean }>(functions, "unregisterNotificationDevice")(input)).data;
+}
+
+export async function getNotificationContextCommand(input: GetNotificationContextInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetNotificationContextInput, { preferences: import("@griggs-kids/domain").NotificationPreferences; devices: Array<{ installationId: string; platform: string; permission: string; status: string; updatedAt: string | null }> }>(functions, "getNotificationContext")(input)).data;
 }
 
 export type FormsContext = {

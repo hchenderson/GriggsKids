@@ -6,13 +6,13 @@ Repository `hchenderson/GriggsKids` is now public with main protection requiring
 
 PR #58 merged as `3dbbc03`, PR #59 merged as `3a09d53`, and PR #60 merged as `beda3ab`; their required checks passed, including CodeQL on the public repository. Release `v0.10.11-community-media-consent` is tagged. Backend rules/indexes/Storage/Functions deployment completed; App Hosting rollout `build-2026-12-11-005` is queued.
 
-Exact next task: finish `feature/community-polls-resources`, open its focused PR after local verification, then continue with FCM registration lifecycle and simulated delivery receipts. All production, App Check, physical, provider, and real-delivery gates remain open.
+PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. The matching App Hosting rollout was started for the exact merged commit. Exact next task: implement FCM registration lifecycle, notification preferences/recipient authorization, simulated delivery receipts, bounded retries, and safe deep links using the existing notification abstractions. Consult current official Firebase documentation before touching browser/service-worker messaging. Keep real external delivery gated.
 
 ## Community polls and resource sharing — recoverable local checkpoint — 2026-12-11
 
-Current branch: `feature/community-polls-resources`, based on merged main `beda3ab` / `v0.10.11-community-media-consent`. New callable operations provide private poll responses and aggregate projections, organization/classroom-aware external resource projections, administrator publication/archival, idempotency, audit records, and direct-write-denied Firestore boundaries. The connected `/community` interface supports poll creation/voting and safe external resource publication.
+PR #62 is merged at `d92d9c5`, tagged `v0.10.12-community-polls-resources`, and deployed to Firebase staging. The new callable operations provide private poll responses and aggregate projections, organization/classroom-aware external resource projections, administrator publication/archival, idempotency, audit records, and direct-write-denied Firestore boundaries. The connected `/community` interface supports poll creation/voting and safe external resource publication.
 
-Verification: focused callable integration passed 1 selected workflow with 46 unrelated workflows skipped; 40 rules tests, lint, typecheck, Functions build/package, and production build passed. The focused workflow ran against the isolated demo project with Auth, Firestore, Functions, and Storage emulators. No PR, merge, deployment, or physical/provider acceptance exists for this branch yet.
+Verification: focused callable integration passed 1 selected workflow with 46 unrelated workflows skipped; 40 rules tests, lint, typecheck, Functions build/package, production build, and 26 desktop/mobile operations browser tests passed. The focused workflow ran against the isolated demo project with Auth, Firestore, Functions, and Storage emulators. No physical FCM delivery or provider acceptance is claimed.
 
 ## Public repository transition checkpoint — 2026-12-11
 

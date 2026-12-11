@@ -1,6 +1,28 @@
 const CACHE_NAME = "griggs-kids-shell-v1";
 const OFFLINE_URL = "/offline";
 
+const firebaseConfig = (() => {
+  const params = new URL(self.location.href).searchParams;
+  const values = Object.fromEntries(["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"].map((key) => [key, params.get(key) || ""]));
+  return Object.values(values).every(Boolean) ? values : null;
+})();
+
+if (firebaseConfig) {
+  importScripts("https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js", "https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-compat.js");
+  firebase.initializeApp(firebaseConfig);
+  const messaging = firebase.messaging();
+  messaging.onBackgroundMessage(() => {
+    self.registration.showNotification("Griggs Kids", { body: "A new ministry update is available.", icon: "/icon.svg", tag: "griggs-kids-update" });
+  });
+  self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((client) => "focus" in client);
+      return existing ? existing.focus() : self.clients.openWindow("/");
+    }));
+  });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([OFFLINE_URL, "/icon.svg"])));
   self.skipWaiting();

@@ -335,6 +335,11 @@ service cloud.firestore {
         allow list, write: if false;
       }
 
+      match /notificationDevices/{installationId} {
+        // Registration identities are server-managed; callable projections expose metadata only.
+        allow read, write: if false;
+      }
+
       match /events/{eventId} {
         allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
         allow write: if false;
