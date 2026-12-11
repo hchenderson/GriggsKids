@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## CI recovery and independent functional-completion checkpoint — 2026-12-11
+
+PR #58 (`feature/community-scheduled-publication`) remains open at `70a119c`, with `81922b2` as its prior commit. CI and Security attempts, including one rerun after GitHub reported Actions operational, failed in 1–2 seconds before any step executed; job metadata had no runner ID/name and the repository Actions policy is enabled with all actions allowed. The account-level usage endpoint requires an unavailable `user` scope, so allowance or billing exhaustion is not inferred. No workflow or application change was made to bypass the required gate, and no further identical reruns are justified. The prior deployed checkpoint remains `v0.10.8-forms-review-integration` / `build-2026-12-11-003`.
+
+Independent work is isolated on `feature/forms-revocation-family-verification` from `origin/main` at `6fdb94a`; it does not include the unmerged scheduled-publication commits. This branch adds consent revocation, expiration and renewal state, immutable response history, photography consent categorization, bounded in-app renewal reminders, configurable guardian-scoped family verification, completion history, and reviewed contact/low-risk child requests through `familyChangeRequests`. Medical, allergy, emergency-contact, guardian, custody, caregiver, pickup, and photography authority changes remain specialized or external.
+
+Local evidence on the independent branch: 46 synthetic callable workflows, 48 unit tests, 39 rules tests, 48 desktop/mobile browser/accessibility tests, typecheck, lint, Functions build/package, and production build pass. No deployment, staging-role acceptance, App Check acceptance, provider delivery, or real records are claimed. Exact next task: keep PR #58 pending until an operator verifies the Actions provisioning/billing condition, then run its required checks once; separately review and merge the independent forms/family branch only through normal CI and release authorization.
+
 ## Functional completion phase — recovery and volunteer recurrence — 2026-12-11
 
 Current checkpoint is `main` at `2a7f094`, merged through PR #55 and tagged `v0.10.7-recovery-volunteer-recurrence`. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED`. The requirement-level gap register is [functional-completion-gap-register.md](functional-completion-gap-register.md).

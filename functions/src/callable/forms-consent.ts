@@ -1,6 +1,7 @@
 import {
   FormVersionSchema,
   GetFormsContextInputSchema,
+  RevokeFormConsentInputSchema,
   SaveFormVersionInputSchema,
   SubmitFormResponseInputSchema,
   type FormVersion
@@ -23,11 +24,17 @@ function asIso(value: unknown): string | null {
 function projectVersion(snapshot: DocumentSnapshot): FormVersion | null {
   const data = snapshot.data();
   if (!data) return null;
+  const optional = {
+    ...(data.consentCategory !== undefined ? { consentCategory: data.consentCategory } : {}),
+    ...(data.expiresAt !== undefined ? { expiresAt: asIso(data.expiresAt) } : {}),
+    ...(data.renewalIntervalDays !== undefined ? { renewalIntervalDays: data.renewalIntervalDays } : {})
+  };
   const parsed = FormVersionSchema.safeParse({
     ...data,
     formId: String(data.formId ?? snapshot.ref.parent.parent?.id ?? ""),
     versionId: snapshot.id,
-    publishedAt: asIso(data.publishedAt)
+    publishedAt: asIso(data.publishedAt),
+    ...optional
   });
   return parsed.success ? parsed.data : null;
 }
@@ -44,6 +51,12 @@ function validateAnswers(version: FormVersion, answers: Record<string, string | 
     if ((field.type === "yes_no" || field.type === "acknowledgment") && typeof value !== "boolean") throw new HttpsError("invalid-argument", "Boolean form answers are invalid.");
     if (field.type !== "yes_no" && field.type !== "acknowledgment" && typeof value !== "string") throw new HttpsError("invalid-argument", "Text form answers are invalid.");
   }
+}
+
+function hasActiveConsent(snapshot: DocumentSnapshot): boolean {
+  if (!snapshot.exists || String(snapshot.get("consentStatus") ?? "active") !== "active") return false;
+  const expiresAt = snapshot.get("consentExpiresAt");
+  return !(expiresAt instanceof Timestamp) || expiresAt.toMillis() > Date.now();
 }
 
 async function hasActiveChildConsent(transaction: Transaction, organizationRef: DocumentReference, childId: string, uid: string): Promise<boolean> {
@@ -91,6 +104,13 @@ export const getFormsContext = onCall(callableOptions, async (request) => {
   const responses = responseSnapshots.docs.map((response) => {
     const householdId = (response.get("householdId") as string | null) ?? null;
     const childId = (response.get("childId") as string | null) ?? null;
+    const storedConsentStatus = String(response.get("consentStatus") ?? "active");
+    const consentExpiresAt = response.get("consentExpiresAt");
+    const consentStatus = storedConsentStatus === "revoked"
+      ? "revoked"
+      : consentExpiresAt instanceof Timestamp && consentExpiresAt.toMillis() <= Date.now()
+        ? "expired"
+        : "active";
     return {
       id: response.id,
       formId: String(response.get("formId")),
@@ -102,6 +122,9 @@ export const getFormsContext = onCall(callableOptions, async (request) => {
       respondentUserId: administrator ? String(response.get("respondentUserId") ?? "") : undefined,
       answers: administrator ? (response.get("answers") as Record<string, string | boolean | null> ?? {}) : undefined,
       submittedAt: asIso(response.get("submittedAt")),
+      consentStatus,
+      consentExpiresAt: asIso(consentExpiresAt),
+      revokedAt: asIso(response.get("revokedAt")),
       status: "submitted" as const
     };
   });
@@ -140,8 +163,22 @@ export const saveFormVersion = onCall(callableOptions, async (request) => {
     const currentRevision = Number(current.get("revision") ?? 0);
     if (input.expectedRevision !== undefined && input.expectedRevision !== currentRevision) throw new HttpsError("aborted", "The form changed. Reload before saving.");
     const versionId = `v${currentRevision + 1}`;
-    const version = { organizationId: input.organizationId, formId, versionId, ...input.form, status: input.form.publish ? "published" : "draft", revision: currentRevision + 1, publishedAt: input.form.publish ? FieldValue.serverTimestamp() : null };
-    const validation = FormVersionSchema.safeParse({ ...version, publishedAt: input.form.publish ? new Date().toISOString() : null });
+    const { publish, expiresAt, renewalIntervalDays, consentCategory, ...formFields } = input.form;
+    const expiration = expiresAt ? new Date(expiresAt) : null;
+    if (publish && expiration && expiration.getTime() <= Date.now()) throw new HttpsError("invalid-argument", "A published form expiration must be in the future.");
+    const version = {
+      organizationId: input.organizationId,
+      formId,
+      versionId,
+      ...formFields,
+      status: publish ? "published" : "draft",
+      revision: currentRevision + 1,
+      publishedAt: publish ? FieldValue.serverTimestamp() : null,
+      ...(consentCategory !== undefined ? { consentCategory } : {}),
+      ...(expiresAt !== undefined ? { expiresAt: expiration ? Timestamp.fromDate(expiration) : null } : {}),
+      ...(renewalIntervalDays !== undefined ? { renewalIntervalDays } : {})
+    };
+    const validation = FormVersionSchema.safeParse({ ...version, publishedAt: input.form.publish ? new Date().toISOString() : null, ...(expiresAt !== undefined ? { expiresAt: expiration?.toISOString() ?? null } : {}) });
     if (!validation.success) throw new HttpsError("invalid-argument", "Form version details are invalid.");
     const result = { formId, versionId, status: version.status, revision: currentRevision + 1, alreadySaved: false };
     const now = FieldValue.serverTimestamp();
@@ -174,6 +211,7 @@ export const submitFormResponse = onCall(callableOptions, async (request) => {
     const versionSnapshot = await transaction.get(organizationRef.collection("forms").doc(input.formId).collection("versions").doc(input.versionId));
     const version = projectVersion(versionSnapshot);
     if (!version || version.status !== "published" || version.audience !== "parent") throw new HttpsError("failed-precondition", "This form version is not available for responses.");
+    if (version.expiresAt && new Date(version.expiresAt).getTime() <= Date.now()) throw new HttpsError("failed-precondition", "This form version has expired and requires renewal.");
     if (version.subject === "child") {
       if (!input.childId || !(await hasActiveChildConsent(transaction, organizationRef, input.childId, uid))) throw new HttpsError("permission-denied", "This account is not authorized to complete this child form.");
     } else if (!input.householdId) {
@@ -184,12 +222,62 @@ export const submitFormResponse = onCall(callableOptions, async (request) => {
     }
     validateAnswers(version, input.answers);
     const existingResponse = await transaction.get(responseRef);
-    if (existingResponse.exists) return { responseId, status: "submitted", alreadySubmitted: true };
+    let activeResponse = existingResponse;
+    if (!hasActiveConsent(existingResponse)) {
+      const historical = await transaction.get(organizationRef.collection("formResponses")
+        .where("formId", "==", input.formId)
+        .where("versionId", "==", input.versionId)
+        .where("respondentUserId", "==", uid)
+        .limit(50));
+      activeResponse = historical.docs.find((candidate) => candidate.get("childId") === input.childId && candidate.get("householdId") === input.householdId && hasActiveConsent(candidate)) ?? existingResponse;
+    }
+    if (hasActiveConsent(activeResponse)) return { responseId: activeResponse.id, status: "submitted", alreadySubmitted: true };
+    const newResponseId = activeResponse.exists ? `response-${input.idempotencyKey}` : responseId;
+    const newResponseRef = organizationRef.collection("formResponses").doc(newResponseId);
+    const submittedAt = Timestamp.now();
+    const renewalAt = version.renewalIntervalDays ? new Date(submittedAt.toMillis() + version.renewalIntervalDays * 86_400_000) : null;
+    const formExpiresAt = version.expiresAt ? new Date(version.expiresAt) : null;
+    const consentExpiresAt = renewalAt && formExpiresAt ? new Date(Math.min(renewalAt.getTime(), formExpiresAt.getTime())) : renewalAt ?? formExpiresAt;
     const now = FieldValue.serverTimestamp();
-    const result = { responseId, status: "submitted", alreadySubmitted: false };
-    transaction.create(responseRef, { organizationId: input.organizationId, formId: input.formId, versionId: input.versionId, respondentUserId: uid, householdId: input.householdId, childId: input.childId, answers: input.answers, status: "submitted", submittedAt: now, revision: 1 });
+    const result = { responseId: newResponseId, status: "submitted", alreadySubmitted: false };
+    transaction.create(newResponseRef, { organizationId: input.organizationId, formId: input.formId, versionId: input.versionId, respondentUserId: uid, householdId: input.householdId, childId: input.childId, answers: input.answers, status: "submitted", consentStatus: "active", consentExpiresAt, submittedAt: now, revision: 1 });
     transaction.create(operationRef, { organizationId: input.organizationId, actorId: uid, command, requestHash: hash, result, createdAt: now });
-    transaction.create(organizationRef.collection("auditLogs").doc(`form-response-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "forms", action: "form_response_submitted", actorId: uid, targetType: "form_response", targetId: responseId, formId: input.formId, versionId: input.versionId, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`form-response-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "forms", action: "form_response_submitted", actorId: uid, targetType: "form_response", targetId: newResponseId, formId: input.formId, versionId: input.versionId, consentCategory: version.consentCategory ?? "general", createdAt: now });
+    return result;
+  });
+});
+
+export const revokeFormConsent = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = RevokeFormConsentInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Consent revocation details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const operationRef = organizationRef.collection("formOperations").doc(input.idempotencyKey);
+  const command = "revoke_form_consent";
+  const hash = requestHash(uid, command, input);
+  return db.runTransaction(async (transaction) => {
+    const existingOperation = await transaction.get(operationRef);
+    if (existingOperation.exists) {
+      assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: hash });
+      return existingOperation.get("result") as Record<string, unknown>;
+    }
+    const responseRef = organizationRef.collection("formResponses").doc(input.responseId);
+    const response = await transaction.get(responseRef);
+    if (!response.exists || response.get("status") !== "submitted") throw new HttpsError("not-found", "The form response was not found.");
+    const membership = await transaction.get(organizationRef.collection("members").doc(uid));
+    const roles = (membership.get("roles") as unknown[]) ?? [];
+    const administrator = membership.exists && membership.get("status") === "active" && roles.some((role) => role === "organization_owner" || role === "ministry_admin");
+    if (response.get("respondentUserId") !== uid && !administrator) throw new HttpsError("permission-denied", "Only the respondent or an authorized administrator may revoke this consent.");
+    const alreadyRevoked = response.get("consentStatus") === "revoked";
+    const now = FieldValue.serverTimestamp();
+    if (!alreadyRevoked) transaction.update(responseRef, { consentStatus: "revoked", revokedAt: now, revokedBy: uid, revocationReason: input.reason });
+    transaction.set(organizationRef.collection("consentRevocations").doc(input.responseId), { organizationId: input.organizationId, responseId: input.responseId, revokedBy: uid, reason: input.reason, revokedAt: now }, { merge: true });
+    const result = { responseId: input.responseId, status: "revoked", alreadyRevoked };
+    transaction.create(operationRef, { organizationId: input.organizationId, actorId: uid, command, requestHash: hash, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`form-consent-revoke-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "forms", action: "form_consent_revoked", actorId: uid, targetType: "form_response", targetId: input.responseId, createdAt: now });
     return result;
   });
 });

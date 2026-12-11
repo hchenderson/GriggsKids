@@ -1,5 +1,11 @@
 # Module status
 
+## CI recovery and forms/family verification — independent checkpoint 2026-12-11
+
+PR #58 remains open at `70a119c`; its required CI/Security jobs fail before steps with no provisioned runner. One rerun after the public Actions status returned operational reproduced the same pre-step failure. Repository Actions settings are enabled; account-level usage/billing state is not observable under the current read scope and is not inferred. The prior deployed release remains `v0.10.8-forms-review-integration` / `build-2026-12-11-003`.
+
+The recoverable branch `feature/forms-revocation-family-verification` is based on `origin/main` at `6fdb94a` and remains unmerged. It implements consent revocation/expiration/renewal history, immutable form response evidence, photography consent categorization, bounded renewal reminders, and legal-guardian-scoped annual family verification with admin-tracked completion and reviewed family change requests. Local evidence passes: 46 callable workflows, 48 unit, 39 rules, 48 browser/accessibility, typecheck, lint, Functions build, and production build. Provider delivery, deployed role/App Check, physical acceptance, real records, and normal CI/release gates remain open.
+
 ## Functional completion phase — recovery and volunteer recurrence — 2026-12-11
 
 The requirement-level assessment is recorded in [functional-completion-gap-register.md](functional-completion-gap-register.md). The current functional slice adopts `executeWithOutcomeRecovery` across live attendance, pickup, corrections, family approvals, forms, migration, and volunteer actions. It also adds duplicate-safe recurring volunteer schedule generation and deterministic synthetic in-app reminder records through the existing maintenance schedule. The migration rehearsal remains isolated and never creates household, child, guardian, membership, or pickup authority.

@@ -85,6 +85,65 @@ async function processVolunteerReminders(): Promise<number> {
   return created;
 }
 
+async function processFormConsentReminders(): Promise<number> {
+  const db = getFirestore();
+  const now = Date.now();
+  const reminderHorizon = now + 30 * 86_400_000;
+  let created = 0;
+  const responses = await db.collectionGroup("formResponses").where("consentStatus", "==", "active").limit(200).get();
+  for (const response of responses.docs) {
+    const expiresAt = response.get("consentExpiresAt");
+    const recipientId = String(response.get("respondentUserId") ?? "");
+    const organizationRef = response.ref.parent.parent;
+    if (!(expiresAt instanceof Timestamp) || !recipientId || !organizationRef || expiresAt.toMillis() > reminderHorizon) continue;
+    if (expiresAt.toMillis() <= now) await response.ref.update({ consentStatus: "expired", expiredAt: FieldValue.serverTimestamp() });
+    await organizationRef.collection("familyNotifications").doc(`form-consent-renewal-${response.id}`).set({
+      organizationId: organizationRef.id,
+      recipientId,
+      type: "form_consent_renewal",
+      responseId: response.id,
+      title: "Consent renewal needed",
+      body: expiresAt.toMillis() <= now ? "A consent response has expired and requires review." : "A consent response will need renewal soon.",
+      status: "unread",
+      delivery: "in_app",
+      dedupeKey: `form-consent-renewal:${response.id}`,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    created += 1;
+  }
+  return created;
+}
+
+async function processFamilyVerificationReminders(): Promise<number> {
+  const db = getFirestore();
+  const now = Date.now();
+  const reminderHorizon = now + 30 * 86_400_000;
+  let created = 0;
+  const verifications = await db.collectionGroup("familyVerifications").where("status", "==", "completed").limit(200).get();
+  for (const verification of verifications.docs) {
+    const due = verification.get("dueAt");
+    const recipientId = String(verification.get("reviewerUserId") ?? "");
+    const organizationRef = verification.ref.parent.parent;
+    if (!(due instanceof Timestamp) || !recipientId || !organizationRef || due.toMillis() > reminderHorizon) continue;
+    await organizationRef.collection("familyNotifications").doc(`family-verification-${verification.id}`).set({
+      organizationId: organizationRef.id,
+      recipientId,
+      type: "family_verification_due",
+      verificationId: verification.id,
+      title: "Family information verification due",
+      body: due.toMillis() <= now ? "Review your family information and submit the annual verification." : "Annual family information verification is due soon.",
+      status: "unread",
+      delivery: "in_app",
+      dedupeKey: `family-verification:${verification.id}`,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    created += 1;
+  }
+  return created;
+}
+
 async function activateDueServices() {
   const db = getFirestore();
   const now = Timestamp.now();
@@ -128,6 +187,8 @@ export const expirePickupCredentials = onSchedule(
     const db = getFirestore();
     const activated = await activateDueServices();
     const volunteerReminders = await processVolunteerReminders();
+    const formConsentReminders = await processFormConsentReminders();
+    const familyVerificationReminders = await processFamilyVerificationReminders();
     const expired = await db
       .collectionGroup("pickupCredentials")
       .where("expiresAt", "<=", Timestamp.now())
@@ -136,7 +197,7 @@ export const expirePickupCredentials = onSchedule(
       .get();
 
     if (expired.empty) {
-      if (activated > 0 || volunteerReminders > 0) logger.info("Scheduled services and volunteer reminders processed", { activated, volunteerReminders });
+      if (activated > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0) logger.info("Scheduled services and renewal reminders processed", { activated, volunteerReminders, formConsentReminders, familyVerificationReminders });
       return;
     }
 
@@ -148,6 +209,6 @@ export const expirePickupCredentials = onSchedule(
       });
     }
     await batch.commit();
-    logger.info("Scheduled services, volunteer reminders, and expired pickup credentials processed", { activated, volunteerReminders, revokedCredentials: expired.size });
+    logger.info("Scheduled services, renewal reminders, and expired pickup credentials processed", { activated, volunteerReminders, formConsentReminders, familyVerificationReminders, revokedCredentials: expired.size });
   }
 );

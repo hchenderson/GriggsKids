@@ -45,6 +45,10 @@ import type {
   ,GetFormsContextInput
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
+  ,RevokeFormConsentInput
+  ,SaveFamilyVerificationPolicyInput
+  ,CompleteFamilyVerificationInput
+  ,GetFamilyVerificationContextInput
   ,ExportReportInput
   ,PreviewMigrationInput
   ,ReviewMigrationInput
@@ -527,7 +531,7 @@ export async function saveNotificationPreferencesCommand(input: SaveNotification
 
 export type FormsContext = {
   forms: import("@griggs-kids/domain").FormVersion[];
-  responses: Array<{ id: string; formId: string; versionId: string; formTitle: string; householdId: string | null; childId: string | null; targetLabel: string; respondentUserId?: string; answers?: Record<string, string | boolean | null>; submittedAt: string | null; status: "submitted" }>;
+  responses: Array<{ id: string; formId: string; versionId: string; formTitle: string; householdId: string | null; childId: string | null; targetLabel: string; respondentUserId?: string; answers?: Record<string, string | boolean | null>; submittedAt: string | null; consentStatus: "active" | "revoked" | "expired"; consentExpiresAt: string | null; revokedAt: string | null; status: "submitted" }>;
   targets: { households: Array<{ id: string; displayName: string }>; children: Array<{ id: string; preferredName: string }> };
   viewer: { administrator: boolean; userId: string };
 };
@@ -545,6 +549,33 @@ export async function saveFormVersionCommand(input: SaveFormVersionInput) {
 export async function submitFormResponseCommand(input: SubmitFormResponseInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SubmitFormResponseInput, { responseId: string; status: string; alreadySubmitted: boolean }>(functions, "submitFormResponse")(input)).data;
+}
+
+export async function revokeFormConsentCommand(input: RevokeFormConsentInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RevokeFormConsentInput, { responseId: string; status: string; alreadyRevoked: boolean }>(functions, "revokeFormConsent")(input)).data;
+}
+
+export type FamilyVerificationContext = {
+  policy: { enabled: boolean; verificationIntervalDays: number; reminderLeadDays: number; revision: number };
+  targets: Array<{ id: string; kind: "household" | "child"; label: string; dueAt: string | null; lastVerifiedAt: string | null; status: "due" | "current" | "disabled" }>;
+  recent: Array<{ id: string; reviewerUserId: string; householdId: string; childIds: string[]; reviewedSections: string[]; verifiedAt: string | null }>;
+  viewer: { administrator: boolean; userId: string };
+};
+
+export async function getFamilyVerificationContextCommand(input: GetFamilyVerificationContextInput): Promise<FamilyVerificationContext> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetFamilyVerificationContextInput, FamilyVerificationContext>(functions, "getFamilyVerificationContext")(input)).data;
+}
+
+export async function saveFamilyVerificationPolicyCommand(input: SaveFamilyVerificationPolicyInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveFamilyVerificationPolicyInput, { revision: number; verificationIntervalDays: number; reminderLeadDays: number; enabled: boolean; alreadySaved: boolean }>(functions, "saveFamilyVerificationPolicy")(input)).data;
+}
+
+export async function completeFamilyVerificationCommand(input: CompleteFamilyVerificationInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<CompleteFamilyVerificationInput, { verificationId: string; status: string; dueAt: string; requestIds: string[]; alreadyCompleted: boolean }>(functions, "completeFamilyVerification")(input)).data;
 }
 
 export type ReportingContext = {
