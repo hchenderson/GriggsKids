@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Public transition and integration checkpoint — 2026-12-11
+
+Repository `hchenderson/GriggsKids` is now public with main protection requiring pull requests, the six existing CI/Security checks, conversation resolution, and no force pushes or branch deletion. Vulnerability alerts, Dependabot security updates, secret scanning/push protection, and public CodeQL workflow are enabled. The intentional Firebase browser API-key alert was classified as a false positive without changing Firebase configuration. SR-22 remains open and no protected Auth material was accessed.
+
+PR #58 merged as `3dbbc03`, tagged `v0.10.9-community-scheduled-publication`, and its six required checks passed after hosted runners became available. Backend rules/indexes/Storage/Functions deployment completed; App Hosting rollout `build-2026-12-11-004` is queued. PR #59 is open from `feature/forms-revocation-family-verification` at `4786b2f` after a non-rewriting merge of current main; all six checks are executing. The dependent media branch is being updated with current main and remains unmerged.
+
+Exact next task: finish the media-branch merge resolution, open its protected-media PR, run required checks, then release/deploy it only if green. Continue with polls/resources and notification registration afterward. All production, App Check, physical, provider, and real-delivery gates remain open.
+
 ## Public repository transition checkpoint — 2026-12-11
 
 The focused publication audit is recorded in [public-release-audit.md](public-release-audit.md). Current branch is `feature/community-media-quarantine` at `a02c0a8`, with a clean working tree before this checkpoint. The audit found no tracked or retained-artifact credentials or real ministry records in the accessible surface; public Firebase browser identifiers and the public VAPID key are intentional. Contributor identity metadata in Git history is an owner-visible disclosure item, not a credential. SR-22 restrictions remain in force and its raw evidence was not inspected or published.

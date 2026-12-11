@@ -1,4 +1,4 @@
-import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
@@ -176,6 +176,31 @@ async function activateDueServices() {
   return activated;
 }
 
+export async function publishDueCommunityPosts(now = Timestamp.now(), database?: Firestore): Promise<number> {
+  const db = database ?? getFirestore();
+  const candidates = await db.collectionGroup("communityPosts").where("status", "==", "scheduled").limit(200).get();
+  let published = 0;
+  for (const candidate of candidates.docs) {
+    const scheduledAt = candidate.get("scheduledAt");
+    if (!(scheduledAt instanceof Timestamp) || scheduledAt.toMillis() > now.toMillis()) continue;
+    const publishedNow = await db.runTransaction(async (transaction) => {
+      const current = await transaction.get(candidate.ref);
+      if (!current.exists || current.get("status") !== "scheduled") return false;
+      const currentScheduledAt = current.get("scheduledAt");
+      if (!(currentScheduledAt instanceof Timestamp) || currentScheduledAt.toMillis() > now.toMillis()) return false;
+      const organizationRef = candidate.ref.parent.parent;
+      if (!organizationRef) return false;
+      transaction.update(candidate.ref, { status: "approved", publishedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), publicationSource: "scheduled-maintenance" });
+      transaction.create(organizationRef.collection("auditLogs").doc(`community-scheduled-${candidate.id}`), {
+        organizationId: current.get("organizationId"), category: "community", action: "scheduled_post_published", actorId: "scheduled-maintenance", targetType: "community_post", targetId: candidate.id, scheduledAt: currentScheduledAt, createdAt: FieldValue.serverTimestamp()
+      });
+      return true;
+    });
+    if (publishedNow) published += 1;
+  }
+  return published;
+}
+
 export const expirePickupCredentials = onSchedule(
   {
     schedule: "every 15 minutes",
@@ -186,6 +211,7 @@ export const expirePickupCredentials = onSchedule(
   async () => {
     const db = getFirestore();
     const activated = await activateDueServices();
+    const communityPublished = await publishDueCommunityPosts();
     const volunteerReminders = await processVolunteerReminders();
     const formConsentReminders = await processFormConsentReminders();
     const familyVerificationReminders = await processFamilyVerificationReminders();
@@ -197,7 +223,7 @@ export const expirePickupCredentials = onSchedule(
       .get();
 
     if (expired.empty) {
-      if (activated > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0) logger.info("Scheduled services and renewal reminders processed", { activated, volunteerReminders, formConsentReminders, familyVerificationReminders });
+      if (activated > 0 || communityPublished > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0) logger.info("Scheduled services, community posts, and renewal reminders processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders });
       return;
     }
 
@@ -209,6 +235,6 @@ export const expirePickupCredentials = onSchedule(
       });
     }
     await batch.commit();
-    logger.info("Scheduled services, renewal reminders, and expired pickup credentials processed", { activated, volunteerReminders, formConsentReminders, familyVerificationReminders, revokedCredentials: expired.size });
+    logger.info("Scheduled services, community posts, renewal reminders, and expired pickup credentials processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, revokedCredentials: expired.size });
   }
 );

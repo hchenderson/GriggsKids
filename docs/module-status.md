@@ -1,5 +1,11 @@
 # Module status
 
+## Public transition and dependent integration — 2026-12-11
+
+The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PR #58 is merged at `3dbbc03` / `v0.10.9-community-scheduled-publication`; its synthetic backend deployment completed and App Hosting rollout `build-2026-12-11-004` is queued. PR #59 contains consent revocation, expiration/history, annual family verification, and classroom-audience revocation; it is based on current main at `4786b2f` and its six checks are running. The protected-media branch is the next dependent integration slice.
+
+The local integration harness now rejects non-loopback Auth/Firestore/Storage endpoints and forces the `demo-griggs-kids-integration-test` project. Unit coverage for that guard passes 4/4. No public visibility change affected Firebase permissions or staging data.
+
 ## Community media quarantine — local dependent slice 2026-12-11
 
 Branch `feature/community-media-quarantine` is based on `feature/forms-revocation-family-verification` at `fac3693`; it is not merged, deployed, or eligible for CI review while GitHub Actions runner/account availability is unresolved. The administrator `/community` interface now connects to `uploadCommunityMedia`. The callable validates bounded JPEG/PNG/WebP signatures, requires an active published photography-consent response, writes a transient Admin-SDK quarantine object, strips metadata and generates compressed/thumbnail WebP derivatives with `sharp`, removes the source, records an auditable ready projection, and rechecks post/consent state before completion. Storage and Firestore rules deny direct writes and recheck current membership, child access, approved-post state, and consent on reads.
