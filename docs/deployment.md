@@ -1,5 +1,13 @@
 # Deployment runbook
 
+## 2026-12-11 scheduled community publication — pending release
+
+The current working slice adds optional administrator scheduling for organization announcements and a transactional, duplicate-safe publication pass to the existing 15-minute maintenance job. Local callable, unit, build, lint, typecheck, and connected browser evidence is green; deployment evidence will be recorded only after the PR and required CI checks pass. Media processing, external notification delivery, authenticated role/App Check acceptance, physical acceptance, and production activation remain open.
+
+## 2026-12-11 administrator form response review release
+
+PR #57 merged as `6fdb94a`, tagged `v0.10.8-forms-review-integration`, and deployed to the existing synthetic-only Firebase project. App Hosting rollout `build-2026-12-11-003` reached `SUCCEEDED` from the exact merged commit. Non-sensitive staging HTTP smoke returned HTTP 200 for `/sign-in`, `/forms`, `/volunteers`, and `/migration`. The release adds a bounded administrator response-review projection to the immutable forms workflow; parent response projections remain minimized. Community media processing, external delivery, authenticated role/App Check acceptance, physical acceptance, and production activation remain open.
+
 ## 2026-12-11 recovery and volunteer recurrence release
 
 PR #55 merged as `2a7f094`, tagged `v0.10.7-recovery-volunteer-recurrence`, and deployed to the existing synthetic-only Firebase project. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED` from the exact merged commit. Non-sensitive staging HTTP smoke returned HTTP 200 for `/sign-in`, `/volunteers`, and `/migration`. The release adds connected outcome recovery across consequential operations plus duplicate-safe volunteer recurrence and deterministic in-app reminder records. Authenticated role/App Check acceptance, external delivery, provider/operator actions, physical acceptance, and production activation remain open.
