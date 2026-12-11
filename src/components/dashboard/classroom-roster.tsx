@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   UserRoundCheck
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import { getAuthorizedClassroomsCommand, getClassroomRosterCommand, transferAttendanceCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 const stateLabels: Record<AttendanceState, string> = {
   pre_checked_in: "Pre-checked",
@@ -57,6 +58,7 @@ function LiveClassroomRoster() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
 
   const admin = roles.includes("organization_owner") || roles.includes("ministry_admin");
   const canArrive = admin || roles.includes("teacher");
@@ -154,8 +156,20 @@ function LiveClassroomRoster() {
     setBusy(row.childId);
     setError(null);
     setMessage(null);
+    const signature = `attendance:${service.id}:${row.childId}:${action}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
     try {
-      await transitionAttendanceCommand({ organizationId, serviceInstanceId: service.id, childId: row.childId, action, classroomId: row.classroomId, idempotencyKey: crypto.randomUUID() });
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: service.id,
+        command: "transition_attendance",
+        idempotencyKey,
+        execute: (key) => transitionAttendanceCommand({ organizationId, serviceInstanceId: service.id, childId: row.childId, action, classroomId: row.classroomId, idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setError(`The ${action === "confirm_handoff" ? "arrival" : "pickup"} operation outcome is unknown. Review the live row before retrying with the same operation identifier.`); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage(action === "confirm_handoff" ? "Physical arrival confirmed; the roster will update from Firestore." : "Pickup requested; staff checkout must still verify the credential and adult.");
     } catch {
       setError("The roster changed or the action was not authorized. Refresh before retrying.");
@@ -167,8 +181,20 @@ function LiveClassroomRoster() {
     setBusy(`transfer:${row.childId}`);
     setError(null);
     setMessage(null);
+    const signature = `transfer:${service.id}:${row.childId}:${row.revision}:${transferTo}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
     try {
-      await transferAttendanceCommand({ organizationId, serviceInstanceId: service.id, childId: row.childId, fromClassroomId: row.classroomId, toClassroomId: transferTo, expectedRevision: row.revision, reason: transferReason.trim(), idempotencyKey: crypto.randomUUID() });
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: service.id,
+        command: "transfer_attendance",
+        idempotencyKey,
+        execute: (key) => transferAttendanceCommand({ organizationId, serviceInstanceId: service.id, childId: row.childId, fromClassroomId: row.classroomId, toClassroomId: transferTo, expectedRevision: row.revision, reason: transferReason.trim(), idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setError("The transfer outcome is unknown. Review both classroom rosters before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage("Classroom transfer recorded with a new attendance revision and audit entry.");
       setTransferReason("");
     } catch {

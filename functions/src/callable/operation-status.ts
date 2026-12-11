@@ -42,6 +42,7 @@ const locations: Record<OperationStatusCommand, OperationLocation> = {
   request_volunteer_substitute: { kind: "organization", collection: "volunteerOperations" },
   accept_volunteer_substitute: { kind: "organization", collection: "volunteerOperations" },
   record_volunteer_attendance: { kind: "organization", collection: "volunteerOperations" },
+  generate_volunteer_schedule: { kind: "organization", collection: "volunteerOperations" },
   save_form_version: { kind: "organization", collection: "formOperations" },
   submit_form_response: { kind: "organization", collection: "formOperations" },
   export_report: { kind: "organization", collection: "reportOperations" },

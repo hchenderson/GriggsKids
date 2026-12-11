@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardList, FileCheck2, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FormField, FormVersion } from "@griggs-kids/domain";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, isFirebaseConfigured } from "@/lib/firebase/client";
 import { getFormsContextCommand, saveFormVersionCommand, submitFormResponseCommand, type FormsContext } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 function fieldValue(value: string | boolean | null | undefined): string {
   return typeof value === "boolean" ? (value ? "yes" : "no") : value ?? "";
@@ -30,6 +31,7 @@ export function FormsCenter() {
   const [subject, setSubject] = useState<"household" | "child">("child");
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [answers, setAnswers] = useState<Record<string, Record<string, string | boolean | null>>>({});
+  const pendingCommands = useRef(new Map<string, string>());
 
   const refresh = useCallback(async () => {
     if (!organizationId || !isFirebaseConfigured()) { setLoading(false); return; }
@@ -45,7 +47,16 @@ export function FormsCenter() {
       { id: "acknowledgment", label: "I confirm that the information provided is accurate and I understand the ministry guidance.", type: "acknowledgment", required: true, helpText: "This acknowledgment is recorded with the published form version." },
       { id: "notes", label: "Additional information", type: "long_text", required: false, helpText: "Optional information for the ministry team." }
     ];
-    try { await saveFormVersionCommand({ organizationId, idempotencyKey: crypto.randomUUID(), form: { title: title.trim(), description: description.trim(), audience: "parent", subject, fields, publish: true } }); setTitle(""); setDescription(""); setMessage("A new immutable form version was published."); await refresh(); } catch { setError("The form was not saved. Review the fields and your administrative permission."); } finally { setBusy(false); }
+    const signature = `form-version:${title.trim()}:${subject}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "save_form_version", idempotencyKey, execute: (key) => saveFormVersionCommand({ organizationId, idempotencyKey: key, form: { title: title.trim(), description: description.trim(), audience: "parent", subject, fields, publish: true } }) });
+      if (outcome.status === "unknown") { setError("Form publication outcome is unknown. Refresh the form list before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setTitle(""); setDescription(""); setMessage("A new immutable form version was published."); await refresh();
+    } catch { setError("The form was not saved. Review the fields and your administrative permission."); } finally { setBusy(false); }
   }
 
   async function submit(form: FormVersion) {
@@ -54,7 +65,16 @@ export function FormsCenter() {
     if (!targetId) { setError("Select the household or child this response concerns."); return; }
     setBusy(true); setError(null); setMessage(null);
     const target = form.subject === "child" ? { childId: targetId, householdId: null } : { childId: null, householdId: targetId };
-    try { await submitFormResponseCommand({ organizationId, formId: form.formId, versionId: form.versionId, ...target, answers: answers[form.formId] ?? {}, idempotencyKey: crypto.randomUUID() }); setMessage("Your response was submitted and recorded with this form version."); await refresh(); } catch { setError("The response was not submitted. The form may have changed or this account may no longer have consent permission."); } finally { setBusy(false); }
+    const signature = `form-response:${form.formId}:${form.versionId}:${targetId}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "submit_form_response", idempotencyKey, execute: (key) => submitFormResponseCommand({ organizationId, formId: form.formId, versionId: form.versionId, ...target, answers: answers[form.formId] ?? {}, idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Form response outcome is unknown. Review the submitted-response state before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage("Your response was submitted and recorded with this form version."); await refresh();
+    } catch { setError("The response was not submitted. The form may have changed or this account may no longer have consent permission."); } finally { setBusy(false); }
   }
 
   if (!isFirebaseConfigured() || !organizationId) return <Card className="p-6 text-sm text-slate-600">Connect the isolated local emulator or staging Firebase environment to use digital forms.</Card>;

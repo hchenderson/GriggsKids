@@ -329,6 +329,7 @@ const operationStatusCommands = [
   "update_child_access_grant", "create_temporary_caregiver", "revoke_temporary_caregiver", "submit_family_change_request",
   "review_family_change_request", "save_volunteer_profile", "save_volunteer_schedule_template", "save_volunteer_assignment",
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
+  "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "export_report", "review_migration", "review_community_post", "add_community_comment",
   "react_to_community_post", "create_community_post", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
   "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
@@ -1378,6 +1379,14 @@ export const SaveVolunteerScheduleTemplateInputSchema = z.object({
   template: VolunteerScheduleTemplateBaseSchema.omit({ organizationId: true, volunteerId: true, revision: true })
 });
 export type SaveVolunteerScheduleTemplateInput = z.infer<typeof SaveVolunteerScheduleTemplateInputSchema>;
+
+export const GenerateVolunteerScheduleInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  fromDate: serviceDateSchema,
+  toDate: serviceDateSchema,
+  idempotencyKey: z.string().uuid()
+}).refine((value) => value.fromDate <= value.toDate, { message: "The schedule range must be ordered." });
+export type GenerateVolunteerScheduleInput = z.infer<typeof GenerateVolunteerScheduleInputSchema>;
 
 export const SaveVolunteerAssignmentInputSchema = z.object({
   organizationId: DocumentIdSchema,

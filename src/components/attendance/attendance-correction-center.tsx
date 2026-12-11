@@ -8,7 +8,7 @@ import {
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where, type DocumentData } from "firebase/firestore";
 import { AlertTriangle, CheckCircle2, History, ShieldCheck, XCircle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   proposeAttendanceCorrectionCommand,
   reviewAttendanceCorrectionCommand
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ServiceOption = { id: string; name: string; status: string };
 type ClassroomOption = { id: string; name: string };
@@ -134,6 +135,7 @@ export function AttendanceCorrectionCenter() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!liveConfigured || !configuredOrganizationId) {
@@ -279,7 +281,15 @@ export function AttendanceCorrectionCenter() {
 
     setBusy(true);
     try {
-      await proposeAttendanceCorrectionCommand({
+      const signature = `correction-propose:${serviceId}:${selectedAttendance.childId}:${selectedAttendance.revision}:${correctedState}:${classroom ?? "none"}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "propose_attendance_correction",
+        idempotencyKey,
+        execute: (key) => proposeAttendanceCorrectionCommand({
         organizationId,
         serviceInstanceId: serviceId,
         childId: selectedAttendance.childId,
@@ -287,9 +297,13 @@ export function AttendanceCorrectionCenter() {
         correctedState,
         correctedClassroomId: classroom,
         effectiveAt: new Date(effectiveAt).toISOString(),
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: key,
         reason: proposalReason.trim()
+        })
       });
+      if (outcome.status === "unknown") { setError("Correction proposal outcome is unknown. Review the correction queue before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setProposalReason("");
       setMessage("Correction submitted for independent administrative review.");
     } catch {
@@ -312,14 +326,26 @@ export function AttendanceCorrectionCenter() {
     }
     setBusy(true);
     try {
-      await reviewAttendanceCorrectionCommand({
+      const signature = `correction-review:${serviceId}:${correction.id}:${decision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "review_attendance_correction",
+        idempotencyKey,
+        execute: (key) => reviewAttendanceCorrectionCommand({
         organizationId,
         serviceInstanceId: serviceId,
         correctionId: correction.id,
         decision,
         reason,
-        idempotencyKey: crypto.randomUUID()
+        idempotencyKey: key
+        })
       });
+      if (outcome.status === "unknown") { setError("Correction review outcome is unknown. Refresh the queue before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage(decision === "approve" ? "Correction approved and recorded." : "Correction rejected.");
     } catch {
       setError(

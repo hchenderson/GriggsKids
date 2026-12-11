@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Clock3, Loader2, Search, ShieldCheck, UserRound, UserRoundPlus, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, isFirebaseConfigured } from "@/lib/firebase/client";
 import {
   acceptVolunteerSubstituteCommand,
+  generateVolunteerScheduleCommand,
   getVolunteerOperationsCommand,
   recordVolunteerAttendanceCommand,
   requestVolunteerSubstituteCommand,
@@ -18,6 +19,7 @@ import {
   saveVolunteerScheduleTemplateCommand,
   type VolunteerOperations
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -82,10 +84,12 @@ export function VolunteerManagementCenter() {
   const [assignmentForm, setAssignmentForm] = useState({ volunteerId: "", serviceInstanceId: "", classroomId: "", role: "Classroom volunteer", status: "draft" as "draft" | "published" });
   const [templateForm, setTemplateForm] = useState({ volunteerId: "", classroomId: "", role: "Classroom volunteer", weekday: 7, startTime: "08:30", endTime: "12:30", startsOn: new Date().toISOString().slice(0, 10) });
   const [scheduleWindow, setScheduleWindow] = useState<"week" | "month">("week");
+  const generationRange = { fromDate: new Date().toISOString().slice(0, 10), toDate: new Date(Date.now() + 56 * 86400000).toISOString().slice(0, 10) };
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
 
   const refresh = useCallback(async () => {
     if (!organizationId || !isFirebaseConfigured()) { setLoading(false); return; }
@@ -164,34 +168,93 @@ export function VolunteerManagementCenter() {
   async function saveTemplate() {
     if (!organizationId || !templateForm.volunteerId || !templateForm.classroomId) return;
     setBusy(true); setError(null); setMessage(null);
+    const templateSignature = `template:${templateForm.volunteerId}:${templateForm.classroomId}:${templateForm.weekday}:${templateForm.startTime}:${templateForm.endTime}:${templateForm.startsOn}`;
+    const templateKey = pendingCommands.current.get(templateSignature) ?? crypto.randomUUID();
+    pendingCommands.current.set(templateSignature, templateKey);
     try {
-      await saveVolunteerScheduleTemplateCommand({ organizationId, volunteerId: templateForm.volunteerId, idempotencyKey: crypto.randomUUID(), template: { classroomId: templateForm.classroomId, role: templateForm.role.trim(), weekday: templateForm.weekday, startTime: templateForm.startTime, endTime: templateForm.endTime, startsOn: templateForm.startsOn, endsOn: null, status: "active" } });
-      setMessage("Recurring schedule template saved. It does not alter historical services.");
+      const templateOutcome = await executeWithOutcomeRecovery({ organizationId, command: "save_volunteer_schedule_template", idempotencyKey: templateKey, execute: (key) => saveVolunteerScheduleTemplateCommand({ organizationId, volunteerId: templateForm.volunteerId, idempotencyKey: key, template: { classroomId: templateForm.classroomId, role: templateForm.role.trim(), weekday: templateForm.weekday, startTime: templateForm.startTime, endTime: templateForm.endTime, startsOn: templateForm.startsOn, endsOn: null, status: "active" } }) });
+      if (templateOutcome.status === "unknown") { setError("Recurring template save outcome is unknown. Review the template list before retrying with the same operation identifier."); return; }
+      if (templateOutcome.status === "rejected") throw templateOutcome.error;
+      pendingCommands.current.delete(templateSignature);
+      setMessage("Recurring schedule template saved. Generating eligible draft assignments for the next eight weeks…");
+      await generateSchedule();
     } catch { setError("The recurring template was not saved. The volunteer must be approved for the selected classroom."); } finally { setBusy(false); }
+  }
+
+  async function generateSchedule() {
+    if (!organizationId || generationRange.fromDate > generationRange.toDate) return;
+    setBusy(true); setError(null); setMessage(null);
+    const signature = `schedule-generation:${generationRange.fromDate}:${generationRange.toDate}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "generate_volunteer_schedule", idempotencyKey, execute: (key) => generateVolunteerScheduleCommand({ organizationId, fromDate: generationRange.fromDate, toDate: generationRange.toDate, idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Schedule generation outcome is unknown. Refresh assignments before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage(`Generated ${outcome.value.generated} draft assignment${outcome.value.generated === 1 ? "" : "s"}; ${outcome.value.existing} already existed and ${outcome.value.skipped.length} template occurrence${outcome.value.skipped.length === 1 ? " was" : "s were"} skipped.`);
+      await refresh();
+    } catch { setError("Recurring assignments were not generated. Review service availability, volunteer clearance, qualifications, and availability."); } finally { setBusy(false); }
   }
 
   async function respond(assignment: Record<string, unknown>, response: "accept" | "reject") {
     if (!organizationId || !data?.viewer.userId) return;
     setBusy(true); setError(null); setMessage(null);
-    try { await respondToVolunteerAssignmentCommand({ organizationId, assignmentId: String(assignment.id), expectedRevision: Number(assignment.revision ?? 0), response, idempotencyKey: crypto.randomUUID() }); setMessage(`Assignment ${response === "accept" ? "accepted" : "rejected"}.`); await refresh(); } catch { setError("The assignment response was rejected because the assignment, clearance, or availability changed."); } finally { setBusy(false); }
+    const signature = `assignment-response:${String(assignment.id)}:${Number(assignment.revision ?? 0)}:${response}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "respond_to_volunteer_assignment", idempotencyKey, execute: (key) => respondToVolunteerAssignmentCommand({ organizationId, assignmentId: String(assignment.id), expectedRevision: Number(assignment.revision ?? 0), response, idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Assignment response outcome is unknown. Review the assignment before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage(`Assignment ${response === "accept" ? "accepted" : "rejected"}.`); await refresh();
+    } catch { setError("The assignment response was rejected because the assignment, clearance, or availability changed."); } finally { setBusy(false); }
   }
 
   async function requestSubstitute(assignment: Record<string, unknown>) {
     if (!organizationId) return;
     setBusy(true); setError(null); setMessage(null);
-    try { await requestVolunteerSubstituteCommand({ organizationId, assignmentId: String(assignment.id), idempotencyKey: crypto.randomUUID(), reason: "Synthetic schedule change request" }); setMessage("Substitute request submitted for administrative coordination."); await refresh(); } catch { setError("A substitute request could not be opened for this assignment."); } finally { setBusy(false); }
+    const signature = `substitute-request:${String(assignment.id)}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "request_volunteer_substitute", idempotencyKey, execute: (key) => requestVolunteerSubstituteCommand({ organizationId, assignmentId: String(assignment.id), idempotencyKey: key, reason: "Synthetic schedule change request" }) });
+      if (outcome.status === "unknown") { setError("Substitute request outcome is unknown. Review open requests before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage("Substitute request submitted for administrative coordination."); await refresh();
+    } catch { setError("A substitute request could not be opened for this assignment."); } finally { setBusy(false); }
   }
 
   async function acceptSubstitute(request: Record<string, unknown>) {
     if (!organizationId) return;
     setBusy(true); setError(null); setMessage(null);
-    try { await acceptVolunteerSubstituteCommand({ organizationId, requestId: String(request.id), expectedRevision: Number(request.revision ?? 1), idempotencyKey: crypto.randomUUID() }); setMessage("Substitute accepted transactionally; the open request is now closed."); await refresh(); } catch { setError("This substitute was not accepted. Another volunteer may have claimed it or eligibility changed."); } finally { setBusy(false); }
+    const signature = `substitute-accept:${String(request.id)}:${Number(request.revision ?? 1)}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "accept_volunteer_substitute", idempotencyKey, execute: (key) => acceptVolunteerSubstituteCommand({ organizationId, requestId: String(request.id), expectedRevision: Number(request.revision ?? 1), idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Substitute acceptance outcome is unknown. Review the assignment and request before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage("Substitute accepted transactionally; the open request is now closed."); await refresh();
+    } catch { setError("This substitute was not accepted. Another volunteer may have claimed it or eligibility changed."); } finally { setBusy(false); }
   }
 
   async function recordAttendance(assignment: Record<string, unknown>, attendanceStatus: "attended" | "no_show") {
     if (!organizationId) return;
     setBusy(true); setError(null); setMessage(null);
-    try { await recordVolunteerAttendanceCommand({ organizationId, assignmentId: String(assignment.id), expectedRevision: Number(assignment.revision ?? 0), attendanceStatus, idempotencyKey: crypto.randomUUID() }); setMessage("Volunteer participation history updated with an audit record."); await refresh(); } catch { setError("Participation was not recorded because the assignment changed or is no longer active."); } finally { setBusy(false); }
+    const signature = `volunteer-attendance:${String(assignment.id)}:${Number(assignment.revision ?? 0)}:${attendanceStatus}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "record_volunteer_attendance", idempotencyKey, execute: (key) => recordVolunteerAttendanceCommand({ organizationId, assignmentId: String(assignment.id), expectedRevision: Number(assignment.revision ?? 0), attendanceStatus, idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Volunteer attendance outcome is unknown. Review participation history before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage("Volunteer participation history updated with an audit record."); await refresh();
+    } catch { setError("Participation was not recorded because the assignment changed or is no longer active."); } finally { setBusy(false); }
   }
 
   if (!isFirebaseConfigured() || !organizationId) return <Card className="p-6 text-sm text-slate-600">Connect the isolated local emulator or staging Firebase environment to use live volunteer management.</Card>;

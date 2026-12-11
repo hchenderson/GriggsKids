@@ -25,6 +25,7 @@ import {
   transitionAttendanceCommand,
   verifyPickupCredentialCommand
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type Service = { id: string; name: string; status: string };
 type Room = { id: string; name: string };
@@ -241,7 +242,16 @@ export function StaffCheckoutCenter() {
       : { signature, key: crypto.randomUUID() };
     pendingOperationRef.current = operation;
     try {
-      const result = await verifyPickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, childId: selected.childId, credential: credential.trim(), idempotencyKey: operation.key });
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "verify_pickup_credential",
+        idempotencyKey: operation.key,
+        execute: (key) => verifyPickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, childId: selected.childId, credential: credential.trim(), idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setStatus("error"); setError("Credential verification outcome is unknown. Do not release the child; review the attendance record or request administrative intervention."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      const result = outcome.value;
       setVerificationId(result.verificationId);
       setStatus("verified");
       setMessage("Verification successful. Confirm the receiving adult before final release.");
@@ -263,15 +273,23 @@ export function StaffCheckoutCenter() {
       : { signature, key: crypto.randomUUID() };
     pendingOperationRef.current = operation;
     try {
-      await transitionAttendanceCommand({
+      const outcome = await executeWithOutcomeRecovery({
         organizationId,
         serviceInstanceId: serviceId,
-        childId: selected.childId,
-        action: "complete_checkout",
-        pickupVerificationId: verificationId,
-        pickupRelease: { verificationMethod: "digital_credential", receivingAdultName: adultName.trim(), receivingAdultRelationship: relationship.trim() || undefined },
-        idempotencyKey: operation.key
+        command: "transition_attendance",
+        idempotencyKey: operation.key,
+        execute: (key) => transitionAttendanceCommand({
+          organizationId,
+          serviceInstanceId: serviceId,
+          childId: selected.childId,
+          action: "complete_checkout",
+          pickupVerificationId: verificationId,
+          pickupRelease: { verificationMethod: "digital_credential", receivingAdultName: adultName.trim(), receivingAdultRelationship: relationship.trim() || undefined },
+          idempotencyKey: key
+        })
       });
+      if (outcome.status === "unknown") { setStatus("error"); setError("Final release outcome is unknown. Do not repeat the release; confirm the child’s current attendance or escalate to administration."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
       setStatus("complete");
       setMessage("Checkout completed and immutable release evidence was recorded.");
       setCredential("");

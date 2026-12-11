@@ -2,6 +2,89 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
+async function processVolunteerReminders(): Promise<number> {
+  const db = getFirestore();
+  const now = Date.now();
+  let created = 0;
+  const assignments = await db.collectionGroup("volunteerAssignments").where("status", "==", "published").limit(200).get();
+  for (const assignment of assignments.docs) {
+    const organizationRef = assignment.ref.parent.parent;
+    if (!organizationRef) continue;
+    const startsAt = assignment.get("serviceStartsAt");
+    if (!(startsAt instanceof Timestamp)) continue;
+    const hoursUntil = (startsAt.toMillis() - now) / 3_600_000;
+    if (hoursUntil < 0 || hoursUntil > 72) continue;
+    const recipientId = String(assignment.get("volunteerId") ?? "");
+    if (!recipientId) continue;
+    const type = hoursUntil <= 48 ? "upcoming_assignment" : "assignment_confirmation";
+    const notificationRef = organizationRef.collection("volunteerNotifications").doc(`${type}-${assignment.id}-${recipientId}`);
+    await notificationRef.set({
+      organizationId: organizationRef.id,
+      recipientId,
+      type,
+      assignmentId: assignment.id,
+      title: type === "upcoming_assignment" ? "Upcoming volunteer assignment" : "Assignment confirmation needed",
+      body: type === "upcoming_assignment" ? "Your volunteer assignment is within 48 hours." : "Please review and confirm your upcoming volunteer assignment.",
+      status: "unread",
+      delivery: "in_app",
+      dedupeKey: `${type}:${assignment.id}:${recipientId}`,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    created += 1;
+  }
+
+  const substituteRequests = await db.collectionGroup("volunteerSubstituteRequests").where("status", "==", "open").limit(100).get();
+  for (const substitute of substituteRequests.docs) {
+    const organizationRef = substitute.ref.parent.parent;
+    if (!organizationRef) continue;
+    const members = await organizationRef.collection("members").where("status", "==", "active").limit(100).get();
+    for (const member of members.docs) {
+      const roles = (member.get("roles") as unknown[] | undefined) ?? [];
+      if (!roles.some((role) => role === "organization_owner" || role === "ministry_admin")) continue;
+      const recipientId = member.id;
+      await organizationRef.collection("volunteerNotifications").doc(`substitute-${substitute.id}-${recipientId}`).set({
+        organizationId: organizationRef.id,
+        recipientId,
+        type: "substitute_request",
+        substituteRequestId: substitute.id,
+        title: "Volunteer substitute request needs coordination",
+        body: "An open substitute request is waiting for an eligible volunteer.",
+        status: "unread",
+        delivery: "in_app",
+        dedupeKey: `substitute:${substitute.id}:${recipientId}`,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      created += 1;
+    }
+  }
+
+  const profiles = await db.collectionGroup("volunteers").limit(200).get();
+  for (const profile of profiles.docs) {
+    const expiresAt = profile.get("clearanceExpiresAt");
+    if (!(expiresAt instanceof Timestamp)) continue;
+    const daysUntil = (expiresAt.toMillis() - now) / 86_400_000;
+    if (daysUntil < 0 || daysUntil > 30) continue;
+    const organizationRef = profile.ref.parent.parent;
+    if (!organizationRef) continue;
+    await organizationRef.collection("volunteerNotifications").doc(`clearance-${profile.id}-${expiresAt.toMillis()}`).set({
+      organizationId: organizationRef.id,
+      recipientId: profile.id,
+      type: "clearance_expiring",
+      title: "Volunteer clearance expires soon",
+      body: "Review your clearance status before accepting new assignments.",
+      status: "unread",
+      delivery: "in_app",
+      dedupeKey: `clearance:${profile.id}:${expiresAt.toMillis()}`,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    created += 1;
+  }
+  return created;
+}
+
 async function activateDueServices() {
   const db = getFirestore();
   const now = Timestamp.now();
@@ -44,6 +127,7 @@ export const expirePickupCredentials = onSchedule(
   async () => {
     const db = getFirestore();
     const activated = await activateDueServices();
+    const volunteerReminders = await processVolunteerReminders();
     const expired = await db
       .collectionGroup("pickupCredentials")
       .where("expiresAt", "<=", Timestamp.now())
@@ -52,7 +136,7 @@ export const expirePickupCredentials = onSchedule(
       .get();
 
     if (expired.empty) {
-      if (activated > 0) logger.info("Scheduled services activated", { count: activated });
+      if (activated > 0 || volunteerReminders > 0) logger.info("Scheduled services and volunteer reminders processed", { activated, volunteerReminders });
       return;
     }
 
@@ -64,6 +148,6 @@ export const expirePickupCredentials = onSchedule(
       });
     }
     await batch.commit();
-    logger.info("Scheduled services and expired pickup credentials processed", { activated, revokedCredentials: expired.size });
+    logger.info("Scheduled services, volunteer reminders, and expired pickup credentials processed", { activated, volunteerReminders, revokedCredentials: expired.size });
   }
 );
