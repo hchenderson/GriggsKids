@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint: working branch `feature/functional-recovery-volunteer-recurrence` after `v0.10.6-functional-completion-recovery-migration` (`60721e5`). This register records the current requirement-level completion slices. Evidence remains synthetic/local unless explicitly stated; deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
+Checkpoint: `main` at `2a7f094` / `v0.10.7-recovery-volunteer-recurrence`, deployed as App Hosting rollout `build-2026-12-11-002`. This register records the current requirement-level completion slices. Evidence remains synthetic/local unless explicitly stated; deployed-role, App Check, provider, policy, and physical acceptance gates remain open.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Checkpoint: working branch `feature/functional-recovery-volunteer-recurrence` af
 | Forms and consent | Conditional branching, richer templates, response review/history, revocation reporting, and event-specific scope are incomplete | Open | Existing immutable versions, typed answers, child/household authorization, and audit evidence remain live. |
 | Reporting | Birthday/promotion, visitor/absence/outreach, PDF, scheduled aggregation, and delivery metrics are incomplete | Open | Existing bounded aggregate reports and formula-safe CSV remain live. |
 | Branding | Approved asset pipeline and propagation to favicon/PWA/login/print/email/welcome surfaces are incomplete | Open / asset-dependent | Existing persistent colors/names, contrast validation, and shell propagation remain live. |
-| Planning Center migration | Provider-specific mapping/checklist and real connector remain gated; synthetic apply/resume/reconciliation/rollback were previously absent | Partially implemented in this slice | Synthetic batches now execute idempotently and resumably into isolated rehearsal records; rollback marks compensating state and preserves audit history. No household, child, guardian, membership, or pickup authority is created. |
+| Planning Center migration | Provider-specific mapping/checklist and real connector remain gated | Synthetic rehearsal execution implemented; provider mapping and real-data work remain open | Synthetic batches execute idempotently and resumably into isolated rehearsal records; rollback marks compensating state and preserves audit history. No household, child, guardian, membership, or pickup authority is created. |
 | Cross-module integration | Volunteer reminders, consent-aware community publication, family-verification linkage, and richer cross-module report metrics remain incomplete | Open | Requires the later notification resolver/provider and policy-approved workflows; no external delivery is claimed. |
 
 ## Recovery coverage

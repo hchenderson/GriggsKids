@@ -1,12 +1,12 @@
 # Phase III handoff
 
-## Functional completion phase — first integration slice — 2026-12-11
+## Functional completion phase — recovery and volunteer recurrence — 2026-12-11
 
-Current working checkpoint is the `feature/functional-recovery-volunteer-recurrence` branch after `60721e5` / `v0.10.6-functional-completion-recovery-migration`. The requirement-level gap register is [functional-completion-gap-register.md](functional-completion-gap-register.md); this slice is not yet merged or deployed.
+Current checkpoint is `main` at `2a7f094`, merged through PR #55 and tagged `v0.10.7-recovery-volunteer-recurrence`. App Hosting rollout `build-2026-12-11-002` reached `SUCCEEDED`. The requirement-level gap register is [functional-completion-gap-register.md](functional-completion-gap-register.md).
 
 Implemented and deployed: an allowlisted `getOperationStatus` callable that is organization/path/command bound and readable only by the original active actor or an authorized administrator; a reusable `executeWithOutcomeRecovery` client helper that reports `confirmed`, `unknown`, or `rejected`; and synthetic Planning Center rehearsal execution with bounded resumable batches, provenance, revision checkpoints, idempotent operation records, and compensating rollback. Rehearsal records explicitly carry `authorizationGranted: false`; no family or authentication authority is created.
 
-Verification: 48 unit tests, 39 rules tests, 4 focused outcome-recovery tests, 45 callable emulator workflows, and 48 desktop/mobile browser/accessibility tests pass, with lint, typecheck, app build, Functions build, and all required CI checks green. The emulator suite covers recurrence generation, duplicate-safe replay, emergency/service-lifecycle recovery, and migration recovery. Rules/Storage/Functions deployed successfully in the prior release. This is local source/emulator/browser evidence, not authenticated staging role, App Check, or physical acceptance.
+Verification: 48 unit tests, 39 rules tests, 4 focused outcome-recovery tests, 45 callable emulator workflows, and 48 desktop/mobile browser/accessibility tests pass, with lint, typecheck, app build, Functions build, and all required CI checks green. The emulator suite covers recurrence generation, duplicate-safe replay, emergency/service-lifecycle recovery, and migration recovery. The new rollout was verified from the exact merged SHA with non-sensitive HTTP 200 smoke on `/sign-in`, `/volunteers`, and `/migration`. This is local source/emulator/browser plus deployed route/build evidence, not authenticated staging role, App Check, or physical acceptance.
 
 This slice adopts stable outcome recovery in the highest-consequence connected operations, including emergency and service lifecycle actions, and adds duplicate-safe volunteer recurrence plus synthetic in-app reminders. Exact next task after this checkpoint: complete consent-aware community publication and forms/review linkage, then reporting and branding propagation. Preserve synthetic-only data and all SR-22 restrictions. Do not begin kiosk, printing, events, or curriculum.
 
