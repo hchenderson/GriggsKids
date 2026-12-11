@@ -2391,7 +2391,8 @@ describe("callable safeguarding workflows", () => {
       organizationRef.collection("volunteers").doc(volunteer.uid).set(profile(volunteer.uid)),
       organizationRef.collection("volunteers").doc(substitute.uid).set(profile(substitute.uid)),
       organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Volunteer Room", status: "active", minimumStaffing: 1 }),
-      organizationRef.collection("serviceInstances").doc(serviceInstanceId).set({ organizationId, name: "Synthetic Sunday Service", status: "scheduled", timeZone: "UTC", startsAt, configurationSnapshot: { classroomIds: [classroomId], durationMinutes: 90 } })
+      organizationRef.collection("serviceInstances").doc(serviceInstanceId).set({ organizationId, name: "Synthetic Sunday Service", status: "scheduled", timeZone: "UTC", startsAt, configurationSnapshot: { classroomIds: [classroomId], durationMinutes: 90 } }),
+      organizationRef.collection("serviceInstances").doc("service-volunteer-next").set({ organizationId, name: "Synthetic Next Sunday Service", status: "scheduled", timeZone: "UTC", startsAt: Timestamp.fromDate(new Date("2027-01-11T15:00:00.000Z")), configurationSnapshot: { classroomIds: [classroomId], durationMinutes: 90 } })
     ]);
     await expect(unrelated.call("getVolunteerOperations", { organizationId })).rejects.toMatchObject({ code: "functions/permission-denied" });
     const assignmentInput = {
@@ -2401,6 +2402,14 @@ describe("callable safeguarding workflows", () => {
     await expect(owner.call("saveVolunteerAssignment", assignmentInput)).resolves.toMatchObject({ status: "published", eligibilityWarning: null });
     await expect(owner.call("saveVolunteerAssignment", { ...assignmentInput, idempotencyKey: randomUUID(), assignment: { ...assignmentInput.assignment, status: "accepted" } })).rejects.toMatchObject({ code: "functions/invalid-argument" });
     await expect(owner.call("saveVolunteerScheduleTemplate", { organizationId, volunteerId: volunteer.uid, idempotencyKey: randomUUID(), template: { classroomId, role: "Lead volunteer", weekday: 1, startTime: "18:00", endTime: "17:00", startsOn: "2027-01-01", endsOn: null, status: "active" } })).rejects.toMatchObject({ code: "functions/invalid-argument" });
+    const templateKey = randomUUID();
+    await expect(owner.call("saveVolunteerScheduleTemplate", { organizationId, volunteerId: volunteer.uid, idempotencyKey: templateKey, template: { classroomId, role: "Lead volunteer", weekday: 1, startTime: "14:00", endTime: "18:00", startsOn: "2027-01-01", endsOn: null, status: "active" } })).resolves.toMatchObject({ alreadySaved: false });
+    const generationKey = randomUUID();
+    const generated = await owner.call<{ generated: number; existing: number; skipped: Array<{ reason: string }> }>("generateVolunteerSchedule", { organizationId, fromDate: "2027-01-01", toDate: "2027-01-18", idempotencyKey: generationKey });
+    expect(generated.generated).toBe(1);
+    expect(generated.skipped.some((item) => item.reason.includes("overlapping assignment"))).toBe(true);
+    await expect(owner.call("generateVolunteerSchedule", { organizationId, fromDate: "2027-01-01", toDate: "2027-01-18", idempotencyKey: generationKey })).resolves.toEqual(generated);
+    await expect(owner.call("generateVolunteerSchedule", { organizationId, fromDate: "2027-01-01", toDate: "2027-01-19", idempotencyKey: generationKey })).rejects.toMatchObject({ code: "functions/already-exists" });
     await expect(owner.call("saveVolunteerAssignment", { ...assignmentInput, assignment: { ...assignmentInput.assignment, role: "Changed role" } })).rejects.toMatchObject({ code: "functions/already-exists" });
     const operations = await owner.call<{ assignments: Array<{ id: string; revision: number }> }>("getVolunteerOperations", { organizationId });
     const assignmentId = operations.assignments[0]?.id;

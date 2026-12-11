@@ -14,6 +14,7 @@ import {
   closeServiceInstanceCommand,
   saveServiceDefinitionCommand
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ServiceDefinitionRow = {
   id: string;
@@ -80,6 +81,7 @@ export function LiveServiceAdministration() {
   const [saving, setSaving] = useState(false);
   const [busyInstance, setBusyInstance] = useState<string | null>(null);
   const defaultApplied = useRef(false);
+  const pendingCommands = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!organizationId) return;
@@ -143,10 +145,17 @@ export function LiveServiceAdministration() {
     setError(null);
     setMessage(null);
     try {
-      const result = await saveServiceDefinitionCommand({
+      const idempotencyKey = pendingCommands.current.get(`service-save:${selectedId ?? "new"}:${form.startDate}:${form.startTime}`) ?? crypto.randomUUID();
+      const signature = `service-save:${selectedId ?? "new"}:${form.startDate}:${form.startTime}`;
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "save_service_definition",
+        idempotencyKey,
+        execute: (key) => saveServiceDefinitionCommand({
         organizationId,
         serviceDefinitionId: selectedId ?? undefined,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: key,
         definition: {
           name: form.name.trim(),
           status: form.status,
@@ -169,7 +178,12 @@ export function LiveServiceAdministration() {
           lateArrivalPolicy: form.lateArrivalPolicy,
           administrativeExceptionsAllowed: form.administrativeExceptionsAllowed
         }
+        })
       });
+      if (outcome.status === "unknown") { setError("Service save outcome is unknown. Refresh the service list before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      const result = outcome.value;
       setSelectedId(result.serviceDefinitionId);
       setMessage(`${result.generatedCount} immutable service occurrence${result.generatedCount === 1 ? "" : "s"} prepared.`);
     } catch (caught) {
@@ -184,8 +198,20 @@ export function LiveServiceAdministration() {
     setBusyInstance(instance.id);
     setError(null);
     try {
-      const command = action === "cancel" ? cancelServiceInstanceCommand : closeServiceInstanceCommand;
-      await command({ organizationId, serviceInstanceId: instance.id, idempotencyKey: crypto.randomUUID(), reason: `${action === "close" ? "Service closure" : "Service cancellation"} confirmed in administration.` });
+      const signature = `service-${action}:${instance.id}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: action === "cancel" ? "service_instance_cancel" : "service_instance_close",
+        idempotencyKey,
+        execute: (key) => action === "cancel"
+          ? cancelServiceInstanceCommand({ organizationId, serviceInstanceId: instance.id, idempotencyKey: key, reason: "Service cancellation confirmed in administration." })
+          : closeServiceInstanceCommand({ organizationId, serviceInstanceId: instance.id, idempotencyKey: key, reason: "Service closure confirmed in administration." })
+      });
+      if (outcome.status === "unknown") { setError(`${instance.name}: ${action} outcome is unknown. Review the service state before retrying with the same operation identifier.`); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage(`${instance.name} is ${action === "close" ? "closed" : "cancelled"}.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : `The service could not be ${action}led.`);

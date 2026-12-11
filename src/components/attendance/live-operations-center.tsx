@@ -3,13 +3,14 @@
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot } from "firebase/firestore";
 import { AlertTriangle, ClipboardCheck, RefreshCw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { getOperationalSnapshotCommand, recordClassroomHeadcountCommand, reconcileClassroomHeadcountCommand, type OperationalSnapshot } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ServiceOption = { id: string; name: string; status: string };
 
@@ -23,6 +24,7 @@ export function LiveOperationsCenter() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [observed, setObserved] = useState<Record<string, string>>({});
+  const pendingCommands = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!isFirebaseConfigured() || !organizationId) { setLoading(false); return; }
@@ -59,7 +61,20 @@ export function LiveOperationsCenter() {
     setBusy(room.id); setMessage(null); setError(null);
     try {
       const childIds = (observed[room.id] ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-      const result = await recordClassroomHeadcountCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id, expectedRevision: room.revision, observedChildIds: childIds, unexpectedChildIds: [], note: "Physical classroom headcount recorded from the live roster.", idempotencyKey: crypto.randomUUID() });
+      const signature = `headcount:${serviceId}:${room.id}:${room.revision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "record_classroom_headcount",
+        idempotencyKey,
+        execute: (key) => recordClassroomHeadcountCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id, expectedRevision: room.revision, observedChildIds: childIds, unexpectedChildIds: [], note: "Physical classroom headcount recorded from the live roster.", idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setError(`${room.name}: headcount outcome is unknown. Review the latest room record before retrying with the same operation identifier.`); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      const result = outcome.value;
       setMessage(result.discrepancy ? `${room.name}: discrepancy submitted for administrative review.` : `${room.name}: headcount reconciled.`);
       await refresh();
     } catch { setError(`${room.name}: headcount was not saved. The roster or revision may have changed.`); }
@@ -70,7 +85,19 @@ export function LiveOperationsCenter() {
     if (!organizationId || !serviceId) return;
     setBusy(room.id); setError(null);
     try {
-      await reconcileClassroomHeadcountCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id, expectedRevision: room.revision, resolution: "resolved", note: "Administrative review confirmed the classroom discrepancy and operational record.", idempotencyKey: crypto.randomUUID() });
+      const signature = `headcount-resolution:${serviceId}:${room.id}:${room.revision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "reconcile_classroom_headcount",
+        idempotencyKey,
+        execute: (key) => reconcileClassroomHeadcountCommand({ organizationId, serviceInstanceId: serviceId, classroomId: room.id, expectedRevision: room.revision, resolution: "resolved", note: "Administrative review confirmed the classroom discrepancy and operational record.", idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setError(`${room.name}: reconciliation outcome is unknown. Review the discrepancy before retrying with the same operation identifier.`); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage(`${room.name}: discrepancy resolved with audit history.`); await refresh();
     } catch { setError("Only an authorized independent administrator can resolve this discrepancy, and the record must be current."); }
     finally { setBusy(null); }

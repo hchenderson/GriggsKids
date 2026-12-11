@@ -62,6 +62,7 @@ export {
   getVolunteerOperations,
   saveVolunteerProfile,
   saveVolunteerScheduleTemplate,
+  generateVolunteerSchedule,
   saveVolunteerAssignment,
   respondToVolunteerAssignment,
   requestVolunteerSubstitute,

@@ -22,6 +22,7 @@ import {
   type PickupContext,
   type PickupCredentialResult
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ServiceOption = { id: string; name: string; status: string; };
 
@@ -270,12 +271,17 @@ export function PickupPassCenter() {
     setError(null);
     setMessage(null);
     try {
-      const result = await issuePickupCredentialCommand({
+      const idempotencyKey = commandKey(JSON.stringify(["issue", organizationId, serviceId, [...selectedChildIds].sort()]));
+      const outcome = await executeWithOutcomeRecovery({
         organizationId,
         serviceInstanceId: serviceId,
-        childIds: [...selectedChildIds].sort(),
-        idempotencyKey: commandKey(JSON.stringify(["issue", organizationId, serviceId, [...selectedChildIds].sort()]))
+        command: "issue_pickup_credential",
+        idempotencyKey,
+        execute: (key) => issuePickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, childIds: [...selectedChildIds].sort(), idempotencyKey: key })
       });
+      if (outcome.status === "unknown") { setError("Pickup pass issuance is still unknown. Review active passes before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      const result = outcome.value;
       if (epoch !== requestEpoch.current) return;
       pendingCommand.current = null;
       setPass(result);
@@ -298,14 +304,18 @@ export function PickupPassCenter() {
     setError(null);
     setMessage(null);
     try {
-      await transitionAttendanceCommand({
+      const signature = JSON.stringify(["precheck", organizationId, serviceId, childId]);
+      const idempotencyKey = commandKey(signature);
+      const outcome = await executeWithOutcomeRecovery({
         organizationId,
         serviceInstanceId: serviceId,
-        childId,
-        action: "precheck",
-        classroomId: classroomId ?? undefined,
-        idempotencyKey: crypto.randomUUID()
+        command: "transition_attendance",
+        idempotencyKey,
+        execute: (key) => transitionAttendanceCommand({ organizationId, serviceInstanceId: serviceId, childId, action: "precheck", classroomId: classroomId ?? undefined, idempotencyKey: key })
       });
+      if (outcome.status === "unknown") { setError("Pre-check-in is still being reconciled. Review the child record before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommand.current = null;
       if (epoch !== requestEpoch.current) return;
       setMessage("Pre-check-in recorded. It does not count as physical attendance until staff confirm arrival.");
       await loadContext(serviceId);
@@ -324,13 +334,17 @@ export function PickupPassCenter() {
     setError(null);
     setMessage(null);
     try {
-      const result = await replacePickupCredentialCommand({
+      const idempotencyKey = commandKey(JSON.stringify(["replace", organizationId, serviceId, credentialId, replacementReason.trim()]));
+      const outcome = await executeWithOutcomeRecovery({
         organizationId,
         serviceInstanceId: serviceId,
-        credentialId,
-        reason: replacementReason.trim(),
-        idempotencyKey: commandKey(JSON.stringify(["replace", organizationId, serviceId, credentialId, replacementReason.trim()]))
+        command: "replace_pickup_credential",
+        idempotencyKey,
+        execute: (key) => replacePickupCredentialCommand({ organizationId, serviceInstanceId: serviceId, credentialId, reason: replacementReason.trim(), idempotencyKey: key })
       });
+      if (outcome.status === "unknown") { setError("Credential replacement is still being reconciled. Do not issue another pass until the current pass list is reviewed."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      const result = outcome.value;
       if (epoch !== requestEpoch.current) return;
       pendingCommand.current = null;
       setPass(result);

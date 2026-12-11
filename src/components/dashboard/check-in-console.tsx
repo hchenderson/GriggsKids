@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useEffect, useMemo } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import { getAuthorizedClassroomsCommand, getClassroomRosterCommand, transitionAttendanceCommand } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type LiveQueueRow = {
   childId: string;
@@ -57,6 +58,7 @@ function LiveCheckInConsole() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!organizationId) return;
@@ -130,8 +132,20 @@ function LiveCheckInConsole() {
     if (!organizationId || !serviceId || busy || !["pre_checked_in", "checked_in"].includes(row.state)) return;
     const action = row.state === "pre_checked_in" ? "arrive_on_site" : "confirm_handoff";
     setBusy(row.childId); setError(null); setMessage(null);
+    const signature = `arrival:${serviceId}:${row.childId}:${action}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
     try {
-      await transitionAttendanceCommand({ organizationId, serviceInstanceId: serviceId, childId: row.childId, action, classroomId: row.classroomId, idempotencyKey: crypto.randomUUID() });
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        serviceInstanceId: serviceId,
+        command: "transition_attendance",
+        idempotencyKey,
+        execute: (key) => transitionAttendanceCommand({ organizationId, serviceInstanceId: serviceId, childId: row.childId, action, classroomId: row.classroomId, idempotencyKey: key })
+      });
+      if (outcome.status === "unknown") { setError("The arrival outcome is unknown. Review the live queue before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
       setMessage(action === "arrive_on_site" ? "On-site check-in recorded; physical handoff remains pending." : "Physical classroom arrival confirmed; roster listeners will update.");
     } catch { setError("The attendance record changed or this action is not authorized. Review the live row before retrying."); }
     finally { setBusy(null); }

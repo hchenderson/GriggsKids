@@ -30,6 +30,7 @@ import type {
   GetAuthorizedClassroomsInput,
   SaveVolunteerProfileInput,
   SaveVolunteerScheduleTemplateInput,
+  GenerateVolunteerScheduleInput,
   SaveVolunteerAssignmentInput,
   RespondToVolunteerAssignmentInput,
   RequestVolunteerSubstituteInput,
@@ -404,6 +405,8 @@ export async function getAuthorizedClassroomsCommand(input: GetAuthorizedClassro
 export type VolunteerOperations = {
   volunteers: Array<{ id: string; displayName: string; email: string; phone: string; status: string; clearanceStatus: string; clearanceExpiresAt: string | null; qualifications: unknown[]; training: unknown[]; recurringAvailability: unknown[]; unavailableDates: string[]; assignedClassroomIds: string[]; revision: number }>;
   assignments: Array<Record<string, unknown> & { id: string; serviceStartsAt: string | null; serviceEndsAt: string | null }>;
+  templates: Array<Record<string, unknown> & { id: string }>;
+  notifications: Array<Record<string, unknown> & { id: string }>;
   services: Array<{ id: string; name: string; status: string; startsAt: string; timeZone: string; classroomIds: string[] }>;
   classrooms: Array<{ id: string; name: string; minimumStaffing: number; assignedTeacherIds: string[] }>;
   staffing: Array<{ serviceInstanceId: string; classroomId: string; required: number; assigned: number; ready: boolean }>;
@@ -424,6 +427,17 @@ export async function saveVolunteerProfileCommand(input: SaveVolunteerProfileInp
 export async function saveVolunteerScheduleTemplateCommand(input: SaveVolunteerScheduleTemplateInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<SaveVolunteerScheduleTemplateInput, { templateId: string; revision: number; alreadySaved: boolean }>(functions, "saveVolunteerScheduleTemplate")(input)).data;
+}
+
+export type VolunteerScheduleGenerationResult = {
+  generated: number;
+  existing: number;
+  skipped: Array<{ templateId: string; serviceInstanceId: string; reason: string }>;
+};
+
+export async function generateVolunteerScheduleCommand(input: GenerateVolunteerScheduleInput): Promise<VolunteerScheduleGenerationResult> {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GenerateVolunteerScheduleInput, VolunteerScheduleGenerationResult>(functions, "generateVolunteerSchedule")(input)).data;
 }
 
 export async function saveVolunteerAssignmentCommand(input: SaveVolunteerAssignmentInput) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { FileCheck2, Loader2, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { PreviewMigrationInput } from "@griggs-kids/domain";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId } from "@/lib/firebase/client";
 import { executeMigrationRehearsalCommand, previewMigrationCommand, reviewMigrationCommand, rollbackMigrationRehearsalCommand, type MigrationPreviewResult } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 const syntheticSample = JSON.stringify([
   { entity: "household", externalId: "SYNTH-HH-001", displayName: "SYNTHETIC Household One" },
@@ -22,6 +23,7 @@ export function MigrationCenter() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
 
   async function previewSource() {
     const organizationId = getConfiguredOrganizationId();
@@ -40,7 +42,19 @@ export function MigrationCenter() {
     if (!organizationId || !preview) return;
     setBusy(true); setMessage(null); setError(null);
     try {
-      const result = await reviewMigrationCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: crypto.randomUUID(), decision: "approve_rehearsal", reason: "Synthetic rehearsal only; no real source records or access grants are authorized." });
+      const signature = `review:${preview.migrationId}:${preview.revision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "review_migration",
+        idempotencyKey,
+        execute: (key) => reviewMigrationCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: key, decision: "approve_rehearsal", reason: "Synthetic rehearsal only; no real source records or access grants are authorized." })
+      });
+      if (outcome.status === "unknown") { setError("Migration review outcome is unknown. Refresh the migration record before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      const result = outcome.value;
       setPreview({ ...preview, status: result.status, revision: result.revision }); setMessage("Synthetic rehearsal approved for review. Applying imported records remains separately gated.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Migration review could not be completed."); }
     finally { setBusy(false); }
@@ -51,7 +65,19 @@ export function MigrationCenter() {
     if (!organizationId || !preview) return;
     setBusy(true); setMessage(null); setError(null);
     try {
-      const result = await executeMigrationRehearsalCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: crypto.randomUUID(), batchSize: 25 });
+      const signature = `execute:${preview.migrationId}:${preview.revision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "execute_migration_rehearsal",
+        idempotencyKey,
+        execute: (key) => executeMigrationRehearsalCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: key, batchSize: 25 })
+      });
+      if (outcome.status === "unknown") { setError("Migration batch outcome is unknown. Review the rehearsal status before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      const result = outcome.value;
       setPreview({ ...preview, status: result.status, revision: result.revision });
       setMessage(`Synthetic batch processed: ${result.completed} complete, ${result.remaining} remaining. No access grants were created.`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Synthetic rehearsal batch could not be executed."); }
@@ -63,7 +89,19 @@ export function MigrationCenter() {
     if (!organizationId || !preview) return;
     setBusy(true); setMessage(null); setError(null);
     try {
-      const result = await rollbackMigrationRehearsalCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: crypto.randomUUID(), reason: "Synthetic rehearsal compensating rollback." });
+      const signature = `rollback:${preview.migrationId}:${preview.revision}`;
+      const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+      pendingCommands.current.set(signature, idempotencyKey);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "rollback_migration_rehearsal",
+        idempotencyKey,
+        execute: (key) => rollbackMigrationRehearsalCommand({ organizationId, migrationId: preview.migrationId, expectedRevision: preview.revision, idempotencyKey: key, reason: "Synthetic rehearsal compensating rollback." })
+      });
+      if (outcome.status === "unknown") { setError("Migration rollback outcome is unknown. Do not rerun the batch until the rehearsal status is reviewed."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      const result = outcome.value;
       setPreview({ ...preview, status: result.status, revision: result.revision });
       setMessage(`Synthetic rehearsal rolled back through ${result.compensatedRecords} compensating records. Historical audit evidence remains.`);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Synthetic rehearsal rollback could not be completed."); }

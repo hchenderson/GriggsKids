@@ -3,13 +3,14 @@
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { CheckCircle2, FileClock, Info, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase/client";
 import { reviewFamilyChangeRequestCommand } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ChangeRequest = { id: string; kind: string; reason: string; requesterUserId: string; childId: string | null; householdId: string | null; proposedChanges: Record<string, unknown>; status: string };
 
@@ -20,6 +21,7 @@ export function FamilyChangeReviewCenter() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const pendingCommands = useRef(new Map<string, string>());
   useEffect(() => {
     if (!organizationId || !isFirebaseConfigured()) return;
     const { auth, db } = getFirebaseServices(); let stop: (() => void) | undefined;
@@ -30,7 +32,16 @@ export function FamilyChangeReviewCenter() {
     const reviewReason = reason[request.id]?.trim() ?? "";
     if (!organizationId || reviewReason.length < 10) { setError("Document at least ten characters of review evidence."); return; }
     setBusy(request.id); setError(null); setMessage(null);
-    try { await reviewFamilyChangeRequestCommand({ organizationId, requestId: request.id, decision, reason: reviewReason, idempotencyKey: crypto.randomUUID() }); setMessage(`Family request ${decision === "request_information" ? "returned for more information" : `${decision}d`} with audit history.`); } catch { setError("This request was not changed. Sensitive guardian, custody, caregiver, and medical changes require their specialized safeguarded workflow or may be stale."); }
+    const signature = `family-review:${request.id}:${decision}`;
+    const idempotencyKey = pendingCommands.current.get(signature) ?? crypto.randomUUID();
+    pendingCommands.current.set(signature, idempotencyKey);
+    try {
+      const outcome = await executeWithOutcomeRecovery({ organizationId, command: "review_family_change_request", idempotencyKey, execute: (key) => reviewFamilyChangeRequestCommand({ organizationId, requestId: request.id, decision, reason: reviewReason, idempotencyKey: key }) });
+      if (outcome.status === "unknown") { setError("Family change review outcome is unknown. Refresh the request before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      pendingCommands.current.delete(signature);
+      setMessage(`Family request ${decision === "request_information" ? "returned for more information" : `${decision}d`} with audit history.`);
+    } catch { setError("This request was not changed. Sensitive guardian, custody, caregiver, and medical changes require their specialized safeguarded workflow or may be stale."); }
     finally { setBusy(null); }
   }
   if (!isFirebaseConfigured() || !organizationId) return <Card className="p-6 text-sm text-slate-600">Connect the isolated local emulator or staging Firebase environment to review live family requests.</Card>;
