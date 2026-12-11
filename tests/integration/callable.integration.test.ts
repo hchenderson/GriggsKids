@@ -14,6 +14,8 @@ import {
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { publishDueCommunityPosts } from "../../functions/src/scheduled/maintenance.js";
+
 const projectId = "demo-griggs-kids-integration-test";
 const adminAppName = "griggs-kids-callable-integration-admin";
 const clientApps: FirebaseApp[] = [];
@@ -2456,6 +2458,12 @@ describe("callable safeguarding workflows", () => {
     expect(ownerFeed.posts.find((entry) => entry.post.id === pending.postId)?.post.status).toBe("pending");
     await expect(owner.call("reviewCommunityPost", { organizationId, postId: pending.postId, expectedRevision: 1, decision: "approve", reason: "Synthetic moderation approval", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "approved", revision: 2 });
     await expect(parent.call("reviewCommunityPost", { organizationId, postId: approved.postId, expectedRevision: 1, decision: "archive", reason: "Not authorized", idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const scheduled = await owner.call<{ postId: string; status: string }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "organization", classroomId: null, type: "announcement", title: "Synthetic scheduled post", body: "This is published by the server maintenance path.", allowComments: true, scheduledAt: "2027-01-01T12:00:00.000Z" });
+    expect(scheduled.status).toBe("scheduled");
+    expect(await publishDueCommunityPosts(Timestamp.fromDate(new Date("2027-01-01T12:01:00.000Z")), db)).toBe(1);
+    expect(await publishDueCommunityPosts(Timestamp.fromDate(new Date("2027-01-01T12:02:00.000Z")), db)).toBe(0);
+    const scheduledFeed = await owner.call<{ posts: Array<{ post: { id: string; status: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });
+    expect(scheduledFeed.posts.some((entry) => entry.post.id === scheduled.postId && entry.post.status === "approved")).toBe(true);
   }, 120_000);
 
   it("publishes immutable consent versions and accepts only consent-authorized parent responses", async () => {
