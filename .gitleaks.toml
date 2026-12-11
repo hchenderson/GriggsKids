@@ -9,6 +9,13 @@ regexTarget = "match"
 regexes = ['''idempotencyKey\s*[:=]\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"''']
 
 [[allowlists]]
+description = "Synthetic UUID fixture in the outcome-recovery unit test is not an authentication secret"
+condition = "AND"
+paths = ['''^src/lib/firebase/outcome-recovery\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^3038dad0-7b55-41b0-adc5-81f654c7b083$''']
+
+[[allowlists]]
 description = "Verified Firebase PUBLIC browser identifier; API/origin restricted, not an Admin credential"
 condition = "AND"
 ruleIds = ["gcp-api-key"]

@@ -304,6 +304,47 @@ export const ReviewMigrationInputSchema = z.object({
 });
 export type ReviewMigrationInput = z.infer<typeof ReviewMigrationInputSchema>;
 
+export const MigrationExecutionInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  migrationId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+  batchSize: z.number().int().min(1).max(50).default(25)
+});
+export type MigrationExecutionInput = z.infer<typeof MigrationExecutionInputSchema>;
+
+export const MigrationRollbackInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  migrationId: z.string().uuid(),
+  expectedRevision: z.number().int().positive(),
+  idempotencyKey: z.string().uuid(),
+  reason: z.string().trim().min(10).max(500)
+});
+export type MigrationRollbackInput = z.infer<typeof MigrationRollbackInputSchema>;
+
+const operationStatusCommands = [
+  "transition_attendance", "transfer_attendance", "issue_pickup_credential", "verify_pickup_credential", "replace_pickup_credential",
+  "record_classroom_headcount", "reconcile_classroom_headcount", "review_attendance_correction", "propose_attendance_correction",
+  "save_service_definition", "service_instance_cancel", "service_instance_close", "save_classroom", "save_household", "save_child_profile",
+  "update_child_access_grant", "create_temporary_caregiver", "revoke_temporary_caregiver", "submit_family_change_request",
+  "review_family_change_request", "save_volunteer_profile", "save_volunteer_schedule_template", "save_volunteer_assignment",
+  "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
+  "save_form_version", "submit_form_response", "export_report", "review_migration", "review_community_post", "add_community_comment",
+  "react_to_community_post", "create_community_post", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
+  "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
+  "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
+] as const;
+export const OperationStatusCommandSchema = z.enum(operationStatusCommands);
+export type OperationStatusCommand = z.infer<typeof OperationStatusCommandSchema>;
+export const GetOperationStatusInputSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  command: OperationStatusCommandSchema,
+  idempotencyKey: z.string().uuid(),
+  serviceInstanceId: z.string().min(1).max(128).optional(),
+  emergencyId: z.string().min(1).max(128).optional()
+});
+export type GetOperationStatusInput = z.infer<typeof GetOperationStatusInputSchema>;
+
 export const UpdateStaffMembershipInputSchema = z.object({
   organizationId: z.string().min(1).max(128),
   targetUserId: z.string().min(1).max(128),

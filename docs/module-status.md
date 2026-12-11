@@ -1,5 +1,11 @@
 # Module status
 
+## Functional completion phase — first integration slice — 2026-12-10
+
+The requirement-level assessment is recorded in [functional-completion-gap-register.md](functional-completion-gap-register.md). The first independently actionable gaps are now implemented on the working tree: `getOperationStatus` provides an allowlisted, organization-scoped recovery lookup for committed idempotent operations, and `executeWithOutcomeRecovery` returns confirmed, unknown, or rejected outcomes without treating a lost child-release response as success. The migration center now supports administrator-approved synthetic batch execution with revision checkpoints and compensating rollback records; rehearsal records are isolated and never create household, child, guardian, membership, or pickup authority.
+
+Targeted evidence is green: 45 callable emulator workflows, including operation-status authorization and migration batch/rollback, plus 4 outcome-recovery unit tests. The current full local checks also pass: 48 unit tests, 39 rules tests, 48 desktop/mobile browser and accessibility tests, lint, typecheck, app build, and Functions build. CI, a verified release, and staging deployment remain pending. The next implementation slice is adoption of the common recovery helper in consequential connected workflows, followed by volunteer recurrence/reminder integration and the remaining cross-module gaps. Kiosk, printing, events, and curriculum remain deferred.
+
 ## Planning Center migration — synthetic rehearsal released 2026-12-10
 
 Merged at `489cd1d` through PR #53 and tagged `v0.10.5-planning-center-migration-rehearsal`. The connected `/migration` center is administrator-only and synthetic-only: it validates bounded normalized household/guardian/child rows, reports duplicate and relationship-reference issues, records an opaque source hash and audited preview history, and supports an explicit `approved_for_rehearsal` review state. It never applies imported records or creates household, child, guardian, membership, or pickup authority records.
