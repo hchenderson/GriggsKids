@@ -1,11 +1,17 @@
 import {
   AddCommunityCommentInputSchema,
+  CommunityPollSchema,
+  CommunityResourceSchema,
   CommunityPostSchema,
   CreateCommunityPostInputSchema,
   GetCommunityFeedInputSchema,
+  GetCommunityResourcesInputSchema,
   NotificationPreferencesSchema,
   ReactToCommunityPostInputSchema,
+  RespondToCommunityPollInputSchema,
+  ReviewCommunityResourceInputSchema,
   ReviewCommunityPostInputSchema,
+  SaveCommunityResourceInputSchema,
   SaveNotificationPreferencesInputSchema,
   UploadCommunityMediaInputSchema,
   type CommunityPost
@@ -64,6 +70,39 @@ function postProjection(snapshot: DocumentSnapshot): CommunityPost | null {
 
 function operationResult(snapshot: DocumentSnapshot): Record<string, unknown> {
   return snapshot.get("result") as Record<string, unknown>;
+}
+
+function resourceProjection(snapshot: DocumentSnapshot): import("@griggs-kids/domain").CommunityResource | null {
+  const data = snapshot.data() ?? {};
+  const parsed = CommunityResourceSchema.safeParse({
+    organizationId: String(data.organizationId),
+    id: snapshot.id,
+    title: String(data.title ?? ""),
+    description: String(data.description ?? ""),
+    category: String(data.category ?? ""),
+    externalUrl: String(data.externalUrl ?? ""),
+    audience: data.audience,
+    classroomId: data.classroomId ?? null,
+    pinned: data.pinned === true,
+    status: data.status,
+    authorId: String(data.authorId ?? ""),
+    revision: Number(data.revision ?? 0),
+    publishedAt: asIso(data.publishedAt)
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+function pollProjection(snapshot: DocumentSnapshot, viewerHasVoted: boolean, results: Array<{ optionId: string; count: number }>): import("@griggs-kids/domain").CommunityPoll | null {
+  const data = snapshot.data() ?? {};
+  const parsed = CommunityPollSchema.safeParse({
+    postId: snapshot.id,
+    options: data.options,
+    allowMultiple: data.allowMultiple === true,
+    resultsVisibility: data.resultsVisibility,
+    closesAt: asIso(data.closesAt)
+  });
+  if (!parsed.success) return null;
+  return { ...parsed.data, viewerHasVoted, results } as import("@griggs-kids/domain").CommunityPoll & { viewerHasVoted: boolean; results: Array<{ optionId: string; count: number }> };
 }
 
 function isCurrentGrant(snapshot: DocumentSnapshot, permission: "recordViewAllowed" | "consentAllowed"): boolean {
@@ -161,15 +200,28 @@ export const getCommunityFeed = onCall(callableOptions, async (request) => {
     .sort((left, right) => new Date(right.publishedAt ?? right.scheduledAt ?? 0).getTime() - new Date(left.publishedAt ?? left.scheduledAt ?? 0).getTime());
   const postDetails = await Promise.all(posts.map(async (post) => {
     const postRef = organizationRef.collection("communityPosts").doc(post.id);
-    const [comments, reactions] = await Promise.all([
+    const [comments, reactions, pollSnapshot] = await Promise.all([
       postRef.collection("comments").where("status", "==", "visible").limit(50).get(),
-      postRef.collection("reactions").limit(200).get()
+      postRef.collection("reactions").limit(200).get(),
+      post.type === "poll" ? postRef.collection("polls").doc("definition").get() : Promise.resolve(null)
     ]);
+    const pollResponses = pollSnapshot?.exists
+      ? await postRef.collection("polls").doc("definition").collection("responses").limit(500).get()
+      : null;
+    const viewerHasVoted = pollResponses?.docs.some((response) => response.id === uid) ?? false;
+    const resultsAllowed = pollSnapshot?.exists && (
+      pollSnapshot.get("resultsVisibility") === "always" ||
+      (pollSnapshot.get("resultsVisibility") === "after_vote" && viewerHasVoted)
+    );
+    const pollResults = resultsAllowed && pollResponses
+      ? (pollSnapshot.get("options") as Array<{ id: string }> ?? []).map((option) => ({ optionId: option.id, count: pollResponses.docs.filter((response) => (response.get("optionIds") as string[] ?? []).includes(option.id)).length }))
+      : [];
     return {
       post,
       comments: comments.docs.map((comment) => ({ id: comment.id, authorName: String(comment.get("authorName") ?? "Community member"), body: String(comment.get("body") ?? ""), createdAt: asIso(comment.get("createdAt")) })),
       reactionCount: reactions.size,
-      reacted: reactions.docs.some((reaction) => reaction.id === uid)
+      reacted: reactions.docs.some((reaction) => reaction.id === uid),
+      poll: pollSnapshot?.exists ? pollProjection(pollSnapshot, viewerHasVoted, pollResults) : null
     };
   }));
   const preferencesSnapshot = await organizationRef.collection("notificationPreferences").doc(uid).get();
@@ -207,11 +259,15 @@ export const createCommunityPost = onCall(callableOptions, async (request) => {
       const classroom = await transaction.get(organizationRef.collection("classrooms").doc(input.classroomId));
       if (!classroom.exists || classroom.get("status") !== "active") throw new HttpsError("failed-precondition", "The selected classroom is unavailable.");
     }
+    if (input.type === "poll" && (!isAdmin(membership) || !input.poll)) throw new HttpsError("permission-denied", "Only ministry administrators may publish polls.");
+    if (input.type !== "poll" && input.poll) throw new HttpsError("invalid-argument", "Poll details require a poll post.");
+    if (input.poll && input.poll.options.some((option, index) => input.poll!.options.findIndex((candidate) => candidate.id === option.id) !== index)) throw new HttpsError("invalid-argument", "Poll option identifiers must be unique.");
     const scheduledAt = input.scheduledAt ? Timestamp.fromDate(new Date(input.scheduledAt)) : null;
     const status = isAdmin(membership) ? (scheduledAt ? "scheduled" : "approved") : "pending";
     const result = { postId, status, revision: 1, alreadyCreated: false };
     const now = FieldValue.serverTimestamp();
     transaction.create(postRef, { organizationId: input.organizationId, authorId: uid, authorName: authorName(request), audience: input.audience, classroomId: input.classroomId, type: isAdmin(membership) ? input.type : "parent_post", title: input.title, body: input.body, status, pinned: false, allowComments: input.allowComments, scheduledAt, publishedAt: status === "approved" ? now : null, revision: 1, createdAt: now, updatedAt: now });
+    if (input.poll) transaction.create(postRef.collection("polls").doc("definition"), { postId, options: input.poll.options, allowMultiple: input.poll.allowMultiple, resultsVisibility: input.poll.resultsVisibility, closesAt: input.poll.closesAt ? Timestamp.fromDate(new Date(input.poll.closesAt)) : null, createdAt: now });
     transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
     transaction.create(organizationRef.collection("auditLogs").doc(`community-post-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "community", action: "post_created", actorId: uid, targetType: "community_post", targetId: postId, status, createdAt: now });
     return result;
@@ -306,6 +362,134 @@ export const reactToCommunityPost = onCall(callableOptions, async (request) => {
     if (active) transaction.delete(reactionRef); else transaction.set(reactionRef, { organizationId: input.organizationId, userId: uid, reaction: input.reaction, updatedAt: now });
     const result = { active: !active, reaction: input.reaction, alreadyApplied: false };
     transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
+    return result;
+  });
+});
+
+export const respondToCommunityPoll = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = RespondToCommunityPollInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Poll response details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const postRef = organizationRef.collection("communityPosts").doc(input.postId);
+  const pollRef = postRef.collection("polls").doc("definition");
+  const responseRef = pollRef.collection("responses").doc(uid);
+  const operationRef = organizationRef.collection("communityOperations").doc(input.idempotencyKey);
+  const command = "respond_to_community_poll";
+  const hash = requestHash(uid, command, input);
+  return db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.read");
+    const existingOperation = await transaction.get(operationRef);
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: hash }); return operationResult(existingOperation); }
+    const [post, poll, existingResponse] = await Promise.all([transaction.get(postRef), transaction.get(pollRef), transaction.get(responseRef)]);
+    if (!post.exists || post.get("status") !== "approved" || !poll.exists) throw new HttpsError("failed-precondition", "This poll is not available.");
+    const projected = postProjection(post);
+    const authorizedClassroomIds = await resolveAuthorizedClassrooms(transaction, organizationRef, uid, membership);
+    if (!projected || !canSeePost(projected, membership, uid, authorizedClassroomIds)) throw new HttpsError("permission-denied", "This poll is outside your authorized community scope.");
+    const closesAt = poll.get("closesAt");
+    if (closesAt instanceof Timestamp && closesAt <= Timestamp.now()) throw new HttpsError("failed-precondition", "This poll is closed.");
+    const options = poll.get("options") as Array<{ id: string; label: string }> ?? [];
+    const validIds = new Set(options.map((option) => option.id));
+    const uniqueIds = [...new Set(input.optionIds)];
+    if (uniqueIds.length !== input.optionIds.length || uniqueIds.some((optionId) => !validIds.has(optionId))) throw new HttpsError("invalid-argument", "Choose only available poll options.");
+    if (poll.get("allowMultiple") !== true && uniqueIds.length !== 1) throw new HttpsError("invalid-argument", "Choose one poll option.");
+    const now = FieldValue.serverTimestamp();
+    transaction.set(responseRef, { organizationId: input.organizationId, postId: input.postId, userId: uid, optionIds: uniqueIds, updatedAt: now }, { merge: false });
+    const result = { postId: input.postId, optionIds: uniqueIds, alreadyResponded: existingResponse.exists };
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`community-poll-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "community", action: existingResponse.exists ? "poll_response_changed" : "poll_responded", actorId: uid, targetType: "community_poll", targetId: input.postId, createdAt: now });
+    return result;
+  });
+});
+
+export const getCommunityResources = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = GetCommunityResourcesInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Community resource details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const scope = await db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.read");
+    const authorizedClassroomIds = await resolveAuthorizedClassrooms(transaction, organizationRef, uid, membership);
+    return { membership, authorizedClassroomIds };
+  });
+  const snapshots = await organizationRef.collection("communityResources").limit(input.limit ?? 50).get();
+  const resources = snapshots.docs.map(resourceProjection).filter((resource): resource is NonNullable<ReturnType<typeof resourceProjection>> => resource !== null).filter((resource) => {
+    if (resource.status !== "published" && resource.authorId !== uid && !isAdmin(scope.membership)) return false;
+    return resource.audience === "organization" || isAdmin(scope.membership) || scope.authorizedClassroomIds.has(resource.classroomId ?? "");
+  }).sort((left, right) => Number(right.pinned) - Number(left.pinned) || new Date(right.publishedAt ?? 0).getTime() - new Date(left.publishedAt ?? 0).getTime());
+  return { resources };
+});
+
+export const saveCommunityResource = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = SaveCommunityResourceInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Community resource details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const resourceId = input.id ?? `resource-${input.idempotencyKey}`;
+  const resourceRef = organizationRef.collection("communityResources").doc(resourceId);
+  const operationRef = organizationRef.collection("communityOperations").doc(input.idempotencyKey);
+  const command = "save_community_resource";
+  const hash = requestHash(uid, command, input);
+  return db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.moderate");
+    const existingOperation = await transaction.get(operationRef);
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: hash }); return operationResult(existingOperation); }
+    if (!isAdmin(membership)) throw new HttpsError("permission-denied", "Only ministry administrators may manage resources.");
+    if (input.audience === "classroom") {
+      if (!input.classroomId) throw new HttpsError("invalid-argument", "A classroom is required for classroom resources.");
+      const classroom = await transaction.get(organizationRef.collection("classrooms").doc(input.classroomId));
+      if (!classroom.exists || classroom.get("status") !== "active") throw new HttpsError("failed-precondition", "The selected classroom is unavailable.");
+    }
+    const existing = await transaction.get(resourceRef);
+    const currentRevision = Number(existing.get("revision") ?? 0);
+    if (input.id && !existing.exists) throw new HttpsError("not-found", "The resource was not found.");
+    if (input.id && input.expectedRevision !== undefined && input.expectedRevision !== currentRevision) throw new HttpsError("aborted", "The resource changed. Reload before saving.");
+    const status = input.publish ? "published" : existing.get("status") === "published" ? "published" : "draft";
+    const revision = currentRevision + 1;
+    const now = FieldValue.serverTimestamp();
+    const result = { resourceId, status, revision, alreadySaved: false };
+    transaction.set(resourceRef, { organizationId: input.organizationId, id: resourceId, title: input.title, description: input.description, category: input.category, externalUrl: input.externalUrl, audience: input.audience, classroomId: input.classroomId, pinned: input.pinned, status, authorId: existing.get("authorId") ?? uid, revision, publishedAt: status === "published" ? (existing.get("publishedAt") ?? now) : null, updatedAt: now, createdAt: existing.get("createdAt") ?? now }, { merge: false });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`community-resource-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "community", action: "resource_saved", actorId: uid, targetType: "community_resource", targetId: resourceId, status, createdAt: now });
+    return result;
+  });
+});
+
+export const reviewCommunityResource = onCall(callableOptions, async (request) => {
+  requireVerifiedRequest(request);
+  const parsed = ReviewCommunityResourceInputSchema.safeParse(request.data);
+  if (!parsed.success) throw new HttpsError("invalid-argument", "Community resource review details are invalid.");
+  const input = parsed.data;
+  const uid = request.auth!.uid;
+  const db = getFirestore();
+  const organizationRef = db.collection("organizations").doc(input.organizationId);
+  const resourceRef = organizationRef.collection("communityResources").doc(input.resourceId);
+  const operationRef = organizationRef.collection("communityOperations").doc(input.idempotencyKey);
+  const command = "review_community_resource";
+  const hash = requestHash(uid, command, input);
+  return db.runTransaction(async (transaction) => {
+    const membership = await requireCommunityMember(transaction, organizationRef, uid, "community.moderate");
+    if (!isAdmin(membership)) throw new HttpsError("permission-denied", "Only ministry administrators may review resources.");
+    const existingOperation = await transaction.get(operationRef);
+    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: uid, command, requestHash: hash }); return operationResult(existingOperation); }
+    const resource = await transaction.get(resourceRef);
+    if (!resource.exists) throw new HttpsError("not-found", "The resource was not found.");
+    if (Number(resource.get("revision") ?? 0) !== input.expectedRevision) throw new HttpsError("aborted", "The resource changed. Reload before reviewing.");
+    const status = input.decision === "approve" ? "published" : input.decision === "reject" ? "rejected" : "archived";
+    const result = { resourceId: input.resourceId, status, revision: input.expectedRevision + 1, alreadyReviewed: false };
+    const now = FieldValue.serverTimestamp();
+    transaction.update(resourceRef, { status, revision: input.expectedRevision + 1, publishedAt: status === "published" ? now : resource.get("publishedAt") ?? null, reviewedAt: now, reviewedBy: uid, reviewReason: input.reason, updatedAt: now });
+    transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: uid, result, createdAt: now });
+    transaction.create(organizationRef.collection("auditLogs").doc(`community-resource-review-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "community", action: `resource_${status}`, actorId: uid, targetType: "community_resource", targetId: input.resourceId, reason: input.reason, createdAt: now });
     return result;
   });
 });

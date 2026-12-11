@@ -40,6 +40,10 @@ import type {
   CreateCommunityPostInput,
   GetCommunityFeedInput,
   ReactToCommunityPostInput,
+  RespondToCommunityPollInput,
+  GetCommunityResourcesInput,
+  SaveCommunityResourceInput,
+  ReviewCommunityResourceInput,
   ReviewCommunityPostInput,
   SaveNotificationPreferencesInput,
   UploadCommunityMediaInput
@@ -495,6 +499,7 @@ export type CommunityFeed = {
     comments: Array<{ id: string; authorName: string; body: string; createdAt: string | null }>;
     reactionCount: number;
     reacted: boolean;
+    poll: (import("@griggs-kids/domain").CommunityPoll & { viewerHasVoted: boolean; results: Array<{ optionId: string; count: number }> }) | null;
   }>;
   preferences: import("@griggs-kids/domain").NotificationPreferences;
   viewer: { userId: string; administrator: boolean; authorizedChildren: Array<{ id: string; preferredName: string }> };
@@ -523,6 +528,26 @@ export async function addCommunityCommentCommand(input: AddCommunityCommentInput
 export async function reactToCommunityPostCommand(input: ReactToCommunityPostInput) {
   const { functions } = getFirebaseServices();
   return (await httpsCallable<ReactToCommunityPostInput, { active: boolean; reaction: string; alreadyApplied: boolean }>(functions, "reactToCommunityPost")(input)).data;
+}
+
+export async function respondToCommunityPollCommand(input: RespondToCommunityPollInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<RespondToCommunityPollInput, { postId: string; optionIds: string[]; alreadyResponded: boolean }>(functions, "respondToCommunityPoll")(input)).data;
+}
+
+export async function getCommunityResourcesCommand(input: GetCommunityResourcesInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetCommunityResourcesInput, { resources: import("@griggs-kids/domain").CommunityResource[] }>(functions, "getCommunityResources")(input)).data;
+}
+
+export async function saveCommunityResourceCommand(input: SaveCommunityResourceInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<SaveCommunityResourceInput, { resourceId: string; status: string; revision: number; alreadySaved: boolean }>(functions, "saveCommunityResource")(input)).data;
+}
+
+export async function reviewCommunityResourceCommand(input: ReviewCommunityResourceInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ReviewCommunityResourceInput, { resourceId: string; status: string; revision: number; alreadyReviewed: boolean }>(functions, "reviewCommunityResource")(input)).data;
 }
 
 export async function saveNotificationPreferencesCommand(input: SaveNotificationPreferencesInput) {
