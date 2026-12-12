@@ -6,6 +6,7 @@ import { permissionsForRoles, roles as roleValues, type Branding, type FeatureFl
 import { onIdTokenChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { signOut } from "firebase/auth";
+import { getDownloadURL, ref } from "firebase/storage";
 import {
   Bell,
   CalendarDays,
@@ -131,7 +132,7 @@ function NavLinks({ onNavigate, permissions, features }: { onNavigate?: () => vo
   );
 }
 
-function SidebarContent({ onNavigate, permissions, features, branding }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags; branding: Branding }) {
+function SidebarContent({ onNavigate, permissions, features, branding, logoUrl }: { onNavigate?: () => void; permissions: Set<Permission> | null; features: FeatureFlags; branding: Branding; logoUrl?: string | null }) {
   return (
     <>
       <Link
@@ -139,7 +140,7 @@ function SidebarContent({ onNavigate, permissions, features, branding }: { onNav
         href="/dashboard"
         {...(onNavigate ? { onClick: onNavigate } : {})}
       >
-        <LogoMark accentColor={branding.accentColor} primaryColor={branding.primaryColor} />
+        <LogoMark accentColor={branding.accentColor} imageUrl={logoUrl} primaryColor={branding.primaryColor} />
         <span>
           <span className="block text-base font-extrabold tracking-tight text-ink">
             {branding.displayName}
@@ -174,19 +175,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<Set<Permission> | null>(connected ? null : new Set<Permission>());
   const [features, setFeatures] = useState<FeatureFlags>(allFeaturesEnabled);
   const [branding, setBranding] = useState<Branding>(demoOrganization.branding);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!connected) return;
     const organizationId = getConfiguredOrganizationId();
     if (!organizationId) { setPermissions(new Set()); return; }
-    const { auth, db } = getFirebaseServices();
+    const { auth, db, storage } = getFirebaseServices();
+    let brandingLoadVersion = 0;
     let stopMembership: (() => void) | undefined;
     let previousMembershipActive: boolean | null = null;
     const stopOrganization = onSnapshot(doc(db, "organizations", organizationId), (organization) => {
       const stored = organization.get("features") as Partial<FeatureFlags> | undefined;
       setFeatures(organization.get("featureFlagsConfigured") === true ? { ...allFeaturesEnabled, ...stored } : allFeaturesEnabled);
       const storedBranding = organization.get("branding") as Partial<Branding> | undefined;
-      setBranding({ ...demoOrganization.branding, ...storedBranding, surfaceColor: storedBranding?.surfaceColor ?? demoOrganization.branding.surfaceColor });
+      const nextBranding = { ...demoOrganization.branding, ...storedBranding, surfaceColor: storedBranding?.surfaceColor ?? demoOrganization.branding.surfaceColor };
+      setBranding(nextBranding);
+      const version = ++brandingLoadVersion;
+      const assetPath = nextBranding.assets?.primary ?? nextBranding.logoPath;
+      if (!assetPath) { setLogoUrl(null); return; }
+      void getDownloadURL(ref(storage, assetPath)).then((url) => { if (version === brandingLoadVersion) setLogoUrl(url); }).catch(() => { if (version === brandingLoadVersion) setLogoUrl(null); });
     }, () => setFeatures(allFeaturesEnabled));
     let previousUid: string | null = null;
     const stopAuth = onIdTokenChanged(auth, (user) => {
@@ -208,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         previousMembershipActive = active;
       }, () => { setPermissions(new Set()); if (previousMembershipActive === true) advanceSessionBoundary("membership-unavailable"); previousMembershipActive = false; });
     });
-    return () => { stopAuth(); stopMembership?.(); stopOrganization(); };
+    return () => { brandingLoadVersion += 1; setLogoUrl(null); stopAuth(); stopMembership?.(); stopOrganization(); };
   }, [connected]);
 
   useEffect(() => {
@@ -256,7 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" style={{ backgroundColor: branding.surfaceColor, "--brand-primary": branding.primaryColor, "--brand-accent": branding.accentColor, "--brand-surface": branding.surfaceColor } as CSSProperties}>
       <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
-        <SidebarContent branding={branding} features={features} permissions={permissions} />
+        <SidebarContent branding={branding} features={features} logoUrl={logoUrl} permissions={permissions} />
       </aside>
 
       <div className="min-w-0">
@@ -280,7 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <X aria-hidden="true" className="size-5" />
                     </Button>
                   </Dialog.Close>
-                  <SidebarContent branding={branding} features={features} onNavigate={() => setMobileOpen(false)} permissions={permissions} />
+                  <SidebarContent branding={branding} features={features} logoUrl={logoUrl} onNavigate={() => setMobileOpen(false)} permissions={permissions} />
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>

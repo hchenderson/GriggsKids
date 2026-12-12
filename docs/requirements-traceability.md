@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Branding asset propagation — local checkpoint — 2026-12-12
+
+The focused `feature/branding-asset-propagation` branch adds active-member-only reads for validated organization branding variants and resolves the stored primary asset in the authenticated shell with a safe fallback. Storage writes remain denied and revocation is covered by rules tests. Pre-auth/authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and deployed/App Check acceptance remain open. Local evidence is 41 rules, 52 unit, and 48 browser/accessibility tests plus typecheck, lint, build, and diff checks.
+
 ## Expanded reporting and branding propagation — merged checkpoint — 2026-12-12
 
 PR #68 merged as `e4ba18b` / `v0.10.16-reporting-brand-propagation`. The slice extends REP-002 with bounded family/child planning signals (active children, new-household and returning-family signals, upcoming birthdays, promotion review, consent expiration, and annual verification counts) and extends report CSV/PDF output with organization branding context. BRD-001/BRD-002 now have connected app-shell primary/accent/surface token propagation and report naming; actual asset retrieval, authentication/PWA identity, and full surface verification remain open. Verification is 52 unit, 47 callable, 40 rules, and 48 browser/accessibility tests, plus typecheck, lint, build, diff checks, and required CI/CodeQL. Functions deployment completed and App Hosting rollout creation succeeded; the provider CLI has not yet exposed a new terminal rollout entry.
