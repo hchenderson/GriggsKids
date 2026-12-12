@@ -2,13 +2,15 @@
 
 ## Final functional integration — recoverable local checkpoint — 2026-12-11
 
-Current base is `main` `6cdd35e` / `v0.10.14-reporting-pdf`. Active branch `feature/unified-simulated-notification-delivery` is now checkpointed at `7475b9a`, based on that main commit. No CI, merge, deployment, or staging verification has been claimed for this branch.
+Current base was `main` `6cdd35e` / `v0.10.14-reporting-pdf`. PR #66 merged this slice as `6f5b36b`, tagged `v0.10.15-unified-notification-branding`, and the working tree is now on `main`.
+
+Firebase rules, indexes, Storage rules, and Functions deployed to `griggskids-abe36`; the large Functions update encountered transient mutation-quota 429 responses and completed after CLI retry. App Hosting rollout `build-2026-12-12-001` succeeded from the exact merged commit. Non-sensitive staging HTTP smoke returned 200 for `/sign-in`, `/community`, `/reports`, and `/settings`. This is route/build evidence only: authenticated staging role acceptance, normal App Check, physical notification delivery, and production activation remain open.
 
 Implemented locally: admin-only transactional notification-job creation, recipient reauthorization and preference/device checks at dispatch, simulated in-app/FCM/email receipts, scheduled due-job processing, cancellation, bounded dedupe, delivery reporting, and operation-status locations. Report exports now use outcome recovery and report aggregate delivery metrics. Branding uploads are admin-only, validated through `sharp`, metadata-stripped/compressed to WebP, and persisted as private organization-scoped variant paths. The focused community callable workflow passed 4 selected/43 skipped after correcting a transaction read/write ordering defect; typecheck and Functions build/package pass.
 
 Preserved restrictions: no external notification provider, no real family records, no protected Auth/SR-22 material, no privileged IAM/App Check changes, no provider connection, no physical acceptance, and no production activation. Planning Center official documentation was consulted only for public capability notes: REST/JSON:API, OAuth/PAT authentication, and developer-account sample data are documented at https://developer.planning.center/docs/.
 
-The focused synthetic branding-upload integration test and provider-specific Planning Center mapping baseline are now complete. The full callable regression passes 47/47 workflows, including simulated delivery jobs and branding processing; typecheck, lint, Functions build/package, production build, and rules tests pass. Exact next implementation task: run the connected desktop/mobile browser suite for this branch, then update this checkpoint with the verified commit and open the focused PR. Merge/tag/deploy only after required CI. Kiosk, printing, events, and curriculum remain deferred.
+The focused synthetic branding-upload integration test and provider-specific Planning Center mapping baseline are complete. The full callable regression passes 47/47 workflows, rules 40/40, connected browser/accessibility 48/48, and typecheck, lint, Functions build/package, production build, and diff checks pass. Exact next implementation task: continue the remaining functional completion backlog with broader reporting metrics and surface-by-surface branding propagation. Keep external FCM/email, App Check role acceptance, physical tests, provider connection, and production activation gated. Kiosk, printing, events, and curriculum remain deferred.
 
 ## Public transition and integration checkpoint — 2026-12-11
 

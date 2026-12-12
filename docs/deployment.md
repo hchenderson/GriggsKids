@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## 2026-12-12 unified simulated notification and branding release
+
+PR #66 merged as `6f5b36b`, tagged `v0.10.15-unified-notification-branding`, after all required CI checks passed. Firebase rules, indexes, Storage rules, and Functions deployed successfully to the existing synthetic-only `griggskids-abe36` project. The large Functions update encountered transient Cloud Functions mutation-quota 429 responses and completed after CLI retry; no alternate project or privileged configuration was used. App Hosting rollout `build-2026-12-12-001` reached `SUCCEEDED` from the exact merged commit. Non-sensitive HTTPS smoke returned 200 for `/sign-in`, `/community`, `/reports`, and `/settings`. This is route/build evidence only: authenticated role acceptance, normal App Check, physical FCM/email delivery, provider acceptance, and production activation remain open.
+
 ## 2026-12-11 scheduled community publication — pending release
 
 The current working slice is commit `81922b2` / PR #58. It adds optional administrator scheduling for organization announcements and a transactional, duplicate-safe publication pass to the existing 15-minute maintenance job. Local callable, unit, build, lint, typecheck, and connected browser evidence is green. Two GitHub Actions attempts failed before executing any job steps, so the previous `v0.10.8` rollout remains the deployed checkpoint; deployment evidence for this slice will be recorded only after an executed, green CI run and merge. Media processing, external notification delivery, authenticated role/App Check acceptance, physical acceptance, and production activation remain open.
