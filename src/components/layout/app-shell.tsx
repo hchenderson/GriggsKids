@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo-mark";
@@ -254,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" style={{ backgroundColor: branding.surfaceColor }}>
+    <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" style={{ backgroundColor: branding.surfaceColor, "--brand-primary": branding.primaryColor, "--brand-accent": branding.accentColor, "--brand-surface": branding.surfaceColor } as CSSProperties}>
       <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
         <SidebarContent branding={branding} features={features} permissions={permissions} />
       </aside>

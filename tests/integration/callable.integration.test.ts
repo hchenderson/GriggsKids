@@ -2646,7 +2646,9 @@ describe("callable safeguarding workflows", () => {
       db.collection("organizations").doc(otherOrganizationId).set({ organizationId: otherOrganizationId, status: "active", timeZone: "UTC" }),
       organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
       organizationRef.collection("members").doc(teacher.uid).set(membership({ organizationId, userId: teacher.uid, roles: ["teacher"], assignedClassroomIds: [classroomId] })),
-      organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Synthetic Report Room", status: "active" }),
+      organizationRef.collection("classrooms").doc(classroomId).set({ organizationId, name: "Synthetic Report Room", status: "active", minimumAgeMonths: 0, maximumAgeMonths: 120, eligibleGrades: ["K"], maximumCapacity: 12 }),
+      organizationRef.collection("households").doc("household-reporting").set({ organizationId, status: "active", createdAt: startsAt }),
+      organizationRef.collection("children").doc("child-reporting-present").set({ organizationId, status: "active", dateOfBirth: Timestamp.fromDate(new Date("2020-12-15T00:00:00.000Z")), householdIds: ["household-reporting"], activeClassroomId: classroomId, grade: "K" }),
       serviceRef.set({ organizationId, name: "Synthetic Report Service", status: "closed", startsAt, timeZone: "America/New_York" }),
       serviceRef.collection("attendance").doc("child-reporting-present").set(attendanceRecord({ organizationId, serviceInstanceId, childId: "child-reporting-present", classroomId, state: "present" })),
       serviceRef.collection("attendance").doc("child-reporting-out").set({ ...attendanceRecord({ organizationId, serviceInstanceId, childId: "child-reporting-out", classroomId, state: "present" }), state: "checked_out", checkedOutAt: startsAt }),
@@ -2656,8 +2658,8 @@ describe("callable safeguarding workflows", () => {
       organizationRef.collection("communityPosts").doc("post-reporting").set({ organizationId, status: "approved", publishedAt: startsAt })
     ]);
     await expect(teacher.call("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
-    const context = await owner.call<{ attendance: { serviceCount: number; physicalAttendance: number; completedReleases: number; services: Array<{ name: string }> }; volunteers: { attended: number }; engagement: { publishedForms: number; formResponses: number } }>("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" });
-    expect(context).toMatchObject({ attendance: { serviceCount: 1, physicalAttendance: 2, completedReleases: 1 }, volunteers: { attended: 1 }, engagement: { publishedForms: 1, formResponses: 1 } });
+    const context = await owner.call<{ attendance: { serviceCount: number; physicalAttendance: number; completedReleases: number; services: Array<{ name: string }> }; volunteers: { attended: number }; engagement: { publishedForms: number; formResponses: number }; families: { activeChildren: number; newlyRegisteredHouseholds: number; upcomingBirthdays: number } }>("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" });
+    expect(context).toMatchObject({ attendance: { serviceCount: 1, physicalAttendance: 2, completedReleases: 1 }, volunteers: { attended: 1 }, engagement: { publishedForms: 1, formResponses: 1 }, families: { activeChildren: 1, newlyRegisteredHouseholds: 1, upcomingBirthdays: 1 } });
     expect(context.attendance.services[0]?.name).toBe("Synthetic Report Service");
     const exported = await owner.call<{ fileName: string; content: string; alreadyExported: boolean }>("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31", format: "csv", idempotencyKey: exportKey });
     expect(exported).toMatchObject({ fileName: "griggs-kids-report-2026-12-01-2026-12-31.csv", alreadyExported: false });
