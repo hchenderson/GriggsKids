@@ -1250,7 +1250,7 @@ describe("callable safeguarding workflows", () => {
       notifications: { inAppEnabled: true, neutralLockScreenContent: true }
     };
     const features = { families: true, check_in: true, classrooms: true, volunteers: true, scheduling: true, community: true, communications: true, calendar: true, events: true, curriculum: true, forms: true, reporting: true, branding: true, migration: true, kiosks: true, emergency: true, audit: true, system_health: true };
-    const branding = { displayName: "Synthetic Kids", shortName: "SK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null };
+    const branding = { displayName: "Synthetic Kids", shortName: "SK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null, assets: { primary: null, horizontal: null, vertical: null, icon: null } };
     await expect(parent.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(administrator.call("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher", "volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], status: "active" })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features, branding })).resolves.toMatchObject({ organizationId, revision: 1 });
@@ -1274,6 +1274,11 @@ describe("callable safeguarding workflows", () => {
     expect((await organizationRef.get()).get("branding")).toEqual(branding);
     await expect(owner.call("saveClassroom", { organizationId, classroomId: "blocked-room", idempotencyKey: randomUUID(), classroom: { name: "Blocked Room", description: "", location: "", minimumAgeMonths: null, maximumAgeMonths: null, eligibleGrades: [], maximumCapacity: 10, minimumStaffing: 1, status: "active", assignedTeacherIds: [], availableServiceIds: [], defaultRecommendation: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
     await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: { ...features, check_in: false } })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    const brandingPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC";
+    await expect(parent.call("uploadBrandingAsset", { organizationId, idempotencyKey: randomUUID(), variant: "primary", contentType: "image/png", fileName: "synthetic-logo.png", dataBase64: brandingPng })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const uploadedBranding = await owner.call<{ storagePath: string; status: string; metadataRemoved: boolean }>("uploadBrandingAsset", { organizationId, idempotencyKey: randomUUID(), variant: "primary", contentType: "image/png", fileName: "synthetic-logo.png", dataBase64: brandingPng });
+    expect(uploadedBranding).toMatchObject({ status: "processed", metadataRemoved: true, storagePath: expect.stringContaining("/branding/primary/") });
+    expect((await organizationRef.get()).get("branding.assets.primary")).toBe(uploadedBranding.storagePath);
   });
 
   it("allows only one simultaneous claim of the final classroom space", async () => {
@@ -2460,6 +2465,18 @@ describe("callable safeguarding workflows", () => {
     expect(notificationContext.devices).toEqual([expect.objectContaining({ installationId, status: "active" })]);
     await expect(owner.call("unregisterNotificationDevice", { organizationId, installationId, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/permission-denied" });
     await expect(parent.call("unregisterNotificationDevice", { organizationId, installationId, idempotencyKey: randomUUID() })).resolves.toMatchObject({ installationId, status: "revoked" });
+    const notificationJobInput = { organizationId, idempotencyKey: randomUUID(), recipientUserIds: [owner.uid, parent.uid], category: "community", title: "Synthetic community update", body: "Review the authenticated community feed for details.", externalPreview: "You have a new ministry update.", channels: ["in_app", "fcm", "email"], deepLinkPath: "/community", scheduledAt: null };
+    const notificationJob = await owner.call<{ jobId: string; status: string }>("createNotificationDeliveryJob", notificationJobInput);
+    expect(notificationJob).toMatchObject({ status: "queued" });
+    await expect(owner.call("createNotificationDeliveryJob", notificationJobInput)).resolves.toEqual(notificationJob);
+    const processed = await owner.call<{ jobId: string; status: string; delivered: number; skipped: number; provider: string }>("processNotificationDeliveryJob", { organizationId, jobId: notificationJob.jobId, idempotencyKey: randomUUID() });
+    expect(processed).toMatchObject({ jobId: notificationJob.jobId, status: "partially_failed", delivered: 3, skipped: 3, provider: "simulated" });
+    const report = await owner.call<{ jobs: Array<{ id: string; status: string; lastResult: { delivered: number } | null }> }>("getNotificationDeliveryReport", { organizationId, limit: 10 });
+    expect(report.jobs.find((job) => job.id === notificationJob.jobId)).toMatchObject({ status: "partially_failed", lastResult: { delivered: 3 } });
+    await expect(parent.call("getNotificationDeliveryReport", { organizationId, limit: 10 })).rejects.toMatchObject({ code: "functions/permission-denied" });
+    const futureJob = await owner.call<{ jobId: string; status: string }>("createNotificationDeliveryJob", { ...notificationJobInput, idempotencyKey: randomUUID(), scheduledAt: "2099-01-01T12:00:00.000Z", channels: ["in_app"] });
+    await expect(owner.call("processNotificationDeliveryJob", { organizationId, jobId: futureJob.jobId, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "functions/failed-precondition" });
+    await expect(owner.call("cancelNotificationDeliveryJob", { organizationId, jobId: futureJob.jobId, reason: "Synthetic test cancellation.", idempotencyKey: randomUUID() })).resolves.toMatchObject({ status: "cancelled" });
     const pending = await parent.call<{ postId: string; status: string; revision: number }>("createCommunityPost", { organizationId, idempotencyKey: randomUUID(), audience: "organization", classroomId: null, type: "parent_post", title: "Synthetic parent post", body: "This must be reviewed.", allowComments: true, scheduledAt: null });
     expect(pending).toMatchObject({ status: "pending", revision: 1 });
     const ownerFeed = await owner.call<{ posts: Array<{ post: { id: string; status: string } }> }>("getCommunityFeed", { organizationId, limit: 10 });

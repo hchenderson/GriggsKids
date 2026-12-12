@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getConfiguredOrganizationId, isFirebaseConfigured } from "@/lib/firebase/client";
-import { exportReportCommand, getReportingContextCommand, type ReportingContext } from "@/lib/firebase/commands";
+import { exportReportCommand, getReportingContextCommand, type ReportingContext, type ReportExportResult } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 function dateOffset(days: number): string {
   const date = new Date();
@@ -46,7 +47,15 @@ export function ReportCenter() {
     if (!organizationId) return;
     setBusy(true); setError(null); setMessage(null);
     try {
-      const report = await exportReportCommand({ organizationId, fromDate, toDate, format, idempotencyKey: crypto.randomUUID() });
+      const outcome = await executeWithOutcomeRecovery<ReportExportResult>({
+        organizationId,
+        command: "export_report",
+        idempotencyKey: crypto.randomUUID(),
+        execute: (idempotencyKey) => exportReportCommand({ organizationId, fromDate, toDate, format, idempotencyKey })
+      });
+      if (outcome.status === "unknown") { setError("The export outcome is unknown. Review the export history before retrying with the same operation identifier."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      const report = outcome.value;
       const content = format === "pdf" ? Uint8Array.from(atob(report.content), (character) => character.charCodeAt(0)) : report.content;
       const blob = new Blob([content], { type: report.contentType });
       const url = URL.createObjectURL(blob);
@@ -81,7 +90,7 @@ export function ReportCenter() {
         <Card className="p-5 sm:p-6"><div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="font-extrabold">Service reconciliation</h2><p className="text-sm text-slate-500">{context.period.fromDate} through {context.period.toDate} · {context.period.timeZone}</p></div><Badge tone={context.attendance.unresolvedCorrections || context.attendance.unresolvedHeadcounts ? "warning" : "success"}>{context.attendance.unresolvedCorrections || context.attendance.unresolvedHeadcounts ? "Review required" : "Reconciled"}</Badge></div><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><tr><th className="py-3 pr-3">Service</th><th className="py-3 pr-3">Date</th><th className="py-3 pr-3">Physical</th><th className="py-3 pr-3">Released</th><th className="py-3 pr-3">Pickup</th><th className="py-3">Open review</th></tr></thead><tbody>{context.attendance.services.map((service) => <tr className="border-b border-slate-100" key={service.id}><td className="py-3 pr-3 font-semibold">{service.name}</td><td className="py-3 pr-3">{service.date ? new Date(service.date).toLocaleDateString() : "—"}</td><td className="py-3 pr-3">{service.physicallyPresent + service.checkedOut}</td><td className="py-3 pr-3">{service.checkedOut}</td><td className="py-3 pr-3">{service.pickupRequested}</td><td className="py-3">{service.unresolvedCorrections + service.unresolvedHeadcounts}</td></tr>)}</tbody></table></div>{context.attendance.services.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No service records fall within this period.</p> : null}</Card>
         <Card className="p-5"><div className="flex items-center gap-2"><ShieldCheck className="size-4 text-ocean-700" /><h2 className="font-extrabold">Operational signals</h2></div><dl className="mt-4 space-y-3 text-sm"><div className="flex justify-between gap-3"><dt className="text-slate-500">Pre-check-ins</dt><dd className="font-bold">{context.attendance.preCheckedIn}</dd></div><div className="flex justify-between gap-3"><dt className="text-slate-500">Pickup requests</dt><dd className="font-bold">{context.attendance.pickupRequests}</dd></div><div className="flex justify-between gap-3"><dt className="text-slate-500">Open corrections</dt><dd className="font-bold">{context.attendance.unresolvedCorrections}</dd></div><div className="flex justify-between gap-3"><dt className="text-slate-500">Open headcounts</dt><dd className="font-bold">{context.attendance.unresolvedHeadcounts}</dd></div><div className="flex justify-between gap-3"><dt className="text-slate-500">Volunteer fulfillment</dt><dd className="font-bold">{percent(context.volunteers.fulfillmentRate)}</dd></div></dl><p className="mt-5 text-xs leading-5 text-slate-500">Reports are bounded to protect cost and privacy. Export actions are administrator-only and audited.</p></Card>
       </div>
-      <Card className="p-5"><h2 className="font-extrabold">Engagement and participation</h2><div className="mt-4 grid gap-3 sm:grid-cols-5">{[[context.volunteers.assignments, "Assignments"], [context.volunteers.noShows, "Volunteer no-shows"], [context.engagement.publishedForms, "Published forms"], [context.engagement.approvedPosts, "Approved posts"], [context.engagement.visibleComments + context.engagement.reactions, "Comments + reactions"]].map(([value, label]) => <div className="rounded-xl bg-slate-50 p-3" key={String(label)}><p className="font-extrabold">{value}</p><p className="mt-1 text-xs text-slate-500">{label}</p></div>)}</div></Card>
+      <Card className="p-5"><h2 className="font-extrabold">Engagement and participation</h2><div className="mt-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-7">{[[context.volunteers.assignments, "Assignments"], [context.volunteers.noShows, "Volunteer no-shows"], [context.engagement.publishedForms, "Published forms"], [context.engagement.approvedPosts, "Approved posts"], [context.engagement.visibleComments + context.engagement.reactions, "Comments + reactions"], [context.communications.simulatedDelivered, "Simulated delivered"], [context.communications.failedOrUncertain, "Failed or uncertain"]].map(([value, label]) => <div className="rounded-xl bg-slate-50 p-3" key={String(label)}><p className="font-extrabold">{value}</p><p className="mt-1 text-xs text-slate-500">{label}</p></div>)}</div><p className="mt-4 text-xs text-slate-500">Delivery counts are aggregate simulator evidence only; provider acceptance and physical FCM receipt remain separate.</p></Card>
     </> : null}
   </div>;
 }

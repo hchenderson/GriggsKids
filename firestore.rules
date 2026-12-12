@@ -340,6 +340,24 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      match /notificationDeliveryJobs/{jobId} {
+        // Delivery content and recipient lists are server-managed projections.
+        allow read, write: if false;
+      }
+
+      match /notificationAttempts/{attemptId} {
+        allow read, write: if false;
+      }
+
+      match /notificationDeliveries/{deliveryId} {
+        // Private notifications are returned by authorized application projections.
+        allow read, write: if false;
+      }
+
+      match /notificationOperations/{operationId} {
+        allow read, write: if false;
+      }
+
       match /events/{eventId} {
         allow read: if activeMember(orgId) && !hasRole(orgId, ['kiosk', 'printing_agent']);
         allow write: if false;

@@ -104,6 +104,12 @@ export type ReportingContext = {
     visibleComments: number;
     reactions: number;
   };
+  communications: {
+    deliveryAttempts: number;
+    simulatedDelivered: number;
+    skipped: number;
+    failedOrUncertain: number;
+  };
   generatedAt: string;
 };
 
@@ -126,15 +132,16 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
   if (!organization.exists || organization.get("status") !== "active") throw new HttpsError("not-found", "The organization was not found.");
   const timeZone = String(organization.get("timeZone") ?? "UTC");
   const bounds = periodBounds(input, timeZone);
-  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots] = await Promise.all([
+  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots, notificationAttemptSnapshots] = await Promise.all([
     organizationRef.collection("serviceInstances").limit(maxServices + 1).get(),
     organizationRef.collection("classrooms").limit(101).get(),
     organizationRef.collection("volunteerAssignments").limit(301).get(),
     organizationRef.collection("forms").limit(101).get(),
     organizationRef.collection("formResponses").limit(201).get(),
-    organizationRef.collection("communityPosts").limit(201).get()
+    organizationRef.collection("communityPosts").limit(201).get(),
+    organizationRef.collection("notificationAttempts").limit(501).get()
   ]);
-  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200) {
+  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200 || notificationAttemptSnapshots.size > 500) {
     throw new HttpsError("resource-exhausted", "This report exceeds the supported bounded projection size.");
   }
   const services = serviceSnapshots.docs
@@ -186,6 +193,9 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     ]);
     return { comments: comments.size, reactions: reactions.size };
   }));
+  const attempts = notificationAttemptSnapshots.docs.filter((attempt) => inPeriod(attempt.get("createdAt"), bounds));
+  const simulatedDelivered = attempts.filter((attempt) => attempt.get("status") === "simulated_delivered").length;
+  const skipped = attempts.filter((attempt) => attempt.get("status") === "skipped").length;
   return {
     period: { fromDate: input.fromDate, toDate: input.toDate, timeZone },
     attendance: {
@@ -212,6 +222,12 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
       approvedPosts: approvedPosts.length,
       visibleComments: commentsAndReactions.reduce((sum, item) => sum + item.comments, 0),
       reactions: commentsAndReactions.reduce((sum, item) => sum + item.reactions, 0)
+    },
+    communications: {
+      deliveryAttempts: attempts.length,
+      simulatedDelivered,
+      skipped,
+      failedOrUncertain: attempts.filter((attempt) => ["failed", "uncertain"].includes(String(attempt.get("status") ?? ""))).length
     },
     generatedAt: new Date().toISOString()
   };
@@ -253,6 +269,12 @@ function toCsv(context: ReportingContext): string {
     ["Visible comments", context.engagement.visibleComments],
     ["Reactions", context.engagement.reactions],
     [],
+    ["Communication delivery metric", "Value"],
+    ["Delivery attempts", context.communications.deliveryAttempts],
+    ["Simulated delivered", context.communications.simulatedDelivered],
+    ["Skipped by authorization or preference", context.communications.skipped],
+    ["Failed or uncertain", context.communications.failedOrUncertain],
+    [],
     ["Service", "Date", "Status", "Pre-check-ins", "Physical", "Pickup requests", "Completed releases", "Unresolved corrections", "Unresolved headcounts"]
   ];
   for (const service of context.attendance.services) rows.push([service.name, service.date, service.status, service.preCheckedIn, service.physicallyPresent, service.pickupRequested, service.checkedOut, service.unresolvedCorrections, service.unresolvedHeadcounts]);
@@ -287,6 +309,11 @@ function toPdf(context: ReportingContext): Buffer {
     `Approved community posts: ${context.engagement.approvedPosts}`,
     `Visible comments: ${context.engagement.visibleComments}`,
     `Reactions: ${context.engagement.reactions}`,
+    "",
+    `Notification delivery attempts: ${context.communications.deliveryAttempts}`,
+    `Simulated delivered: ${context.communications.simulatedDelivered}`,
+    `Skipped by authorization or preference: ${context.communications.skipped}`,
+    `Failed or uncertain: ${context.communications.failedOrUncertain}`,
     "",
     "Service reconciliation",
     ...context.attendance.services.map((service) => `${service.name} | ${service.date ?? "—"} | ${service.status} | physical ${service.physicallyPresent + service.checkedOut} | released ${service.checkedOut} | review ${service.unresolvedCorrections + service.unresolvedHeadcounts}`)

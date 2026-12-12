@@ -219,7 +219,13 @@ export const BrandingSchema = z.object({
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   surfaceColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#F4F7F9"),
-  logoPath: z.string().max(500).nullable()
+  logoPath: z.string().max(500).nullable(),
+  assets: z.object({
+    primary: z.string().max(500).nullable(),
+    horizontal: z.string().max(500).nullable(),
+    vertical: z.string().max(500).nullable(),
+    icon: z.string().max(500).nullable()
+  }).default({ primary: null, horizontal: null, vertical: null, icon: null })
 });
 export type Branding = z.infer<typeof BrandingSchema>;
 
@@ -332,7 +338,7 @@ const operationStatusCommands = [
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
   "react_to_community_post", "respond_to_community_poll", "create_community_post", "upload_community_media", "save_community_resource", "review_community_resource", "register_notification_device", "unregister_notification_device", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
-  "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences",
+  "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences", "create_notification_delivery_job", "process_notification_delivery_job", "cancel_notification_delivery_job", "upload_branding_asset",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
 ] as const;
 export const OperationStatusCommandSchema = z.enum(operationStatusCommands);
@@ -1536,6 +1542,43 @@ export const UnregisterNotificationDeviceInputSchema = z.object({
 export type UnregisterNotificationDeviceInput = z.infer<typeof UnregisterNotificationDeviceInputSchema>;
 export const GetNotificationContextInputSchema = z.object({ organizationId: DocumentIdSchema });
 export type GetNotificationContextInput = z.infer<typeof GetNotificationContextInputSchema>;
+
+export const NotificationChannelSchema = z.enum(["in_app", "fcm", "email"]);
+export type NotificationChannel = z.infer<typeof NotificationChannelSchema>;
+export const NotificationJobStatusSchema = z.enum(["queued", "processing", "completed", "partially_failed", "failed", "cancelled", "uncertain"]);
+export type NotificationJobStatus = z.infer<typeof NotificationJobStatusSchema>;
+export const NotificationAttemptStatusSchema = z.enum(["queued", "attempted", "provider_accepted", "simulated_delivered", "failed", "uncertain", "skipped"]);
+export type NotificationAttemptStatus = z.infer<typeof NotificationAttemptStatusSchema>;
+export const CreateNotificationDeliveryJobInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  recipientUserIds: z.array(DocumentIdSchema).min(1).max(100),
+  category: z.enum(["volunteer", "community", "forms", "family", "assistance", "administration", "emergency"]),
+  title: z.string().trim().min(2).max(160),
+  body: z.string().trim().min(2).max(500),
+  externalPreview: z.string().trim().min(2).max(160),
+  channels: z.array(NotificationChannelSchema).min(1).max(3),
+  deepLinkPath: z.string().regex(/^\/(community|volunteers|forms|family|assistance|operations|settings)(\/[a-zA-Z0-9_-]+)?$/).nullable().default(null),
+  scheduledAt: z.string().datetime({ offset: true }).nullable().default(null)
+}).refine((input) => new Set(input.recipientUserIds).size === input.recipientUserIds.length, { message: "Recipients must be unique." })
+  .refine((input) => new Set(input.channels).size === input.channels.length, { message: "Channels must be unique." });
+export type CreateNotificationDeliveryJobInput = z.infer<typeof CreateNotificationDeliveryJobInputSchema>;
+export const ProcessNotificationDeliveryJobInputSchema = z.object({ organizationId: DocumentIdSchema, jobId: DocumentIdSchema, idempotencyKey: z.string().uuid() });
+export type ProcessNotificationDeliveryJobInput = z.infer<typeof ProcessNotificationDeliveryJobInputSchema>;
+export const CancelNotificationDeliveryJobInputSchema = z.object({ organizationId: DocumentIdSchema, jobId: DocumentIdSchema, reason: z.string().trim().min(2).max(500), idempotencyKey: z.string().uuid() });
+export type CancelNotificationDeliveryJobInput = z.infer<typeof CancelNotificationDeliveryJobInputSchema>;
+export const GetNotificationDeliveryReportInputSchema = z.object({ organizationId: DocumentIdSchema, limit: z.number().int().min(1).max(100).default(50) });
+export type GetNotificationDeliveryReportInput = z.infer<typeof GetNotificationDeliveryReportInputSchema>;
+
+export const UploadBrandingAssetInputSchema = z.object({
+  organizationId: DocumentIdSchema,
+  idempotencyKey: z.string().uuid(),
+  variant: z.enum(["primary", "horizontal", "vertical", "icon"]),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  fileName: z.string().trim().min(1).max(120).regex(/^[a-zA-Z0-9._-]+$/),
+  dataBase64: z.string().min(16).max(4_000_000)
+});
+export type UploadBrandingAssetInput = z.infer<typeof UploadBrandingAssetInputSchema>;
 
 export const GetCommunityFeedInputSchema = z.object({ organizationId: DocumentIdSchema, limit: z.number().int().min(1).max(50).optional() });
 export type GetCommunityFeedInput = z.infer<typeof GetCommunityFeedInputSchema>;

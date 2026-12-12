@@ -3,7 +3,7 @@
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, doc, onSnapshot } from "firebase/firestore";
 import { Building2, Check, Copy, Loader2, Save, ShieldCheck, UserPlus, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 
 import { permissionsForRoles, type Branding, type CreateStaffInvitationInput, type FeatureFlags, type OrganizationSettings, type Permission, type Role, type UpdateStaffMembershipInput } from "@griggs-kids/domain";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
   cancelStaffInvitationCommand,
   createStaffInvitationCommand,
   saveOrganizationSettingsCommand,
+  uploadBrandingAssetCommand,
   updateStaffMembershipCommand
 } from "@/lib/firebase/commands";
 
@@ -37,7 +38,7 @@ const defaultSettings: OrganizationSettings = {
   notifications: { inAppEnabled: true, neutralLockScreenContent: true }
 };
 
-const defaultBranding: Branding = { displayName: "Griggs Kids", shortName: "GK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null };
+const defaultBranding: Branding = { displayName: "Griggs Kids", shortName: "GK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null, assets: { primary: null, horizontal: null, vertical: null, icon: null } };
 
 const editableFeatures: Array<[keyof FeatureFlags, string]> = [
   ["families", "Family directory"], ["classrooms", "Classrooms"], ["volunteers", "Volunteers"],
@@ -91,7 +92,14 @@ function readSettings(data: Record<string, unknown>): OrganizationSettings {
 
 function readBranding(data: Record<string, unknown>): Branding {
   const stored = (data.branding ?? {}) as Partial<Branding>;
-  return { ...defaultBranding, ...stored, surfaceColor: String(stored.surfaceColor ?? defaultBranding.surfaceColor), logoPath: stored.logoPath ?? null };
+  return { ...defaultBranding, ...stored, surfaceColor: String(stored.surfaceColor ?? defaultBranding.surfaceColor), logoPath: stored.logoPath ?? null, assets: { ...defaultBranding.assets, ...(stored.assets ?? {}) } };
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  return btoa(binary);
 }
 
 function contrastRatio(first: string, second: string): number {
@@ -124,6 +132,7 @@ export function OrganizationAdministration() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [brandingUploadBusy, setBrandingUploadBusy] = useState(false);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -175,6 +184,19 @@ export function OrganizationAdministration() {
     finally { setBusy(null); }
   }
 
+  async function uploadBrandingAsset(event: ChangeEvent<HTMLInputElement>, variant: "primary" | "horizontal" | "vertical" | "icon") {
+    const file = event.target.files?.[0];
+    if (!organizationId || !file) return;
+    setBrandingUploadBusy(true); setError(null); setMessage(null);
+    try {
+      if (!(["image/jpeg", "image/png", "image/webp"] as string[]).includes(file.type)) throw new Error("Choose a PNG, JPEG, or WebP image.");
+      const result = await uploadBrandingAssetCommand({ organizationId, idempotencyKey: crypto.randomUUID(), variant, contentType: file.type as "image/jpeg" | "image/png" | "image/webp", fileName: file.name, dataBase64: await fileToBase64(file) });
+      setBranding((current) => ({ ...current, logoPath: result.storagePath, assets: { ...current.assets, [variant]: result.storagePath } }));
+      setMessage(`${variant} branding asset processed securely. Save organization settings to retain the selected colors and names.`);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "Branding asset could not be processed."); }
+    finally { setBrandingUploadBusy(false); event.target.value = ""; }
+  }
+
   async function saveMember() {
     if (!organizationId || !canManageMembers || !selectedMember) return;
     setBusy("member"); setError(null); setMessage(null);
@@ -202,6 +224,7 @@ export function OrganizationAdministration() {
   if (!canManage) return <Card className="p-6 text-sm text-slate-600">Organization administration requires an active owner or ministry administrator membership.</Card>;
   return <div className="space-y-6">
     <BrandingEditor branding={branding} onChange={setBranding} />
+    <Card className="p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-extrabold">Approved logo assets</h2><p className="mt-1 text-sm text-slate-500">Uploads are validated, metadata-stripped, compressed to WebP, and stored in an organization-scoped private path. The app never accepts arbitrary HTML or script assets.</p></div><Badge tone="neutral">Admin only</Badge></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{(["primary", "horizontal", "vertical", "icon"] as const).map((variant) => <label key={variant}><span className="label capitalize">{variant} logo</span><input accept="image/jpeg,image/png,image/webp" className="input text-sm" disabled={brandingUploadBusy} onChange={(event) => void uploadBrandingAsset(event, variant)} type="file" /></label>)}</div><p className="mt-3 text-xs text-slate-500">PWA installed-app icon replacement remains platform-dependent; the saved asset is available to approved application surfaces.</p></Card>
     {message ? <p className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
     {error ? <p className="rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-800" role="alert">{error}</p> : null}
     <Card className="overflow-hidden"><div className="border-b border-slate-100 p-5 sm:p-6"><div className="flex items-center gap-2"><Building2 className="size-5 text-ocean-700" /><h2 className="text-xl font-extrabold">Organization profile</h2></div><p className="mt-1 text-sm text-slate-500">These organization-wide defaults are separate from individual account preferences.</p></div><div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
