@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint: unified simulated notification delivery, reporting delivery metrics, secure branding-asset processing, connected admin delivery reporting, and the synthetic Planning Center mapping baseline are implemented locally on `feature/unified-simulated-notification-delivery`, based on `main` `6cdd35e`. The prior notification-registration and PDF releases remain deployed at rollouts `build-2026-12-11-007` and `build-2026-12-11-008`. New evidence is synthetic/local unless explicitly stated; no external FCM/email dispatch, provider connection, deployed-role/App Check acceptance, or physical acceptance is claimed.
+Checkpoint `7475b9a`: unified simulated notification delivery, reporting delivery metrics, secure branding-asset processing, connected admin delivery reporting, and the synthetic Planning Center mapping baseline are implemented locally on `feature/unified-simulated-notification-delivery`, based on `main` `6cdd35e`. The prior notification-registration and PDF releases remain deployed at rollouts `build-2026-12-11-007` and `build-2026-12-11-008`. New evidence is synthetic/local unless explicitly stated; no external FCM/email dispatch, provider connection, deployed-role/App Check acceptance, or physical acceptance is claimed.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |

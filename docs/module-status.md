@@ -2,7 +2,7 @@
 
 ## Final functional integration — local notification/reporting/branding slice — 2026-12-11
 
-On `feature/unified-simulated-notification-delivery` based on `main` `6cdd35e`, the notification architecture now has admin-authorized, organization-scoped delivery jobs, stable idempotency, recipient membership and preference rechecks, simulated in-app/FCM/email channel attempts, scheduled processing, cancellation, aggregate delivery reporting, and explicit terminal/uncertain state vocabulary. Direct Firestore access to jobs, attempts, deliveries, and operation records remains denied. No external provider is called and no real notification is sent.
+On `feature/unified-simulated-notification-delivery` at checkpoint `7475b9a`, based on `main` `6cdd35e`, the notification architecture now has admin-authorized, organization-scoped delivery jobs, stable idempotency, recipient membership and preference rechecks, simulated in-app/FCM/email channel attempts, scheduled processing, cancellation, aggregate delivery reporting, and explicit terminal/uncertain state vocabulary. Direct Firestore access to jobs, attempts, deliveries, and operation records remains denied. No external provider is called and no real notification is sent.
 
 Reporting now includes bounded aggregate delivery-attempt metrics and CSV/PDF export coverage. Branding now has an admin-only image pipeline that validates safe raster types/dimensions, strips metadata through WebP processing, and stores private organization-scoped primary/horizontal/vertical/icon paths. Existing color/name contrast validation remains authoritative. Full downstream branding propagation and installed-PWA identity remain follow-up verification items.
 

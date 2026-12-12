@@ -2,7 +2,7 @@
 
 ## Final functional integration — recoverable local checkpoint — 2026-12-11
 
-Current base is `main` `6cdd35e` / `v0.10.14-reporting-pdf`, with a clean prior checkpoint and successful staging rollout `build-2026-12-11-008`. Active branch: `feature/unified-simulated-notification-delivery`, based on that main commit. Uncommitted work on the branch adds unified simulated notification delivery jobs/attempts/reporting, aggregate delivery metrics in reports, and secure organization branding-asset processing. No CI, merge, deployment, or staging verification has been claimed for this branch.
+Current base is `main` `6cdd35e` / `v0.10.14-reporting-pdf`. Active branch `feature/unified-simulated-notification-delivery` is now checkpointed at `7475b9a`, based on that main commit. No CI, merge, deployment, or staging verification has been claimed for this branch.
 
 Implemented locally: admin-only transactional notification-job creation, recipient reauthorization and preference/device checks at dispatch, simulated in-app/FCM/email receipts, scheduled due-job processing, cancellation, bounded dedupe, delivery reporting, and operation-status locations. Report exports now use outcome recovery and report aggregate delivery metrics. Branding uploads are admin-only, validated through `sharp`, metadata-stripped/compressed to WebP, and persisted as private organization-scoped variant paths. The focused community callable workflow passed 4 selected/43 skipped after correcting a transaction read/write ordering defect; typecheck and Functions build/package pass.
 
