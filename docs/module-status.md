@@ -1,10 +1,10 @@
 # Module status
 
-## Branding asset propagation — local focused slice — 2026-12-12
+## Branding asset propagation — merged release — 2026-12-12
 
-Branch `feature/branding-asset-propagation` is based on merged main `025b343`. Active members can read only organization-scoped validated branding variants through Storage rules; direct writes remain denied and revoked memberships fail closed. The authenticated app shell resolves the primary processed asset and safely falls back to the branded monogram if the asset is absent or unavailable. Client emulator wiring now includes Storage.
+PR #70 merged as `9e941d3` and tagged `v0.10.17-branding-assets`. Active members can read only organization-scoped validated branding variants through Storage rules; direct writes remain denied and revoked memberships fail closed. The authenticated app shell resolves the primary processed asset and safely falls back to the branded monogram if the asset is absent or unavailable. Client emulator wiring now includes Storage.
 
-Verification: 41 rules tests, 52 unit tests, 48 browser/accessibility tests, typecheck, lint, production build, and diff checks pass. Pre-auth branding, static manifest/PWA identity, print/email/welcome propagation, deployed role/App Check acceptance, and physical testing remain open.
+Verification: 41 rules tests, 52 unit tests, 48 browser/accessibility tests, typecheck, lint, production build, diff checks, and required CI/CodeQL pass. Storage rules deployment completed; App Hosting rollout creation succeeded and non-sensitive staging routes returned HTTP 200. Pre-auth branding, static manifest/PWA identity, print/email/welcome propagation, deployed asset role/App Check acceptance, and physical testing remain open.
 
 ## Expanded reporting and branding propagation — merged release — 2026-12-12
 

@@ -1,12 +1,12 @@
 # Phase III handoff
 
-## Branding asset propagation — recoverable local checkpoint — 2026-12-12
+## Branding asset propagation — merged/deployment checkpoint — 2026-12-12
 
-Branch `feature/branding-asset-propagation` is based on main `025b343` / documentation checkpoint after `v0.10.16-reporting-brand-propagation`. It adds a narrow authenticated asset path: active organization members may read only validated primary/horizontal/vertical/icon branding paths; writes remain denied and revocation is evaluated by Storage rules. The connected shell resolves the organization’s primary processed asset through Firebase Storage and falls back to the existing colored monogram when no asset exists or retrieval fails. Local emulator configuration now includes the Storage emulator for this client path.
+PR #70 merged as application commit `9e941d3`, tagged `v0.10.17-branding-assets`. It adds a narrow authenticated asset path: active organization members may read only validated primary/horizontal/vertical/icon branding paths; writes remain denied and revocation is evaluated by Storage rules. The connected shell resolves the organization’s primary processed asset through Firebase Storage and falls back to the existing colored monogram when no asset exists or retrieval fails. Local emulator configuration now includes the Storage emulator for this client path.
 
-Verification: 41 Firestore/Storage rules tests, including active-member branding access and revoked-member denial; 52 unit tests; 48 connected desktop/mobile/accessibility tests; typecheck, lint, production build, and diff checks pass. This remains a local synthetic branch; no PR, deployment, App Check, pre-auth branding, dynamic PWA identity, or physical acceptance is claimed.
+Verification: 41 Firestore/Storage rules tests, including active-member branding access and revoked-member denial; 52 unit tests; 48 connected desktop/mobile/accessibility tests; typecheck, lint, production build, diff checks, and all required PR #70 checks including CodeQL pass. Storage rules deployment completed. App Hosting rollout creation succeeded from `9e941d3`; `/sign-in`, `/reports`, and `/settings` returned HTTP 200. The rollout list still exposes `build-2026-12-12-002` as the newest terminal entry, so the new rollout is not yet recorded as terminally successful.
 
-Exact next task: inspect the focused diff, commit and open the asset-propagation PR, then merge/deploy only after required CI passes. Preserve the explicit limitations for authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and all external/physical gates.
+Exact next task: once the provider exposes the new rollout terminal state, record its identifier; then continue only with the remaining independently actionable gaps: full report definitions/scheduled aggregation, older outcome-recovery adoption, and operator/provider/physical acceptance gates. Preserve the explicit limitations for authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and all external/physical gates.
 
 ## Expanded reporting and branding propagation — merged/deployment checkpoint — 2026-12-12
 
