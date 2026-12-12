@@ -1,8 +1,8 @@
 # Requirements traceability
 
-## Branding asset propagation — local checkpoint — 2026-12-12
+## Branding asset propagation — merged checkpoint — 2026-12-12
 
-The focused `feature/branding-asset-propagation` branch adds active-member-only reads for validated organization branding variants and resolves the stored primary asset in the authenticated shell with a safe fallback. Storage writes remain denied and revocation is covered by rules tests. Pre-auth/authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and deployed/App Check acceptance remain open. Local evidence is 41 rules, 52 unit, and 48 browser/accessibility tests plus typecheck, lint, build, and diff checks.
+PR #70 merged as `9e941d3` / `v0.10.17-branding-assets`. The slice adds active-member-only reads for validated organization branding variants and resolves the stored primary asset in the authenticated shell with a safe fallback. Storage writes remain denied and revocation is covered by rules tests. Pre-auth/authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and deployed/App Check acceptance remain open. Evidence is 41 rules, 52 unit, and 48 browser/accessibility tests plus typecheck, lint, build, diff checks, required CI and CodeQL; Storage deployment and route smoke passed.
 
 ## Expanded reporting and branding propagation — merged checkpoint — 2026-12-12
 
