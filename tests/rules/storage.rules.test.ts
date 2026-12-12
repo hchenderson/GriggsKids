@@ -61,6 +61,11 @@ async function seed(): Promise<void> {
       image,
       { contentType: "image/png" }
     );
+    await uploadBytes(
+      ref(storage, "organizations/org-a/branding/primary/synthetic-logo.webp"),
+      image,
+      { contentType: "image/webp" }
+    );
   });
 }
 
@@ -113,6 +118,15 @@ describe("private media storage rules", () => {
     await assertFails(
       getBytes(ref(storage, "organizations/org-a/community/approved-post/photo.png"))
     );
+  });
+
+  it("allows active members to read branding assets and denies revoked members", async () => {
+    await seed();
+    const activeStorage = environment.authenticatedContext("parent-1", { email_verified: true }).storage();
+    const revokedStorage = environment.authenticatedContext("revoked-1", { email_verified: true }).storage();
+    const path = "organizations/org-a/branding/primary/synthetic-logo.webp";
+    await assertSucceeds(getBytes(ref(activeStorage, path)));
+    await assertFails(getBytes(ref(revokedStorage, path)));
   });
 
   it("requires community uploads to use the protected processing pipeline", async () => {

@@ -1,5 +1,11 @@
 # Module status
 
+## Branding asset propagation — local focused slice — 2026-12-12
+
+Branch `feature/branding-asset-propagation` is based on merged main `025b343`. Active members can read only organization-scoped validated branding variants through Storage rules; direct writes remain denied and revoked memberships fail closed. The authenticated app shell resolves the primary processed asset and safely falls back to the branded monogram if the asset is absent or unavailable. Client emulator wiring now includes Storage.
+
+Verification: 41 rules tests, 52 unit tests, 48 browser/accessibility tests, typecheck, lint, production build, and diff checks pass. Pre-auth branding, static manifest/PWA identity, print/email/welcome propagation, deployed role/App Check acceptance, and physical testing remain open.
+
 ## Expanded reporting and branding propagation — merged release — 2026-12-12
 
 PR #68 merged as `e4ba18b` and tagged `v0.10.16-reporting-brand-propagation`. Reporting now loads bounded organization-scoped children, households, consent responses, and family-verification records to produce aggregate active-child, bounded new-household/returning-family, birthday, promotion-review, consent-expiration, and verification completion/due metrics. CSV/PDF exports include the configured organization display name and the new aggregate values. The UI explains that the family signals are bounded to the selected report window and available records; historical absence/outreach and scheduled aggregation are not marked complete.

@@ -3,6 +3,7 @@ import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from "
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { validateFirebaseEnvironment } from "./configuration";
 
 type FirebaseServices = {
@@ -10,6 +11,7 @@ type FirebaseServices = {
   auth: Auth;
   db: Firestore;
   functions: Functions;
+  storage: FirebaseStorage;
 };
 
 let services: FirebaseServices | null = null;
@@ -54,16 +56,20 @@ export function getFirebaseServices(): FirebaseServices {
   const auth = getAuth(app);
   const db = getFirestore(app);
   const functions = getFunctions(app, "us-central1");
+  const storage = getStorage(app);
 
   if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" && !emulatorsConnected) {
     const authHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
     const firestoreHost = process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
     const functionsHost = process.env.NEXT_PUBLIC_FUNCTIONS_EMULATOR_HOST ?? "127.0.0.1:5001";
+    const storageHost = process.env.NEXT_PUBLIC_STORAGE_EMULATOR_HOST ?? "127.0.0.1:9199";
     const [firestoreAddress, firestorePort] = firestoreHost.split(":");
     const [functionsAddress, functionsPort] = functionsHost.split(":");
+    const [storageAddress, storagePort] = storageHost.split(":");
     connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true });
     connectFirestoreEmulator(db, firestoreAddress ?? "127.0.0.1", Number(firestorePort ?? 8080));
     connectFunctionsEmulator(functions, functionsAddress ?? "127.0.0.1", Number(functionsPort ?? 5001));
+    connectStorageEmulator(storage, storageAddress ?? "127.0.0.1", Number(storagePort ?? 9199));
     emulatorsConnected = true;
   }
 
@@ -81,7 +87,7 @@ export function getFirebaseServices(): FirebaseServices {
     appCheckInitialized = true;
   }
 
-  services = { app, auth, db, functions };
+  services = { app, auth, db, functions, storage };
   return services;
 }
 

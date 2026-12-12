@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Branding asset propagation — recoverable local checkpoint — 2026-12-12
+
+Branch `feature/branding-asset-propagation` is based on main `025b343` / documentation checkpoint after `v0.10.16-reporting-brand-propagation`. It adds a narrow authenticated asset path: active organization members may read only validated primary/horizontal/vertical/icon branding paths; writes remain denied and revocation is evaluated by Storage rules. The connected shell resolves the organization’s primary processed asset through Firebase Storage and falls back to the existing colored monogram when no asset exists or retrieval fails. Local emulator configuration now includes the Storage emulator for this client path.
+
+Verification: 41 Firestore/Storage rules tests, including active-member branding access and revoked-member denial; 52 unit tests; 48 connected desktop/mobile/accessibility tests; typecheck, lint, production build, and diff checks pass. This remains a local synthetic branch; no PR, deployment, App Check, pre-auth branding, dynamic PWA identity, or physical acceptance is claimed.
+
+Exact next task: inspect the focused diff, commit and open the asset-propagation PR, then merge/deploy only after required CI passes. Preserve the explicit limitations for authentication-screen branding, static manifest/PWA identity, print/email/welcome surfaces, and all external/physical gates.
+
 ## Expanded reporting and branding propagation — merged/deployment checkpoint — 2026-12-12
 
 PR #68 merged by squash as application commit `e4ba18b`, tagged `v0.10.16-reporting-brand-propagation`. This slice adds bounded family/child planning metrics to the authoritative report context: active children, bounded new-household and returning-family signals, upcoming birthdays, classroom promotion review, consent expiration, and annual family-verification completion/due counts. Report CSV/PDF output includes the configured organization display name and these aggregate metrics. The report UI labels the bounded/time-zone semantics instead of presenting them as complete historical analytics.

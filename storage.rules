@@ -95,6 +95,12 @@ service firebase.storage {
       allow write: if false;
     }
 
+    match /organizations/{orgId}/branding/{variant}/{fileName} {
+      allow read: if activeMember(orgId)
+        && variant in ['primary', 'horizontal', 'vertical', 'icon'];
+      allow write: if false;
+    }
+
     match /organizations/{orgId}/community/{postId}/{fileName} {
       allow read: if canReadCommunityMedia(orgId, postId);
       // All community media writes go through a processing function that compresses images,
