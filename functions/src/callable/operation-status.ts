@@ -34,6 +34,7 @@ const locations: Record<OperationStatusCommand, OperationLocation> = {
   create_temporary_caregiver: { kind: "organization", collection: "familyOperations" },
   revoke_temporary_caregiver: { kind: "organization", collection: "familyOperations" },
   submit_family_change_request: { kind: "organization", collection: "familyOperations" },
+  review_parent_registration: { kind: "organization", collection: "familyOperations" },
   review_family_change_request: { kind: "organization", collection: "familyOperations" },
   save_volunteer_profile: { kind: "organization", collection: "volunteerOperations" },
   save_volunteer_schedule_template: { kind: "organization", collection: "volunteerOperations" },

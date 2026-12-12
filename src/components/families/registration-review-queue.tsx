@@ -18,6 +18,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import { reviewParentRegistrationCommand } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type ProposedChild = {
   legalName: string;
@@ -283,12 +284,14 @@ function RegistrationRequestCard({
           ? {
               organizationId,
               applicantUserId: request.id,
+              idempotencyKey: crypto.randomUUID(),
               decision: "reject",
               reason: reason.trim()
             }
           : {
               organizationId,
               applicantUserId: request.id,
+              idempotencyKey: crypto.randomUUID(),
               decision: "approve",
               reason: reason.trim(),
               household:
@@ -306,7 +309,14 @@ function RegistrationRequestCard({
                     }
               )
             };
-      await reviewParentRegistrationCommand(input);
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "review_parent_registration",
+        idempotencyKey: input.idempotencyKey,
+        execute: () => reviewParentRegistrationCommand(input)
+      });
+      if (outcome.status === "unknown") throw new Error("registration_review_unknown");
+      if (outcome.status === "rejected") throw outcome.error;
       onResolved();
     } catch {
       setError("The decision was not saved. Refresh the queue and verify current authorization.");

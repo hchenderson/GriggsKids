@@ -3,7 +3,7 @@ import {
   GetReportingContextInputSchema,
   type GetReportingContextInput
 } from "@griggs-kids/domain";
-import { FieldValue, getFirestore, Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp, type DocumentReference, type DocumentSnapshot, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
@@ -20,6 +20,7 @@ const adminRoles = new Set(["organization_owner", "ministry_admin"]);
 const maxServices = 100;
 const maxAttendancePerService = 500;
 const maxExportRows = 250;
+const maxIncidents = 300;
 
 function isAdmin(membership: { roles: readonly string[] }): boolean {
   return membership.roles.some((role) => adminRoles.has(role));
@@ -81,9 +82,27 @@ type ClassroomReport = {
 type FamilyReport = {
   activeChildren: number;
   newlyRegisteredHouseholds: number;
+  firstTimeFamilies: number;
   returningFamilies: number;
   upcomingBirthdays: number;
   promotionReview: number;
+};
+
+type HistoricalReport = {
+  serviceCount: number;
+  recordedAbsences: number;
+  childrenAtAbsenceThreshold: number;
+  absenceThresholdServices: number;
+  classroomAssignments: number;
+  sourceScope: "bounded_service_history";
+};
+
+type OutreachReport = {
+  followUpRequired: number;
+  followUpResolved: number;
+  parentNotificationsCompleted: number;
+  parentNotificationsPending: number;
+  sourceScope: "incident_follow_up_records";
 };
 
 export type ReportingContext = {
@@ -118,6 +137,13 @@ export type ReportingContext = {
     familyVerificationsDue: number;
   };
   families: FamilyReport;
+  historical: HistoricalReport;
+  outreach: OutreachReport;
+  aggregation: {
+    status: "fresh" | "stale" | "not_scheduled";
+    generatedAt: string | null;
+    source: "scheduled_snapshot" | "on_demand";
+  };
   communications: {
     deliveryAttempts: number;
     simulatedDelivered: number;
@@ -139,8 +165,8 @@ async function requireReportAccess(
   return membership;
 }
 
-async function buildReportingContext(input: GetReportingContextInput): Promise<ReportingContext> {
-  const db = getFirestore();
+async function buildReportingContext(input: GetReportingContextInput, database?: Firestore): Promise<ReportingContext> {
+  const db = database ?? getFirestore();
   const organizationRef = db.collection("organizations").doc(input.organizationId);
   const organization = await organizationRef.get();
   if (!organization.exists || organization.get("status") !== "active") throw new HttpsError("not-found", "The organization was not found.");
@@ -153,7 +179,7 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     accentColor: String(storedBranding.accentColor ?? "#EAB308")
   };
   const bounds = periodBounds(input, timeZone);
-  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots, notificationAttemptSnapshots, childSnapshots, householdSnapshots, verificationSnapshots] = await Promise.all([
+  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots, notificationAttemptSnapshots, childSnapshots, householdSnapshots, verificationSnapshots, incidentSnapshots, aggregateSnapshot] = await Promise.all([
     organizationRef.collection("serviceInstances").limit(maxServices + 1).get(),
     organizationRef.collection("classrooms").limit(101).get(),
     organizationRef.collection("volunteerAssignments").limit(301).get(),
@@ -163,15 +189,20 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     organizationRef.collection("notificationAttempts").limit(501).get(),
     organizationRef.collection("children").limit(301).get(),
     organizationRef.collection("households").limit(301).get(),
-    organizationRef.collection("familyVerifications").limit(301).get()
+    organizationRef.collection("familyVerifications").limit(301).get(),
+    organizationRef.collection("incidents").limit(maxIncidents + 1).get(),
+    organizationRef.collection("reportingAggregates").doc("current").get()
   ]);
-  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200 || notificationAttemptSnapshots.size > 500 || childSnapshots.size > 300 || householdSnapshots.size > 300 || verificationSnapshots.size > 300) {
+  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200 || notificationAttemptSnapshots.size > 500 || childSnapshots.size > 300 || householdSnapshots.size > 300 || verificationSnapshots.size > 300 || incidentSnapshots.size > maxIncidents) {
     throw new HttpsError("resource-exhausted", "This report exceeds the supported bounded projection size.");
   }
   const services = serviceSnapshots.docs
     .filter((service) => inPeriod(service.get("startsAt"), bounds))
     .sort((left, right) => (asDate(left.get("startsAt"))?.getTime() ?? 0) - (asDate(right.get("startsAt"))?.getTime() ?? 0));
-  const attendanceByService = await Promise.all(services.map(async (service) => {
+  const historicalServices = serviceSnapshots.docs
+    .filter((service) => service.get("status") !== "cancelled" && asDate(service.get("startsAt")) !== null)
+    .sort((left, right) => (asDate(left.get("startsAt"))?.getTime() ?? 0) - (asDate(right.get("startsAt"))?.getTime() ?? 0));
+  const attendanceByService = await Promise.all(historicalServices.map(async (service) => {
     const [attendance, corrections, headcounts] = await Promise.all([
       service.ref.collection("attendance").limit(maxAttendancePerService + 1).get(),
       service.ref.collection("attendanceCorrectionRequests").where("status", "==", "pending").limit(101).get(),
@@ -180,8 +211,10 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     if (attendance.size > maxAttendancePerService || corrections.size > 100 || headcounts.size > 100) throw new HttpsError("resource-exhausted", "A service exceeds the supported report projection size.");
     return { service, attendance: attendance.docs, corrections, headcounts };
   }));
+  const attendanceByServiceId = new Map(attendanceByService.map((item) => [item.service.id, item]));
+  const selectedAttendanceByService = services.map((service) => attendanceByServiceId.get(service.id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  const serviceReports: ServiceReport[] = attendanceByService.map(({ service, attendance, corrections, headcounts }) => ({
+  const serviceReports: ServiceReport[] = selectedAttendanceByService.map(({ service, attendance, corrections, headcounts }) => ({
     id: service.id,
     name: String(service.get("name") ?? service.id),
     date: asIso(service.get("startsAt")),
@@ -195,7 +228,7 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
   }));
   const classroomMap = new Map<string, ClassroomReport>();
   for (const classroom of classroomSnapshots.docs) classroomMap.set(classroom.id, { classroomId: classroom.id, name: String(classroom.get("name") ?? classroom.id), physicalAttendance: 0, pickupRequests: 0, checkedOut: 0 });
-  for (const { attendance } of attendanceByService) for (const child of attendance) {
+  for (const { attendance } of selectedAttendanceByService) for (const child of attendance) {
     const classroomId = String(child.get("classroomId") ?? "unassigned");
     const current = classroomMap.get(classroomId) ?? { classroomId, name: classroomId === "unassigned" ? "Unassigned" : classroomId, physicalAttendance: 0, pickupRequests: 0, checkedOut: 0 };
     const state = String(child.get("state") ?? "");
@@ -223,17 +256,55 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
   const simulatedDelivered = attempts.filter((attempt) => attempt.get("status") === "simulated_delivered").length;
   const skipped = attempts.filter((attempt) => attempt.get("status") === "skipped").length;
   const activeChildren = childSnapshots.docs.filter((child) => child.get("status") === "active");
-  const householdIdsWithAttendance = new Set<string>();
-  const attendanceCountsByHousehold = new Map<string, number>();
-  for (const { attendance } of attendanceByService) for (const record of attendance) {
-    if (!["present", "pickup_requested", "checked_out"].includes(String(record.get("state") ?? ""))) continue;
+  const householdServiceIds = new Map<string, Set<string>>();
+  const selectedHouseholdServiceIds = new Map<string, Set<string>>();
+  const householdFirstAttendance = new Map<string, number>();
+  const noShowServiceIdsByChild = new Map<string, Set<string>>();
+  const classroomAssignments = new Set<string>();
+  for (const { service, attendance } of attendanceByService) for (const record of attendance) {
+    const state = String(record.get("state") ?? "");
+    if (state === "no_show" && scopedServiceIds.has(service.id)) {
+      const noShows = noShowServiceIdsByChild.get(record.id) ?? new Set<string>();
+      noShows.add(service.id);
+      noShowServiceIdsByChild.set(record.id, noShows);
+    }
+    const classroomId = String(record.get("classroomId") ?? "");
+    if (classroomId) classroomAssignments.add(`${record.id}:${service.id}:${classroomId}`);
+    if (!["present", "pickup_requested", "checked_out"].includes(state)) continue;
     const child = childSnapshots.docs.find((candidate) => candidate.id === record.id);
     const householdIds = (child?.get("householdIds") as unknown[] | undefined)?.filter((value): value is string => typeof value === "string") ?? [];
     for (const householdId of householdIds) {
-      householdIdsWithAttendance.add(householdId);
-      attendanceCountsByHousehold.set(householdId, (attendanceCountsByHousehold.get(householdId) ?? 0) + 1);
+      const serviceIds = householdServiceIds.get(householdId) ?? new Set<string>();
+      serviceIds.add(service.id);
+      householdServiceIds.set(householdId, serviceIds);
+      const first = householdFirstAttendance.get(householdId);
+      const serviceTime = asDate(service.get("startsAt"))?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      if (first === undefined || serviceTime < first) householdFirstAttendance.set(householdId, serviceTime);
+      if (scopedServiceIds.has(service.id)) {
+        const selectedIds = selectedHouseholdServiceIds.get(householdId) ?? new Set<string>();
+        selectedIds.add(service.id);
+        selectedHouseholdServiceIds.set(householdId, selectedIds);
+      }
     }
   }
+  const firstTimeFamilies = [...selectedHouseholdServiceIds.keys()].filter((householdId) => {
+    const first = householdFirstAttendance.get(householdId);
+    return first !== undefined && first >= bounds.start.getTime() && first <= bounds.end.getTime();
+  }).length;
+  const returningFamilies = [...selectedHouseholdServiceIds.keys()].filter((householdId) => (householdFirstAttendance.get(householdId) ?? Number.MAX_SAFE_INTEGER) < bounds.start.getTime()).length;
+  const organizationSettings = (organization.get("settings") as Record<string, unknown> | undefined) ?? {};
+  const absencePolicy = (organizationSettings.reporting as Record<string, unknown> | undefined)
+    ?? (organization.get("reportingPolicy") as Record<string, unknown> | undefined)
+    ?? {};
+  const absenceThresholdServices = Math.max(1, Math.min(12, Number(absencePolicy.absenceThresholdServices ?? 2)));
+  const recordedAbsences = selectedAttendanceByService.reduce((sum, item) => sum + item.attendance.filter((record) => record.get("state") === "no_show").length, 0);
+  const childrenAtAbsenceThreshold = [...noShowServiceIdsByChild.values()].filter((serviceIds) => serviceIds.size >= absenceThresholdServices).length;
+  const incidentRecords = incidentSnapshots.docs.filter((incident) => inPeriod(incident.get("occurredAt") ?? incident.get("reportedAt"), bounds));
+  const followUpRecords = incidentRecords.filter((incident) => incident.get("followUpRequired") !== null && incident.get("followUpRequired") !== undefined);
+  const parentNotificationsCompleted = incidentRecords.filter((incident) => ["notified", "not_required", "no_authorized_recipient"].includes(String(incident.get("parentNotificationStatus") ?? ""))).length;
+  const parentNotificationsPending = incidentRecords.filter((incident) => ["pending", "pending_decision"].includes(String(incident.get("parentNotificationStatus") ?? ""))).length;
+  const scheduledGeneratedAt = asDate(aggregateSnapshot.get("generatedAt"));
+  const scheduledFresh = scheduledGeneratedAt !== null && Date.now() - scheduledGeneratedAt.getTime() <= 24 * 60 * 60 * 1000;
   const upcomingBirthdays = activeChildren.filter((child) => {
     const birthDate = asDate(child.get("dateOfBirth"));
     if (!birthDate) return false;
@@ -288,10 +359,31 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     },
     families: {
       activeChildren: activeChildren.length,
-      newlyRegisteredHouseholds: householdSnapshots.docs.filter((household) => householdIdsWithAttendance.has(household.id) && inPeriod(household.get("createdAt"), bounds)).length,
-      returningFamilies: [...attendanceCountsByHousehold.values()].filter((count) => count > 1).length,
+      newlyRegisteredHouseholds: householdSnapshots.docs.filter((household) => selectedHouseholdServiceIds.has(household.id) && inPeriod(household.get("createdAt"), bounds)).length,
+      firstTimeFamilies,
+      returningFamilies,
       upcomingBirthdays,
       promotionReview
+    },
+    historical: {
+      serviceCount: historicalServices.length,
+      recordedAbsences,
+      childrenAtAbsenceThreshold,
+      absenceThresholdServices,
+      classroomAssignments: classroomAssignments.size,
+      sourceScope: "bounded_service_history"
+    },
+    outreach: {
+      followUpRequired: followUpRecords.length,
+      followUpResolved: followUpRecords.filter((incident) => incident.get("status") === "resolved").length,
+      parentNotificationsCompleted,
+      parentNotificationsPending,
+      sourceScope: "incident_follow_up_records"
+    },
+    aggregation: {
+      status: scheduledGeneratedAt === null ? "not_scheduled" : scheduledFresh ? "fresh" : "stale",
+      generatedAt: scheduledGeneratedAt?.toISOString() ?? null,
+      source: scheduledGeneratedAt === null ? "on_demand" : "scheduled_snapshot"
     },
     communications: {
       deliveryAttempts: attempts.length,
@@ -345,9 +437,22 @@ function toCsv(context: ReportingContext): string {
     ["Family and child metric", "Value"],
     ["Active children", context.families.activeChildren],
     ["Newly registered households", context.families.newlyRegisteredHouseholds],
+    ["First-time families", context.families.firstTimeFamilies],
     ["Returning families", context.families.returningFamilies],
     ["Upcoming birthdays", context.families.upcomingBirthdays],
     ["Children requiring promotion review", context.families.promotionReview],
+    [],
+    ["Historical metric", "Value"],
+    ["Services in bounded history", context.historical.serviceCount],
+    ["Recorded no-show absences", context.historical.recordedAbsences],
+    [`Children at ${context.historical.absenceThresholdServices}-service absence threshold`, context.historical.childrenAtAbsenceThreshold],
+    ["Historical classroom assignments", context.historical.classroomAssignments],
+    [],
+    ["Outreach and follow-up metric", "Value"],
+    ["Follow-up records", context.outreach.followUpRequired],
+    ["Resolved follow-up records", context.outreach.followUpResolved],
+    ["Parent notifications completed", context.outreach.parentNotificationsCompleted],
+    ["Parent notifications pending", context.outreach.parentNotificationsPending],
     [],
     ["Communication delivery metric", "Value"],
     ["Delivery attempts", context.communications.deliveryAttempts],
@@ -395,9 +500,20 @@ function toPdf(context: ReportingContext): Buffer {
     "",
     `Active children: ${context.families.activeChildren}`,
     `Newly registered households: ${context.families.newlyRegisteredHouseholds}`,
+    `First-time families: ${context.families.firstTimeFamilies}`,
     `Returning families: ${context.families.returningFamilies}`,
     `Upcoming birthdays: ${context.families.upcomingBirthdays}`,
     `Children requiring promotion review: ${context.families.promotionReview}`,
+    "",
+    `Services in bounded history: ${context.historical.serviceCount}`,
+    `Recorded no-show absences: ${context.historical.recordedAbsences}`,
+    `Children at absence threshold: ${context.historical.childrenAtAbsenceThreshold}`,
+    `Historical classroom assignments: ${context.historical.classroomAssignments}`,
+    "",
+    `Follow-up records: ${context.outreach.followUpRequired}`,
+    `Resolved follow-up records: ${context.outreach.followUpResolved}`,
+    `Parent notifications completed: ${context.outreach.parentNotificationsCompleted}`,
+    `Parent notifications pending: ${context.outreach.parentNotificationsPending}`,
     "",
     `Notification delivery attempts: ${context.communications.deliveryAttempts}`,
     `Simulated delivered: ${context.communications.simulatedDelivered}`,
@@ -426,6 +542,47 @@ function toPdf(context: ReportingContext): Buffer {
   for (let index = 1; index <= objects.length; index += 1) pdf += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(pdf, "utf8");
+}
+
+export async function refreshReportingAggregateForOrganization(organizationId: string, now = new Date(), database?: Firestore): Promise<boolean> {
+  const db = database ?? getFirestore();
+  const organizationRef = db.collection("organizations").doc(organizationId);
+  const organization = await organizationRef.get();
+  if (!organization.exists || organization.get("status") !== "active") return false;
+  const timeZone = String(organization.get("timeZone") ?? "UTC");
+  const localNow = DateTime.fromJSDate(now, { zone: timeZone });
+  const bucketHour = Math.floor(localNow.hour / 6) * 6;
+  const bucket = localNow.startOf("day").set({ hour: bucketHour });
+  const operationId = `reporting-${bucket.toFormat("yyyy-LL-dd-HH")}`;
+  const context = await buildReportingContext({
+    organizationId,
+    fromDate: localNow.minus({ days: 365 }).toISODate()!,
+    toDate: localNow.toISODate()!
+  }, db);
+  const operationRef = organizationRef.collection("reportingAggregationOperations").doc(operationId);
+  const aggregateRef = organizationRef.collection("reportingAggregates").doc("current");
+  return db.runTransaction(async (transaction) => {
+    const operation = await transaction.get(operationRef);
+    if (operation.exists) return false;
+    const nowValue = FieldValue.serverTimestamp();
+    transaction.create(operationRef, { organizationId, operationId, status: "committed", createdAt: nowValue, generatedAt: context.generatedAt, source: "scheduled-maintenance" });
+    transaction.set(aggregateRef, {
+      organizationId,
+      period: context.period,
+      attendance: context.attendance,
+      volunteers: context.volunteers,
+      engagement: context.engagement,
+      families: context.families,
+      historical: context.historical,
+      outreach: context.outreach,
+      communications: context.communications,
+      generatedAt: context.generatedAt,
+      updatedAt: nowValue,
+      source: "scheduled-maintenance",
+      operationId
+    }, { merge: true });
+    return true;
+  });
 }
 
 export const getReportingContext = onCall(callableOptions, async (request) => {

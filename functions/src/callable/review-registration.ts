@@ -10,6 +10,7 @@ import {
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireVerifiedRequest } from "../core/authz.js";
+import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
 
 type ProposedChild = {
   legalName: string;
@@ -42,6 +43,9 @@ export const reviewParentRegistration = onCall(
 
     const db = getFirestore();
     const organizationRef = db.collection("organizations").doc(input.organizationId);
+    const operationRef = organizationRef.collection("familyOperations").doc(input.idempotencyKey);
+    const command = "review_parent_registration";
+    const hash = requestHash(reviewerId, command, input);
     const requestRef = organizationRef
       .collection("registrationRequests")
       .doc(input.applicantUserId);
@@ -71,6 +75,13 @@ export const reviewParentRegistration = onCall(
         organizationRef.collection("members").doc(reviewerId),
         "registration.review"
       );
+
+      const existingOperation = await transaction.get(operationRef);
+      if (existingOperation.exists) {
+        assertIdempotentReplay(existingOperation, { actorId: reviewerId, command, requestHash: hash });
+        const priorResult = existingOperation.get("result") as { status: "approved" | "rejected"; alreadyReviewed: boolean; householdId?: string };
+        return { ...priorResult, alreadyReviewed: true };
+      }
 
       const [organizationSnapshot, registrationSnapshot, existingMembership] = await Promise.all([
         transaction.get(organizationRef),
@@ -119,6 +130,8 @@ export const reviewParentRegistration = onCall(
           sensitive: false,
           createdAt: now
         });
+        const result = { status: "rejected" as const, alreadyReviewed: false };
+        transaction.create(operationRef, { organizationId: input.organizationId, command, actorId: reviewerId, requestHash: hash, result, createdAt: now });
         transaction.create(auditRef, {
           organizationId: input.organizationId,
           category: "registration",
@@ -129,7 +142,7 @@ export const reviewParentRegistration = onCall(
           reason: input.reason,
           createdAt: now
         });
-        return { status: "rejected" as const, alreadyReviewed: false };
+        return result;
       }
 
       const proposedChildren = registrationSnapshot.get("proposedChildren") as
@@ -323,6 +336,12 @@ export const reviewParentRegistration = onCall(
         sensitive: false,
         createdAt: now
       });
+      const result = {
+        status: "approved" as const,
+        alreadyReviewed: false,
+        householdId: householdRef.id
+      };
+      transaction.create(operationRef, { organizationId: input.organizationId, command, actorId: reviewerId, requestHash: hash, result, createdAt: now });
       transaction.create(auditRef, {
         organizationId: input.organizationId,
         category: "registration",
@@ -336,11 +355,7 @@ export const reviewParentRegistration = onCall(
         createdAt: now
       });
 
-      return {
-        status: "approved" as const,
-        alreadyReviewed: false,
-        householdId: householdRef.id
-      };
+      return result;
     });
   }
 );

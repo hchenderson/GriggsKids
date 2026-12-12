@@ -15,6 +15,7 @@ import {
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { publishDueCommunityPosts } from "../../functions/src/scheduled/maintenance.js";
+import { refreshReportingAggregateForOrganization } from "../../functions/src/callable/reporting.js";
 
 const projectId = "demo-griggs-kids-integration-test";
 const adminAppName = "griggs-kids-callable-integration-admin";
@@ -514,6 +515,7 @@ describe("callable safeguarding workflows", () => {
     const reviewInput = {
       organizationId,
       applicantUserId: applicant.uid,
+      idempotencyKey: randomUUID(),
       decision: "approve",
       reason: "Verified synthetic registration request",
       household: { kind: "create", displayName: "Synthetic Household" },
@@ -575,6 +577,9 @@ describe("callable safeguarding workflows", () => {
     await expect(
       reviewer.call("reviewParentRegistration", reviewInput)
     ).resolves.toMatchObject({ status: "approved", alreadyReviewed: true });
+    await expect(
+      reviewer.call("reviewParentRegistration", { ...reviewInput, reason: "A different review decision must not reuse the operation key." })
+    ).rejects.toMatchObject({ code: "functions/already-exists" });
   });
 
   it("keeps household, guardian, and temporary caregiver authority separate", async () => {
@@ -1247,7 +1252,8 @@ describe("callable safeguarding workflows", () => {
       checkIn: { preCheckInEnabled: true, requirePhysicalArrival: true, allowLateArrival: true },
       pickup: { requireCredential: true, administrativeExceptionsAllowed: false },
       classroom: { recommendByAge: true, recommendByGrade: true, requireCapacity: true },
-      notifications: { inAppEnabled: true, neutralLockScreenContent: true }
+      notifications: { inAppEnabled: true, neutralLockScreenContent: true },
+      reporting: { absenceThresholdServices: 3 }
     };
     const features = { families: true, check_in: true, classrooms: true, volunteers: true, scheduling: true, community: true, communications: true, calendar: true, events: true, curriculum: true, forms: true, reporting: true, branding: true, migration: true, kiosks: true, emergency: true, audit: true, system_health: true };
     const branding = { displayName: "Synthetic Kids", shortName: "SK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null, assets: { primary: null, horizontal: null, vertical: null, icon: null } };
@@ -2642,7 +2648,7 @@ describe("callable safeguarding workflows", () => {
     const startsAt = Timestamp.fromDate(new Date("2026-12-07T15:00:00.000Z"));
     const exportKey = randomUUID();
     await Promise.all([
-      organizationRef.set({ organizationId, status: "active", timeZone: "America/New_York" }),
+      organizationRef.set({ organizationId, status: "active", timeZone: "America/New_York", settings: { reporting: { absenceThresholdServices: 3 } } }),
       db.collection("organizations").doc(otherOrganizationId).set({ organizationId: otherOrganizationId, status: "active", timeZone: "UTC" }),
       organizationRef.collection("members").doc(owner.uid).set(membership({ organizationId, userId: owner.uid, roles: ["organization_owner"] })),
       organizationRef.collection("members").doc(teacher.uid).set(membership({ organizationId, userId: teacher.uid, roles: ["teacher"], assignedClassroomIds: [classroomId] })),
@@ -2658,8 +2664,11 @@ describe("callable safeguarding workflows", () => {
       organizationRef.collection("communityPosts").doc("post-reporting").set({ organizationId, status: "approved", publishedAt: startsAt })
     ]);
     await expect(teacher.call("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" })).rejects.toMatchObject({ code: "functions/permission-denied" });
-    const context = await owner.call<{ attendance: { serviceCount: number; physicalAttendance: number; completedReleases: number; services: Array<{ name: string }> }; volunteers: { attended: number }; engagement: { publishedForms: number; formResponses: number }; families: { activeChildren: number; newlyRegisteredHouseholds: number; upcomingBirthdays: number } }>("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" });
-    expect(context).toMatchObject({ attendance: { serviceCount: 1, physicalAttendance: 2, completedReleases: 1 }, volunteers: { attended: 1 }, engagement: { publishedForms: 1, formResponses: 1 }, families: { activeChildren: 1, newlyRegisteredHouseholds: 1, upcomingBirthdays: 1 } });
+    const context = await owner.call<{ attendance: { serviceCount: number; physicalAttendance: number; completedReleases: number; services: Array<{ name: string }> }; volunteers: { attended: number }; engagement: { publishedForms: number; formResponses: number }; families: { activeChildren: number; newlyRegisteredHouseholds: number; firstTimeFamilies: number; returningFamilies: number; upcomingBirthdays: number }; historical: { serviceCount: number; recordedAbsences: number; childrenAtAbsenceThreshold: number; absenceThresholdServices: number }; aggregation: { status: string } }>("getReportingContext", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31" });
+    expect(context).toMatchObject({ attendance: { serviceCount: 1, physicalAttendance: 2, completedReleases: 1 }, volunteers: { attended: 1 }, engagement: { publishedForms: 1, formResponses: 1 }, families: { activeChildren: 1, newlyRegisteredHouseholds: 1, firstTimeFamilies: 1, returningFamilies: 0, upcomingBirthdays: 1 }, historical: { serviceCount: 1, recordedAbsences: 0, childrenAtAbsenceThreshold: 0, absenceThresholdServices: 3 }, aggregation: { status: "not_scheduled" } });
+    expect(await refreshReportingAggregateForOrganization(organizationId, new Date("2026-12-12T15:00:00.000Z"), db)).toBe(true);
+    expect(await refreshReportingAggregateForOrganization(organizationId, new Date("2026-12-12T15:15:00.000Z"), db)).toBe(false);
+    expect((await organizationRef.collection("reportingAggregates").doc("current").get()).get("source")).toBe("scheduled-maintenance");
     expect(context.attendance.services[0]?.name).toBe("Synthetic Report Service");
     const exported = await owner.call<{ fileName: string; content: string; alreadyExported: boolean }>("exportReport", { organizationId, fromDate: "2026-12-01", toDate: "2026-12-31", format: "csv", idempotencyKey: exportKey });
     expect(exported).toMatchObject({ fileName: "griggs-kids-report-2026-12-01-2026-12-31.csv", alreadyExported: false });

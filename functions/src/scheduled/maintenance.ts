@@ -2,6 +2,7 @@ import { FieldValue, getFirestore, Timestamp, type Firestore } from "firebase-ad
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { processDueNotificationJobs } from "../callable/notification-jobs.js";
+import { refreshReportingAggregateForOrganization } from "../callable/reporting.js";
 
 async function processVolunteerReminders(): Promise<number> {
   const db = getFirestore();
@@ -145,6 +146,19 @@ async function processFamilyVerificationReminders(): Promise<number> {
   return created;
 }
 
+async function processReportingAggregates(): Promise<number> {
+  const db = getFirestore();
+  const organizations = await db.collection("organizations").where("status", "==", "active").limit(100).get();
+  let refreshed = 0;
+  for (const organization of organizations.docs) {
+    const aggregate = await organization.ref.collection("reportingAggregates").doc("current").get();
+    const generatedAt = aggregate.get("generatedAt");
+    if (generatedAt instanceof Timestamp && Date.now() - generatedAt.toMillis() < 6 * 60 * 60 * 1000) continue;
+    if (await refreshReportingAggregateForOrganization(organization.id)) refreshed += 1;
+  }
+  return refreshed;
+}
+
 async function activateDueServices() {
   const db = getFirestore();
   const now = Timestamp.now();
@@ -217,6 +231,7 @@ export const expirePickupCredentials = onSchedule(
     const formConsentReminders = await processFormConsentReminders();
     const familyVerificationReminders = await processFamilyVerificationReminders();
     const notificationJobs = await processDueNotificationJobs();
+    const reportingAggregates = await processReportingAggregates();
     const expired = await db
       .collectionGroup("pickupCredentials")
       .where("expiresAt", "<=", Timestamp.now())
@@ -225,7 +240,7 @@ export const expirePickupCredentials = onSchedule(
       .get();
 
     if (expired.empty) {
-      if (activated > 0 || communityPublished > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0 || notificationJobs > 0) logger.info("Scheduled services, community posts, renewal reminders, and notification jobs processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs });
+      if (activated > 0 || communityPublished > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0 || notificationJobs > 0 || reportingAggregates > 0) logger.info("Scheduled services, community posts, renewal reminders, notification jobs, and reporting aggregates processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs, reportingAggregates });
       return;
     }
 
@@ -237,6 +252,6 @@ export const expirePickupCredentials = onSchedule(
       });
     }
     await batch.commit();
-    logger.info("Scheduled services, community posts, renewal reminders, notification jobs, and expired pickup credentials processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs, revokedCredentials: expired.size });
+    logger.info("Scheduled services, community posts, renewal reminders, notification jobs, reporting aggregates, and expired pickup credentials processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs, reportingAggregates, revokedCredentials: expired.size });
   }
 );
