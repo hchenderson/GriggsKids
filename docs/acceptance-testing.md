@@ -4,7 +4,11 @@ This is a synthetic-data acceptance guide for local development and Firebase sta
 
 ## Functional completion phase additions
 
-The latest 26 connected desktop/mobile browser tests supplement the earlier 42 preview browser/axe checks; they do not replace them. The preview suite remains the broad responsive/accessibility baseline, while connected tests exercise configured local/emulator data and authoritative callables. The current migration/recovery slice adds 45 callable emulator workflows and 4 focused client outcome-recovery unit tests; the full 48-test browser suite and all required CI checks passed for `v0.10.6-functional-completion-recovery-migration` / App Hosting rollout `build-2026-12-11-001`.
+### Functional closure evidence — 2026-12-12
+
+The terminal App Hosting build `build-2026-12-12-003` is mapped by build metadata to application commit `9e941d3`; this confirms the v0.10.17 branding release, not authenticated role acceptance. Local reporting now exposes recorded no-shows, first-time/returning household counts, bounded historical classroom assignments, incident follow-up counts, and scheduled-snapshot freshness. Local parent-registration approval now demonstrates safe replay and changed-payload rejection. Use [recovery-coverage-matrix.md](recovery-coverage-matrix.md) for the operation-by-operation evidence boundary.
+
+The latest 56 desktop/mobile browser tests supplement the earlier preview browser/axe checks; they do not replace them. The preview suite remains the broad responsive/accessibility baseline, while connected tests exercise configured local/emulator data and authoritative callables. The current functional-closure evidence includes 47 callable emulator workflows, 41 Firestore/Storage rules tests, 52 unit tests, and the 56-test browser suite; this is local evidence until the focused release is merged and deployed.
 
 For a lost response in a consequential operation, retain the same idempotency key and use the bounded status lookup. A committed result may be shown only after the server confirms it. A missing result remains outcome-unknown and requires retry with the same key or administrative intervention; never announce a child release as successful from a timeout alone.
 

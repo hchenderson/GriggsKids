@@ -339,6 +339,7 @@ describe("safeguarding relationship grants", () => {
     const result = ReviewRegistrationInputSchema.safeParse({
       organizationId: "org-1",
       applicantUserId: "applicant-1",
+      idempotencyKey: "00000000-0000-4000-8000-000000000001",
       decision: "approve",
       reason: "Identity and relationship verified in person.",
       household: { kind: "existing", householdId: "household-1" },

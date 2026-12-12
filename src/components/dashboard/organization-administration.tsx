@@ -35,7 +35,8 @@ const defaultSettings: OrganizationSettings = {
   checkIn: { preCheckInEnabled: true, requirePhysicalArrival: true, allowLateArrival: true },
   pickup: { requireCredential: true, administrativeExceptionsAllowed: false },
   classroom: { recommendByAge: true, recommendByGrade: true, requireCapacity: true },
-  notifications: { inAppEnabled: true, neutralLockScreenContent: true }
+  notifications: { inAppEnabled: true, neutralLockScreenContent: true },
+  reporting: { absenceThresholdServices: 2 }
 };
 
 const defaultBranding: Branding = { displayName: "Griggs Kids", shortName: "GK", primaryColor: "#167F83", accentColor: "#E36548", surfaceColor: "#F4F7F9", logoPath: null, assets: { primary: null, horizontal: null, vertical: null, icon: null } };
@@ -86,7 +87,8 @@ function readSettings(data: Record<string, unknown>): OrganizationSettings {
     checkIn: { ...defaultSettings.checkIn, ...(stored.checkIn ?? {}) },
     pickup: { ...defaultSettings.pickup, ...(stored.pickup ?? {}) },
     classroom: { ...defaultSettings.classroom, ...(stored.classroom ?? {}) },
-    notifications: { ...defaultSettings.notifications, ...(stored.notifications ?? {}) }
+    notifications: { ...defaultSettings.notifications, ...(stored.notifications ?? {}) },
+    reporting: { ...defaultSettings.reporting, ...(stored.reporting ?? {}) }
   };
 }
 
@@ -95,6 +97,9 @@ function readBranding(data: Record<string, unknown>): Branding {
   return { ...defaultBranding, ...stored, surfaceColor: String(stored.surfaceColor ?? defaultBranding.surfaceColor), logoPath: stored.logoPath ?? null, assets: { ...defaultBranding.assets, ...(stored.assets ?? {}) } };
 }
 
+function ReportingPolicyEditor({ value, onChange }: { value: OrganizationSettings["reporting"]; onChange: (value: OrganizationSettings["reporting"]) => void }) {
+  return <Card className="p-5 sm:p-6"><h2 className="font-extrabold">Reporting defaults</h2><p className="mt-1 text-sm text-slate-500">Absence planning signals count recorded no-shows only; cancelled services, ineligible children, and missing history are not inferred as absences.</p><label className="mt-4 block max-w-xs"><span className="label">Absence threshold (services)</span><input className="input" min="1" max="12" type="number" value={value.absenceThresholdServices} onChange={(event) => onChange({ absenceThresholdServices: Number(event.target.value) })} /></label></Card>;
+}
 async function fileToBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
@@ -224,6 +229,7 @@ export function OrganizationAdministration() {
   if (!canManage) return <Card className="p-6 text-sm text-slate-600">Organization administration requires an active owner or ministry administrator membership.</Card>;
   return <div className="space-y-6">
     <BrandingEditor branding={branding} onChange={setBranding} />
+    <ReportingPolicyEditor value={settings.reporting} onChange={(reporting) => setSettings({ ...settings, reporting })} />
     <Card className="p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-extrabold">Approved logo assets</h2><p className="mt-1 text-sm text-slate-500">Uploads are validated, metadata-stripped, compressed to WebP, and stored in an organization-scoped private path. The app never accepts arbitrary HTML or script assets.</p></div><Badge tone="neutral">Admin only</Badge></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{(["primary", "horizontal", "vertical", "icon"] as const).map((variant) => <label key={variant}><span className="label capitalize">{variant} logo</span><input accept="image/jpeg,image/png,image/webp" className="input text-sm" disabled={brandingUploadBusy} onChange={(event) => void uploadBrandingAsset(event, variant)} type="file" /></label>)}</div><p className="mt-3 text-xs text-slate-500">PWA installed-app icon replacement remains platform-dependent; the saved asset is available to approved application surfaces.</p></Card>
     {message ? <p className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800" role="status">{message}</p> : null}
     {error ? <p className="rounded-xl bg-red-50 p-4 text-sm font-semibold text-red-800" role="alert">{error}</p> : null}

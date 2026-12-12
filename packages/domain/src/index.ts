@@ -208,7 +208,10 @@ export const OrganizationSettingsSchema = z.object({
   notifications: z.object({
     inAppEnabled: z.boolean(),
     neutralLockScreenContent: z.boolean()
-  })
+  }),
+  reporting: z.object({
+    absenceThresholdServices: z.number().int().min(1).max(12)
+  }).default({ absenceThresholdServices: 2 })
 });
 
 export type OrganizationSettings = z.infer<typeof OrganizationSettingsSchema>;
@@ -333,7 +336,7 @@ const operationStatusCommands = [
   "record_classroom_headcount", "reconcile_classroom_headcount", "review_attendance_correction", "propose_attendance_correction",
   "save_service_definition", "service_instance_cancel", "service_instance_close", "save_classroom", "save_household", "save_child_profile",
   "update_child_access_grant", "create_temporary_caregiver", "revoke_temporary_caregiver", "submit_family_change_request",
-  "review_family_change_request", "save_volunteer_profile", "save_volunteer_schedule_template", "save_volunteer_assignment",
+  "review_parent_registration", "review_family_change_request", "save_volunteer_profile", "save_volunteer_schedule_template", "save_volunteer_assignment",
   "respond_to_volunteer_assignment", "request_volunteer_substitute", "accept_volunteer_substitute", "record_volunteer_attendance",
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
@@ -441,12 +444,14 @@ export const ReviewRegistrationInputSchema = z.discriminatedUnion("decision", [
   z.object({
     organizationId: z.string().min(1).max(128),
     applicantUserId: z.string().min(1).max(128),
+    idempotencyKey: z.string().uuid(),
     decision: z.literal("reject"),
     reason: z.string().trim().min(3).max(500)
   }),
   z.object({
     organizationId: z.string().min(1).max(128),
     applicantUserId: z.string().min(1).max(128),
+    idempotencyKey: z.string().uuid(),
     decision: z.literal("approve"),
     reason: z.string().trim().min(3).max(500),
     household: z.discriminatedUnion("kind", [

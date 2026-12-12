@@ -673,7 +673,10 @@ export type ReportingContext = {
   };
   volunteers: { assignments: number; accepted: number; attended: number; noShows: number; fulfillmentRate: number | null };
   engagement: { publishedForms: number; formResponses: number; approvedPosts: number; visibleComments: number; reactions: number; consentExpiring: number; familyVerificationsCompleted: number; familyVerificationsDue: number };
-  families: { activeChildren: number; newlyRegisteredHouseholds: number; returningFamilies: number; upcomingBirthdays: number; promotionReview: number };
+  families: { activeChildren: number; newlyRegisteredHouseholds: number; firstTimeFamilies: number; returningFamilies: number; upcomingBirthdays: number; promotionReview: number };
+  historical: { serviceCount: number; recordedAbsences: number; childrenAtAbsenceThreshold: number; absenceThresholdServices: number; classroomAssignments: number; sourceScope: "bounded_service_history" };
+  outreach: { followUpRequired: number; followUpResolved: number; parentNotificationsCompleted: number; parentNotificationsPending: number; sourceScope: "incident_follow_up_records" };
+  aggregation: { status: "fresh" | "stale" | "not_scheduled"; generatedAt: string | null; source: "scheduled_snapshot" | "on_demand" };
   communications: { deliveryAttempts: number; simulatedDelivered: number; skipped: number; failedOrUncertain: number };
   generatedAt: string;
 };
