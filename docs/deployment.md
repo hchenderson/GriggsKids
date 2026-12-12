@@ -1,5 +1,9 @@
 # Deployment runbook
 
+## Functional closure — verified deployment — 2026-12-12
+
+PR #72 merged as `48a9910` and was tagged `v0.10.18-functional-closure`. Firebase rules/indexes, Storage rules, and Functions deployed successfully to the existing synthetic-only `griggskids-abe36` project; transient Cloud Functions mutation-quota responses were retried by the CLI and the deploy completed. App Hosting rollout `build-2026-12-12-004` is terminal `READY`, and build metadata maps it to the exact merge SHA `48a991075cf0fe4a7683605e08cd232120fd6bfb`. This is deployment/build evidence, not authenticated staging role, normal App Check, physical acceptance, external delivery, or production activation.
+
 ## 2026-12-12 unified simulated notification and branding release
 
 PR #66 merged as `6f5b36b`, tagged `v0.10.15-unified-notification-branding`, after all required CI checks passed. Firebase rules, indexes, Storage rules, and Functions deployed successfully to the existing synthetic-only `griggskids-abe36` project. The large Functions update encountered transient Cloud Functions mutation-quota 429 responses and completed after CLI retry; no alternate project or privileged configuration was used. App Hosting rollout `build-2026-12-12-001` reached `SUCCEEDED` from the exact merged commit. Non-sensitive HTTPS smoke returned 200 for `/sign-in`, `/community`, `/reports`, and `/settings`. This is route/build evidence only: authenticated role acceptance, normal App Check, physical FCM/email delivery, provider acceptance, and production activation remain open.
