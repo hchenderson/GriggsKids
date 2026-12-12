@@ -24,7 +24,21 @@ Use clearly labeled invented fixtures to exercise missing names/dates, multiple 
 
 Imported family relationships must not create account access, guardian grants or pickup authority. An existing authenticated account must still complete the approved association/review process. Permission grants need independent review even if a source record calls someone a guardian.
 
-Planning Center documents a JSON:API-based REST API and supports OAuth applications or personal access tokens for authorized accounts: https://developer.planning.center/docs/. This release records only that capability and does not claim People, Check-Ins or Services field coverage, pagination/rate limits, history limits, or CSV compatibility without an approved source sample and provider-specific review. Never initiate a real import merely because a dry-run button exists.
+Planning Center's official developer documentation describes a REST API following JSON:API and supports OAuth applications or personal access tokens for authorized accounts, with a developer account and API Explorer/sample-data workflow: https://developer.planning.center/docs/. This is capability evidence only; no provider account was connected.
+
+### Synthetic provider mapping baseline
+
+The current rehearsal accepts a normalized synthetic import plan. The following mapping is the safe implementation baseline for a future provider adapter; it is deliberately not a claim that every field is available in every Planning Center product or export:
+
+| Source area | Normalized rehearsal field | Safe handling | Current limitation |
+| --- | --- | --- | --- |
+| People person identity | `guardians[].externalId`, `legalName`, `preferredName` | Preserve opaque source ID and normalize names; never create Auth or guardian authority | Product/relationship field availability must be confirmed against an approved People sample |
+| People household/relationship | `households[].externalId`, `guardianExternalIds`, `childExternalIds` | Require explicit references; report duplicates and missing references | Household structure and custody semantics require ministry review |
+| People contact details | `primaryContact.email`, `phone` | Treat as contact data only; do not match accounts automatically | Contact preference/history field coverage is provider-dependent |
+| Check-Ins attendance context | `serviceExternalId`, `classroomExternalId`, `attendanceState` | Import only as reviewed historical/provenance data in rehearsal | Product scope, retention, and historical granularity require source review |
+| Services schedule context | `serviceExternalId`, `startsAt`, `timeZone` | Validate time zone and preserve source date/time | Recurrence/exceptions and DST semantics require a provider sample |
+
+The adapter must reject unsupported fields rather than silently discard them, preserve source IDs/provenance, report duplicates and unresolved references, and keep `authorizationGranted: false`. Pagination, rate limits, history windows, CSV export column names, product-specific scopes, and API version behavior remain unverified until an authorized synthetic source sample is supplied. Never request provider credentials or connect an account as part of local development.
 
 ## Gate 3 — separately authorized real-data preparation
 

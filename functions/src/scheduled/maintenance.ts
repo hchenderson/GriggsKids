@@ -1,6 +1,7 @@
 import { FieldValue, getFirestore, Timestamp, type Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { processDueNotificationJobs } from "../callable/notification-jobs.js";
 
 async function processVolunteerReminders(): Promise<number> {
   const db = getFirestore();
@@ -215,6 +216,7 @@ export const expirePickupCredentials = onSchedule(
     const volunteerReminders = await processVolunteerReminders();
     const formConsentReminders = await processFormConsentReminders();
     const familyVerificationReminders = await processFamilyVerificationReminders();
+    const notificationJobs = await processDueNotificationJobs();
     const expired = await db
       .collectionGroup("pickupCredentials")
       .where("expiresAt", "<=", Timestamp.now())
@@ -223,7 +225,7 @@ export const expirePickupCredentials = onSchedule(
       .get();
 
     if (expired.empty) {
-      if (activated > 0 || communityPublished > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0) logger.info("Scheduled services, community posts, and renewal reminders processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders });
+      if (activated > 0 || communityPublished > 0 || volunteerReminders > 0 || formConsentReminders > 0 || familyVerificationReminders > 0 || notificationJobs > 0) logger.info("Scheduled services, community posts, renewal reminders, and notification jobs processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs });
       return;
     }
 
@@ -235,6 +237,6 @@ export const expirePickupCredentials = onSchedule(
       });
     }
     await batch.commit();
-    logger.info("Scheduled services, community posts, renewal reminders, and expired pickup credentials processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, revokedCredentials: expired.size });
+    logger.info("Scheduled services, community posts, renewal reminders, notification jobs, and expired pickup credentials processed", { activated, communityPublished, volunteerReminders, formConsentReminders, familyVerificationReminders, notificationJobs, revokedCredentials: expired.size });
   }
 );

@@ -50,6 +50,11 @@ import type {
   ,RegisterNotificationDeviceInput
   ,UnregisterNotificationDeviceInput
   ,GetNotificationContextInput
+  ,CreateNotificationDeliveryJobInput
+  ,ProcessNotificationDeliveryJobInput
+  ,CancelNotificationDeliveryJobInput
+  ,GetNotificationDeliveryReportInput
+  ,UploadBrandingAssetInput
   ,GetFormsContextInput
   ,SaveFormVersionInput
   ,SubmitFormResponseInput
@@ -578,6 +583,31 @@ export async function getNotificationContextCommand(input: GetNotificationContex
   return (await httpsCallable<GetNotificationContextInput, { preferences: import("@griggs-kids/domain").NotificationPreferences; devices: Array<{ installationId: string; platform: string; permission: string; status: string; updatedAt: string | null }> }>(functions, "getNotificationContext")(input)).data;
 }
 
+export async function createNotificationDeliveryJobCommand(input: CreateNotificationDeliveryJobInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<CreateNotificationDeliveryJobInput, { jobId: string; status: string; recipientCount: number; channelCount: number }>(functions, "createNotificationDeliveryJob")(input)).data;
+}
+
+export async function processNotificationDeliveryJobCommand(input: ProcessNotificationDeliveryJobInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<ProcessNotificationDeliveryJobInput, { jobId: string; status: string; delivered: number; skipped: number; uncertain: number; provider: string }>(functions, "processNotificationDeliveryJob")(input)).data;
+}
+
+export async function cancelNotificationDeliveryJobCommand(input: CancelNotificationDeliveryJobInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<CancelNotificationDeliveryJobInput, { jobId: string; status: string; reason: string }>(functions, "cancelNotificationDeliveryJob")(input)).data;
+}
+
+export async function getNotificationDeliveryReportCommand(input: GetNotificationDeliveryReportInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<GetNotificationDeliveryReportInput, { jobs: Array<{ id: string; category: string; status: string; channels: string[]; recipientCount: number; attempts: number; lastResult: Record<string, unknown> | null; createdAt: string | null; lastProcessedAt: string | null }> }>(functions, "getNotificationDeliveryReport")(input)).data;
+}
+
+export async function uploadBrandingAssetCommand(input: UploadBrandingAssetInput) {
+  const { functions } = getFirebaseServices();
+  return (await httpsCallable<UploadBrandingAssetInput, { organizationId: string; variant: string; storagePath: string; status: string; metadataRemoved: boolean }>(functions, "uploadBrandingAsset")(input)).data;
+}
+
 export type FormsContext = {
   forms: import("@griggs-kids/domain").FormVersion[];
   responses: Array<{ id: string; formId: string; versionId: string; formTitle: string; householdId: string | null; childId: string | null; targetLabel: string; respondentUserId?: string; answers?: Record<string, string | boolean | null>; submittedAt: string | null; consentStatus: "active" | "revoked" | "expired"; consentExpiresAt: string | null; revokedAt: string | null; status: "submitted" }>;
@@ -642,6 +672,7 @@ export type ReportingContext = {
   };
   volunteers: { assignments: number; accepted: number; attended: number; noShows: number; fulfillmentRate: number | null };
   engagement: { publishedForms: number; formResponses: number; approvedPosts: number; visibleComments: number; reactions: number };
+  communications: { deliveryAttempts: number; simulatedDelivered: number; skipped: number; failedOrUncertain: number };
   generatedAt: string;
 };
 

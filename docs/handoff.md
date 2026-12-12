@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Final functional integration — recoverable local checkpoint — 2026-12-11
+
+Current base is `main` `6cdd35e` / `v0.10.14-reporting-pdf`, with a clean prior checkpoint and successful staging rollout `build-2026-12-11-008`. Active branch: `feature/unified-simulated-notification-delivery`, based on that main commit. Uncommitted work on the branch adds unified simulated notification delivery jobs/attempts/reporting, aggregate delivery metrics in reports, and secure organization branding-asset processing. No CI, merge, deployment, or staging verification has been claimed for this branch.
+
+Implemented locally: admin-only transactional notification-job creation, recipient reauthorization and preference/device checks at dispatch, simulated in-app/FCM/email receipts, scheduled due-job processing, cancellation, bounded dedupe, delivery reporting, and operation-status locations. Report exports now use outcome recovery and report aggregate delivery metrics. Branding uploads are admin-only, validated through `sharp`, metadata-stripped/compressed to WebP, and persisted as private organization-scoped variant paths. The focused community callable workflow passed 4 selected/43 skipped after correcting a transaction read/write ordering defect; typecheck and Functions build/package pass.
+
+Preserved restrictions: no external notification provider, no real family records, no protected Auth/SR-22 material, no privileged IAM/App Check changes, no provider connection, no physical acceptance, and no production activation. Planning Center official documentation was consulted only for public capability notes: REST/JSON:API, OAuth/PAT authentication, and developer-account sample data are documented at https://developer.planning.center/docs/.
+
+The focused synthetic branding-upload integration test and provider-specific Planning Center mapping baseline are now complete. The full callable regression passes 47/47 workflows, including simulated delivery jobs and branding processing; typecheck, lint, Functions build/package, production build, and rules tests pass. Exact next implementation task: run the connected desktop/mobile browser suite for this branch, then update this checkpoint with the verified commit and open the focused PR. Merge/tag/deploy only after required CI. Kiosk, printing, events, and curriculum remain deferred.
+
 ## Public transition and integration checkpoint — 2026-12-11
 
 Repository `hchenderson/GriggsKids` is now public with main protection requiring pull requests, the six existing CI/Security checks, conversation resolution, and no force pushes or branch deletion. Vulnerability alerts, Dependabot security updates, secret scanning/push protection, and public CodeQL workflow are enabled. The intentional Firebase browser API-key alert was classified as a false positive without changing Firebase configuration. SR-22 remains open and no protected Auth material was accessed.

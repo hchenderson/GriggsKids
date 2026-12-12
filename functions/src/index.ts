@@ -97,3 +97,5 @@ export { getReportingContext, exportReport } from "./callable/reporting.js";
 export { previewMigration, reviewMigration, executeMigrationRehearsal, rollbackMigrationRehearsal } from "./callable/migration.js";
 export { getOperationStatus } from "./callable/operation-status.js";
 export { getNotificationContext, registerNotificationDevice, unregisterNotificationDevice } from "./callable/notification-delivery.js";
+export { cancelNotificationDeliveryJob, createNotificationDeliveryJob, getNotificationDeliveryReport, processNotificationDeliveryJob } from "./callable/notification-jobs.js";
+export { uploadBrandingAsset } from "./callable/branding-assets.js";

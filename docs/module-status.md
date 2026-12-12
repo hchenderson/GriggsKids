@@ -1,5 +1,15 @@
 # Module status
 
+## Final functional integration — local notification/reporting/branding slice — 2026-12-11
+
+On `feature/unified-simulated-notification-delivery` based on `main` `6cdd35e`, the notification architecture now has admin-authorized, organization-scoped delivery jobs, stable idempotency, recipient membership and preference rechecks, simulated in-app/FCM/email channel attempts, scheduled processing, cancellation, aggregate delivery reporting, and explicit terminal/uncertain state vocabulary. Direct Firestore access to jobs, attempts, deliveries, and operation records remains denied. No external provider is called and no real notification is sent.
+
+Reporting now includes bounded aggregate delivery-attempt metrics and CSV/PDF export coverage. Branding now has an admin-only image pipeline that validates safe raster types/dimensions, strips metadata through WebP processing, and stores private organization-scoped primary/horizontal/vertical/icon paths. Existing color/name contrast validation remains authoritative. Full downstream branding propagation and installed-PWA identity remain follow-up verification items.
+
+Verification on this branch: focused community callable workflow passed 4 selected/43 skipped after correcting a Firestore transaction read-before-write defect; the full callable regression passed 47/47; rules passed 40/40; connected desktop/mobile browser and accessibility tests passed 48/48; typecheck, lint, Functions build/package, production build, and diff validation pass. Emulator evidence uses the demo project with Auth, Firestore, Functions, and Storage only. CI, merge, Functions deployment, App Hosting rollout, and staging smoke are not yet performed for this branch.
+
+Exact next task: open the focused pull request for this local slice and wait for required CI before any merge, tag, or staging deployment. Keep external FCM/email, App Check role acceptance, physical tests, provider connection, and production activation gated.
+
 ## Public transition and community engagement slice — 2026-12-11
 
 The repository is public with protected `main`, required PR/CI checks, vulnerability alerts, Dependabot security updates, secret scanning/push protection, and a public CodeQL workflow. PRs #58, #59, #60, and #62 are merged through `d92d9c5`; notification registration is merged at `e1ba283` and tagged `v0.10.13-notification-registration`; reporting PDF export is merged at `317e0a1` and tagged `v0.10.14-reporting-pdf`. Synthetic Firebase backend deployments completed; App Hosting rollouts `build-2026-12-11-005`, `build-2026-12-11-006`, and `build-2026-12-11-007` succeeded, while rollout `build-2026-12-11-008` is queued.
