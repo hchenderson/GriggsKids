@@ -2,7 +2,7 @@
 
 ## Functional closure checkpoint — 2026-12-12
 
-The terminal staging rollout is `build-2026-12-12-003`, `READY`, with App Hosting build source commit `9e941d3`. The current local application slice extends reporting with bounded historical absence/first-time/returning/outreach definitions, a persisted absence threshold setting, and idempotent scheduled snapshots, and extends outcome recovery to parent-registration approval. Local verification is 52 unit, 47 callable, 41 rules, and 56 browser/accessibility tests plus typecheck, lint, Functions build/package, production build, and diff checks. See [recovery-coverage-matrix.md](recovery-coverage-matrix.md). These source changes remain local until the required PR/CI/release/deployment sequence completes.
+The terminal staging rollout is `build-2026-12-12-004`, `READY`, with App Hosting build source commit `48a9910`. The functional-closure release extends reporting with bounded historical absence/first-time/returning/outreach definitions, a persisted absence threshold setting, and idempotent scheduled snapshots, and extends outcome recovery to parent-registration approval. Verification is 52 unit, 47 callable, 41 rules, and 56 browser/accessibility tests plus typecheck, lint, Functions build/package, production build, diff checks, and required CI/CodeQL. See [recovery-coverage-matrix.md](recovery-coverage-matrix.md).
 
 ## Branding asset propagation — merged checkpoint — 2026-12-12
 

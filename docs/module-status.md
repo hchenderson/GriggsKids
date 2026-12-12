@@ -1,12 +1,12 @@
 # Module status
 
-## Functional closure — local reporting and recovery slice — 2026-12-12
+## Functional closure — verified release — 2026-12-12
 
 The historical reporting gap is now implemented in source: selected-period reports distinguish explicit `no_show` records from cancelled services, ineligibility, and missing records; organization policy controls the repeated-absence threshold; first-time and returning households use earliest bounded attendance; classroom assignment history and incident follow-up/notification aggregates are included without child-level exports. The existing maintenance schedule writes a bounded, idempotent six-hour `reportingAggregates/current` snapshot and the report UI exposes fresh/stale/not-scheduled status.
 
 Parent-registration approval now accepts a stable idempotency key, persists an actor/command/payload-bound operation record, and uses the common client outcome-recovery helper. Changed-payload reuse is rejected and a committed replay returns the prior decision without repeating household, membership, child, inbox, or audit mutations.
 
-Targeted and regression evidence: 52 unit tests, 47 callable emulator workflows, 41 Firestore/Storage rules tests, 56 connected desktop/mobile browser and accessibility tests, typecheck, lint, Functions build/package, production build, and diff checks pass. The organization reporting threshold is persisted through the existing settings command; scheduled snapshots are idempotent and expose freshness. The application changes are local and not yet merged or deployed. Remaining independently actionable limitations are visitor-specific reporting, a separate outreach case-management module, pagination beyond bounded projection limits, full common-helper adoption for legacy non-release administrative writes, and static/platform-controlled branding surfaces.
+Targeted and regression evidence: 52 unit tests, 47 callable emulator workflows, 41 Firestore/Storage rules tests, 56 connected desktop/mobile browser and accessibility tests, typecheck, lint, Functions build/package, production build, diff checks, and all required PR #72 checks including CodeQL pass. The organization reporting threshold is persisted through the existing settings command; scheduled snapshots are idempotent and expose freshness. Merged commit `48a9910` is tagged `v0.10.18-functional-closure` and served by terminal App Hosting rollout `build-2026-12-12-004`. Remaining independently actionable limitations are visitor-specific reporting, a separate outreach case-management module, pagination beyond bounded projection limits, full common-helper adoption for legacy non-release administrative writes, and static/platform-controlled branding surfaces.
 
 ## Branding asset propagation — merged release — 2026-12-12
 
