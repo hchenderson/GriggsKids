@@ -1,6 +1,6 @@
 # Functional completion gap register
 
-Checkpoint `1f1b367` / local branch `feature/reporting-and-branding-propagation`: expanded bounded reporting metrics and initial brand-token propagation are implemented locally on top of `v0.10.15-unified-notification-branding`. The preceding notification, secure asset-processing, delivery-metrics, and synthetic Planning Center mapping slice is merged and deployed as App Hosting rollout `build-2026-12-12-001`. New evidence is synthetic/local unless explicitly stated; no external FCM/email dispatch, provider connection, deployed-role/App Check acceptance, or physical acceptance is claimed.
+Checkpoint `e4ba18b` / `v0.10.16-reporting-brand-propagation`: expanded bounded reporting metrics and initial brand-token propagation are merged through PR #68. Functions deployment to `griggskids-abe36` completed successfully; App Hosting rollout creation from the exact merge commit succeeded and the existing staging routes returned HTTP 200. The provider CLI currently lists `build-2026-12-12-002` as the newest terminal rollout while the new rollout is still propagating, so no new terminal rollout identifier is inferred. New evidence is synthetic/local unless explicitly stated; no external FCM/email dispatch, provider connection, deployed-role/App Check acceptance, or physical acceptance is claimed.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |
 | --- | --- | --- | --- |

@@ -1,12 +1,12 @@
 # Module status
 
-## Expanded reporting and branding propagation — local working slice — 2026-12-12
+## Expanded reporting and branding propagation — merged release — 2026-12-12
 
-Branch `feature/reporting-and-branding-propagation` is based on `main` documentation checkpoint `1f1b367`. Reporting now loads bounded organization-scoped children, households, consent responses, and family-verification records to produce aggregate active-child, bounded new-household/returning-family, birthday, promotion-review, consent-expiration, and verification completion/due metrics. CSV/PDF exports include the configured organization display name and the new aggregate values. The UI explains that the family signals are bounded to the selected report window and available records; historical absence/outreach and scheduled aggregation are not marked complete.
+PR #68 merged as `e4ba18b` and tagged `v0.10.16-reporting-brand-propagation`. Reporting now loads bounded organization-scoped children, households, consent responses, and family-verification records to produce aggregate active-child, bounded new-household/returning-family, birthday, promotion-review, consent-expiration, and verification completion/due metrics. CSV/PDF exports include the configured organization display name and the new aggregate values. The UI explains that the family signals are bounded to the selected report window and available records; historical absence/outreach and scheduled aggregation are not marked complete.
 
 Branding propagation now passes organization primary/accent/surface tokens through the connected app shell and uses the primary token for the existing ocean button variant. Secure private logo-variant processing remains deployed from `v0.10.15`; authentication/PWA identity, asset retrieval, and complete surface coverage remain open. Safety-critical colors remain fixed by application semantics.
 
-Verification: 52 unit tests, 47 callable emulator workflows, 48 connected browser/accessibility tests, typecheck, lint, production build, and diff checks pass. This is a local synthetic checkpoint; no merge, staging deployment, or authenticated role/App Check acceptance is claimed yet.
+Verification: 52 unit tests, 47 callable emulator workflows, 40 rules tests, 48 connected browser/accessibility tests, typecheck, lint, production build, diff checks, and all required PR checks including CodeQL pass. Functions deployment completed; App Hosting rollout creation succeeded and non-sensitive staging routes returned HTTP 200. The provider CLI has not yet exposed the new rollout as a terminal entry. Authenticated role/App Check acceptance remains open.
 
 ## Final functional integration — local notification/reporting/branding slice — 2026-12-11
 
