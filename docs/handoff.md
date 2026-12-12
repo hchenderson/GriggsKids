@@ -2,6 +2,12 @@
 
 ## Functional closure checkpoint — 2026-12-12
 
+## Owner acceptance environment — prepared 2026-12-12
+
+The next activity is owner-led design/usability and connected synthetic acceptance review. Use [owner-acceptance-launcher.md](owner-acceptance-launcher.md) with `npm run dev:local`; it starts the same application components against the isolated `demo-griggs-kids-local` Auth, Firestore, Functions, and Storage emulators and keeps the eight synthetic-account credentials in the ignored owner-only `.local-emulator-access.local` file. The launcher links to major modules, defines the 12 repeatable scenarios, records the desktop/tablet/mobile viewport matrix, and points to the empty [owner issue register](owner-acceptance-issues.md). No proposed design concepts are present in the repository yet; the current functional UI is the only reviewable concept, so no redesign or experiment was started.
+
+Exact next task: open the printed `npm run dev:local` URL in Antigravity, verify the `Local Development · Emulator data only` indicator, and conduct owner review with synthetic accounts. Do not reset local data without warning, merge design experiments, deploy review changes, or begin another feature module before owner feedback identifies a concrete defect.
+
 Source main is `48a9910`; latest application release is `v0.10.18-functional-closure`. App Hosting rollout `build-2026-12-12-004` is terminal `READY` and its build metadata maps to commit `48a991075cf0fe4a7683605e08cd232120fd6bfb`, confirming the exact merged application is serving.
 
 The functional-closure release adds bounded historical report definitions (recorded no-shows, configurable absence threshold, first-time/returning household semantics, historical classroom assignments, incident follow-up aggregates), an idempotent six-hour scheduled reporting snapshot with freshness state, and actor/command/payload-bound outcome recovery for parent-registration approval. The recovery matrix is [docs/recovery-coverage-matrix.md](recovery-coverage-matrix.md).

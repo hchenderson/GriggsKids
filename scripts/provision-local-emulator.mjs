@@ -13,6 +13,7 @@ import { buildStagingFixture, makeSyntheticAccounts } from './staging-fixtures.m
 export const localProject = 'demo-griggs-kids-local';
 export const localOrganizationId = 'synthetic-griggs-local';
 export const localSeedVersion = 'synthetic-local-v2';
+const acceptedLocalSeedVersions = new Set([localSeedVersion, 'synthetic-local-v1']);
 export const localAccounts = makeSyntheticAccounts('synthetic-local', 'local');
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +42,12 @@ async function readOrCreateAccessManifest(auth) {
     assert(info.isFile() && !info.isSymbolicLink() && (info.mode & 0o777) === 0o600, 'Local credential file must be a regular 0600 file.');
     assert(await realpath(localAccessPath) === localAccessPath, 'Local credential file must stay in the repository.');
     const access = JSON.parse(await readFile(localAccessPath, 'utf8'));
-    assert(access.project === localProject && access.organizationId === localOrganizationId && access.seedVersion === localSeedVersion, 'Wrong local credential scope.');
+    assert(
+      access.project === localProject &&
+        access.organizationId === localOrganizationId &&
+        acceptedLocalSeedVersions.has(access.seedVersion),
+      'Wrong local credential scope.'
+    );
     assert(
       access.accounts.length === localAccounts.length &&
         localAccounts.every((account) => access.accounts.some((saved) => saved.uid === account.uid && saved.email === account.email && /^[A-Za-z0-9_-]{43}$/.test(saved.password))),

@@ -2,6 +2,8 @@
 
 This is a synthetic-data acceptance guide for local development and Firebase staging. It is not approval for live ministry use. Never enter a real child, household, custody, medical, photo, or contact record.
 
+For the owner-led design and usability review, use the dedicated [owner acceptance launcher](owner-acceptance-launcher.md), [scenario pack](owner-acceptance-scenarios.md), and [issue register](owner-acceptance-issues.md). They preserve the current baseline and do not introduce a design experiment.
+
 ## Functional completion phase additions
 
 ### Functional closure evidence — 2026-12-12
