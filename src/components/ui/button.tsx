@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-ink text-white hover:bg-ink/90",
-        ocean: "bg-ocean-600 text-white hover:bg-ocean-700",
+        ocean: "bg-[var(--brand-primary,#0284c7)] text-white hover:brightness-95",
         secondary: "border border-slate-200 bg-white text-ink hover:bg-slate-50",
         ghost: "text-slate-600 hover:bg-slate-100 hover:text-ink",
         danger: "bg-coral-500 text-white hover:bg-coral-600"

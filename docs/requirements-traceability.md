@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Expanded reporting and branding propagation — local checkpoint — 2026-12-12
+
+Branch `feature/reporting-and-branding-propagation` is based on documentation checkpoint `1f1b367`. New local evidence extends REP-002 with bounded family/child planning signals (active children, new-household and returning-family signals, upcoming birthdays, promotion review, consent expiration, and annual verification counts) and extends report CSV/PDF output with organization branding context. BRD-001/BRD-002 now have connected app-shell primary/accent/surface token propagation and report naming; actual asset retrieval, authentication/PWA identity, and full surface verification remain open. Full local verification is 52 unit, 47 callable, and 48 browser/accessibility tests, plus typecheck, lint, build, and diff checks. No staging or deployed-role acceptance is claimed from this branch.
+
 ## Public community engagement checkpoint — 2026-12-11
 
 The public repository transition is complete. PR #66 is merged at `6f5b36b`, tagged `v0.10.15-unified-notification-branding`, and deployed to the existing synthetic-only Firebase project; App Hosting rollout `build-2026-12-12-001` succeeded from the exact merge. The release adds simulated notification jobs/attempts/reporting, secure branding asset processing, delivery metrics in reports, and synthetic Planning Center mapping notes. Notification registration remains merged at `e1ba283` / `v0.10.13-notification-registration`; reporting PDF export remains merged at `317e0a1` / `v0.10.14-reporting-pdf`. External FCM/email delivery, physical delivery, provider acceptance, App Check, and production gates remain open.

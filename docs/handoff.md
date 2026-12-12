@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Expanded reporting and branding propagation — recoverable local checkpoint — 2026-12-12
+
+Working branch `feature/reporting-and-branding-propagation` is based on merged main documentation checkpoint `1f1b367` (application base `6f5b36b`, `v0.10.15-unified-notification-branding`). This slice adds bounded family/child planning metrics to the authoritative report context: active children, bounded new-household and returning-family signals, upcoming birthdays, classroom promotion review, consent expiration, and annual family-verification completion/due counts. Report CSV/PDF output includes the configured organization display name and these aggregate metrics. The report UI labels the bounded/time-zone semantics instead of presenting them as complete historical analytics.
+
+The app shell now exposes organization primary/accent/surface CSS tokens and the existing ocean button uses the configured primary color. Safety-critical status colors remain application-controlled. Secure organization-scoped logo-variant processing from the prior release remains intact; actual asset retrieval and authentication/PWA/report-wide image propagation are still open.
+
+Verification on this branch: focused reporting callable workflow passed; full callable emulator regression passed 47/47; unit tests passed 52/52; end-to-end desktop/mobile/accessibility tests passed 48/48; typecheck, lint, production build, and diff checks passed. Evidence is local synthetic/emulator/browser only. No staging deployment has been made from this branch yet.
+
+Exact next task: run the rules suite, inspect the final diff, commit and open the focused PR, then wait for all required CI checks before merging and deploying the reporting/branding slice. After deployment, record the exact rollout and continue only with the remaining independently actionable gaps: complete surface-by-surface asset propagation, absence/outreach and historical reporting definitions, remaining older recovery adoption, and provider/physical acceptance gates.
+
 ## Final functional integration — recoverable local checkpoint — 2026-12-11
 
 Current base was `main` `6cdd35e` / `v0.10.14-reporting-pdf`. PR #66 merged this slice as `6f5b36b`, tagged `v0.10.15-unified-notification-branding`, and the working tree is now on `main`.

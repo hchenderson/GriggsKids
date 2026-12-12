@@ -9,6 +9,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { requireActiveMembership, requireFeatureEnabled, requireVerifiedRequest } from "../core/authz.js";
 import { assertIdempotentReplay, requestHash } from "../core/idempotency.js";
+import { ageInMonthsOnServiceDate } from "../core/eligibility.js";
 
 const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== "true",
@@ -77,8 +78,17 @@ type ClassroomReport = {
   checkedOut: number;
 };
 
+type FamilyReport = {
+  activeChildren: number;
+  newlyRegisteredHouseholds: number;
+  returningFamilies: number;
+  upcomingBirthdays: number;
+  promotionReview: number;
+};
+
 export type ReportingContext = {
   period: { fromDate: string; toDate: string; timeZone: string };
+  branding: { displayName: string; shortName: string; primaryColor: string; accentColor: string };
   attendance: {
     serviceCount: number;
     preCheckedIn: number;
@@ -103,7 +113,11 @@ export type ReportingContext = {
     approvedPosts: number;
     visibleComments: number;
     reactions: number;
+    consentExpiring: number;
+    familyVerificationsCompleted: number;
+    familyVerificationsDue: number;
   };
+  families: FamilyReport;
   communications: {
     deliveryAttempts: number;
     simulatedDelivered: number;
@@ -131,17 +145,27 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
   const organization = await organizationRef.get();
   if (!organization.exists || organization.get("status") !== "active") throw new HttpsError("not-found", "The organization was not found.");
   const timeZone = String(organization.get("timeZone") ?? "UTC");
+  const storedBranding = (organization.get("branding") as Record<string, unknown> | undefined) ?? {};
+  const branding = {
+    displayName: String(storedBranding.displayName ?? organization.get("name") ?? "Griggs Kids"),
+    shortName: String(storedBranding.shortName ?? "Griggs Kids"),
+    primaryColor: String(storedBranding.primaryColor ?? "#15263B"),
+    accentColor: String(storedBranding.accentColor ?? "#EAB308")
+  };
   const bounds = periodBounds(input, timeZone);
-  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots, notificationAttemptSnapshots] = await Promise.all([
+  const [serviceSnapshots, classroomSnapshots, assignmentSnapshots, formSnapshots, responseSnapshots, postSnapshots, notificationAttemptSnapshots, childSnapshots, householdSnapshots, verificationSnapshots] = await Promise.all([
     organizationRef.collection("serviceInstances").limit(maxServices + 1).get(),
     organizationRef.collection("classrooms").limit(101).get(),
     organizationRef.collection("volunteerAssignments").limit(301).get(),
     organizationRef.collection("forms").limit(101).get(),
     organizationRef.collection("formResponses").limit(201).get(),
     organizationRef.collection("communityPosts").limit(201).get(),
-    organizationRef.collection("notificationAttempts").limit(501).get()
+    organizationRef.collection("notificationAttempts").limit(501).get(),
+    organizationRef.collection("children").limit(301).get(),
+    organizationRef.collection("households").limit(301).get(),
+    organizationRef.collection("familyVerifications").limit(301).get()
   ]);
-  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200 || notificationAttemptSnapshots.size > 500) {
+  if (serviceSnapshots.size > maxServices || classroomSnapshots.size > 100 || assignmentSnapshots.size > 300 || formSnapshots.size > 100 || responseSnapshots.size > 200 || postSnapshots.size > 200 || notificationAttemptSnapshots.size > 500 || childSnapshots.size > 300 || householdSnapshots.size > 300 || verificationSnapshots.size > 300) {
     throw new HttpsError("resource-exhausted", "This report exceeds the supported bounded projection size.");
   }
   const services = serviceSnapshots.docs
@@ -181,6 +205,8 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
     classroomMap.set(classroomId, current);
   }
   const scopedServiceIds = new Set(services.map((service) => service.id));
+  const serviceDates = services.map((service) => service.get("startsAt")).filter((value): value is Timestamp => value instanceof Timestamp);
+  const referenceServiceDate = serviceDates.at(-1) ?? Timestamp.fromDate(bounds.end);
   const assignments = assignmentSnapshots.docs.filter((assignment) => scopedServiceIds.has(String(assignment.get("serviceInstanceId") ?? "")));
   const accepted = assignments.filter((assignment) => ["accepted", "published"].includes(String(assignment.get("status") ?? ""))).length;
   const attended = assignments.filter((assignment) => assignment.get("attendanceStatus") === "attended").length;
@@ -196,8 +222,42 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
   const attempts = notificationAttemptSnapshots.docs.filter((attempt) => inPeriod(attempt.get("createdAt"), bounds));
   const simulatedDelivered = attempts.filter((attempt) => attempt.get("status") === "simulated_delivered").length;
   const skipped = attempts.filter((attempt) => attempt.get("status") === "skipped").length;
+  const activeChildren = childSnapshots.docs.filter((child) => child.get("status") === "active");
+  const householdIdsWithAttendance = new Set<string>();
+  const attendanceCountsByHousehold = new Map<string, number>();
+  for (const { attendance } of attendanceByService) for (const record of attendance) {
+    if (!["present", "pickup_requested", "checked_out"].includes(String(record.get("state") ?? ""))) continue;
+    const child = childSnapshots.docs.find((candidate) => candidate.id === record.id);
+    const householdIds = (child?.get("householdIds") as unknown[] | undefined)?.filter((value): value is string => typeof value === "string") ?? [];
+    for (const householdId of householdIds) {
+      householdIdsWithAttendance.add(householdId);
+      attendanceCountsByHousehold.set(householdId, (attendanceCountsByHousehold.get(householdId) ?? 0) + 1);
+    }
+  }
+  const upcomingBirthdays = activeChildren.filter((child) => {
+    const birthDate = asDate(child.get("dateOfBirth"));
+    if (!birthDate) return false;
+    const localStart = DateTime.fromJSDate(bounds.start, { zone: timeZone });
+    const localEnd = DateTime.fromJSDate(bounds.end, { zone: timeZone });
+    return Array.from({ length: localEnd.year - localStart.year + 1 }, (_, offset) => localStart.year + offset)
+      .some((year) => { const birthday = DateTime.fromObject({ year, month: birthDate.getUTCMonth() + 1, day: birthDate.getUTCDate() }, { zone: timeZone }); return birthday.isValid && birthday >= localStart.startOf("day") && birthday <= localEnd.endOf("day"); });
+  }).length;
+  const promotionReview = activeChildren.filter((child) => {
+    const classroomId = String(child.get("activeClassroomId") ?? "");
+    const classroom = classroomSnapshots.docs.find((candidate) => candidate.id === classroomId);
+    if (!classroom || child.get("placementException") === true) return false;
+    const ageMonths = ageInMonthsOnServiceDate(child.get("dateOfBirth"), referenceServiceDate, timeZone);
+    const minimumAge = classroom.get("minimumAgeMonths");
+    const maximumAge = classroom.get("maximumAgeMonths");
+    const grades = (classroom.get("eligibleGrades") as unknown[] | undefined)?.filter((value): value is string => typeof value === "string") ?? [];
+    return (typeof ageMonths === "number" && ((typeof minimumAge === "number" && ageMonths < minimumAge) || (typeof maximumAge === "number" && ageMonths > maximumAge))) || (grades.length > 0 && typeof child.get("grade") === "string" && !grades.includes(child.get("grade")));
+  }).length;
+  const expiringConsent = responseSnapshots.docs.filter((response) => response.get("consentStatus") === "active" && inPeriod(response.get("consentExpiresAt"), bounds)).length;
+  const completedFamilyVerifications = verificationSnapshots.docs.filter((verification) => verification.get("status") === "completed" && inPeriod(verification.get("completedAt"), bounds)).length;
+  const dueFamilyVerifications = verificationSnapshots.docs.filter((verification) => verification.get("status") !== "completed" && inPeriod(verification.get("dueAt"), bounds)).length;
   return {
     period: { fromDate: input.fromDate, toDate: input.toDate, timeZone },
+    branding,
     attendance: {
       serviceCount: serviceReports.length,
       preCheckedIn: serviceReports.reduce((sum, service) => sum + service.preCheckedIn, 0),
@@ -221,7 +281,17 @@ async function buildReportingContext(input: GetReportingContextInput): Promise<R
       formResponses: responseSnapshots.docs.filter((response) => response.get("status") === "submitted" && inPeriod(response.get("submittedAt"), bounds)).length,
       approvedPosts: approvedPosts.length,
       visibleComments: commentsAndReactions.reduce((sum, item) => sum + item.comments, 0),
-      reactions: commentsAndReactions.reduce((sum, item) => sum + item.reactions, 0)
+      reactions: commentsAndReactions.reduce((sum, item) => sum + item.reactions, 0),
+      consentExpiring: expiringConsent,
+      familyVerificationsCompleted: completedFamilyVerifications,
+      familyVerificationsDue: dueFamilyVerifications
+    },
+    families: {
+      activeChildren: activeChildren.length,
+      newlyRegisteredHouseholds: householdSnapshots.docs.filter((household) => householdIdsWithAttendance.has(household.id) && inPeriod(household.get("createdAt"), bounds)).length,
+      returningFamilies: [...attendanceCountsByHousehold.values()].filter((count) => count > 1).length,
+      upcomingBirthdays,
+      promotionReview
     },
     communications: {
       deliveryAttempts: attempts.length,
@@ -241,7 +311,7 @@ function csvCell(value: string | number | null): string {
 
 function toCsv(context: ReportingContext): string {
   const rows: Array<Array<string | number | null>> = [
-    ["Griggs Kids report", "Synthetic or organization-authorized aggregate data"],
+    [context.branding.displayName + " report", "Synthetic or organization-authorized aggregate data"],
     ["From", context.period.fromDate],
     ["To", context.period.toDate],
     ["Time zone", context.period.timeZone],
@@ -268,6 +338,16 @@ function toCsv(context: ReportingContext): string {
     ["Approved community posts", context.engagement.approvedPosts],
     ["Visible comments", context.engagement.visibleComments],
     ["Reactions", context.engagement.reactions],
+    ["Consent responses expiring", context.engagement.consentExpiring],
+    ["Family verifications completed", context.engagement.familyVerificationsCompleted],
+    ["Family verifications due", context.engagement.familyVerificationsDue],
+    [],
+    ["Family and child metric", "Value"],
+    ["Active children", context.families.activeChildren],
+    ["Newly registered households", context.families.newlyRegisteredHouseholds],
+    ["Returning families", context.families.returningFamilies],
+    ["Upcoming birthdays", context.families.upcomingBirthdays],
+    ["Children requiring promotion review", context.families.promotionReview],
     [],
     ["Communication delivery metric", "Value"],
     ["Delivery attempts", context.communications.deliveryAttempts],
@@ -288,7 +368,7 @@ function pdfEscape(value: string): string {
 
 function toPdf(context: ReportingContext): Buffer {
   const lines = [
-    "Griggs Kids organization report",
+    `${context.branding.displayName} organization report`,
     `Period: ${context.period.fromDate} through ${context.period.toDate} (${context.period.timeZone})`,
     "",
     `Services: ${context.attendance.serviceCount}`,
@@ -309,6 +389,15 @@ function toPdf(context: ReportingContext): Buffer {
     `Approved community posts: ${context.engagement.approvedPosts}`,
     `Visible comments: ${context.engagement.visibleComments}`,
     `Reactions: ${context.engagement.reactions}`,
+    `Consent responses expiring: ${context.engagement.consentExpiring}`,
+    `Family verifications completed: ${context.engagement.familyVerificationsCompleted}`,
+    `Family verifications due: ${context.engagement.familyVerificationsDue}`,
+    "",
+    `Active children: ${context.families.activeChildren}`,
+    `Newly registered households: ${context.families.newlyRegisteredHouseholds}`,
+    `Returning families: ${context.families.returningFamilies}`,
+    `Upcoming birthdays: ${context.families.upcomingBirthdays}`,
+    `Children requiring promotion review: ${context.families.promotionReview}`,
     "",
     `Notification delivery attempts: ${context.communications.deliveryAttempts}`,
     `Simulated delivered: ${context.communications.simulatedDelivered}`,

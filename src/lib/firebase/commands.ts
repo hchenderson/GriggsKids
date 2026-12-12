@@ -659,6 +659,7 @@ export async function completeFamilyVerificationCommand(input: CompleteFamilyVer
 
 export type ReportingContext = {
   period: { fromDate: string; toDate: string; timeZone: string };
+  branding: { displayName: string; shortName: string; primaryColor: string; accentColor: string };
   attendance: {
     serviceCount: number;
     preCheckedIn: number;
@@ -671,7 +672,8 @@ export type ReportingContext = {
     classrooms: Array<{ classroomId: string; name: string; physicalAttendance: number; pickupRequests: number; checkedOut: number }>;
   };
   volunteers: { assignments: number; accepted: number; attended: number; noShows: number; fulfillmentRate: number | null };
-  engagement: { publishedForms: number; formResponses: number; approvedPosts: number; visibleComments: number; reactions: number };
+  engagement: { publishedForms: number; formResponses: number; approvedPosts: number; visibleComments: number; reactions: number; consentExpiring: number; familyVerificationsCompleted: number; familyVerificationsDue: number };
+  families: { activeChildren: number; newlyRegisteredHouseholds: number; returningFamilies: number; upcomingBirthdays: number; promotionReview: number };
   communications: { deliveryAttempts: number; simulatedDelivered: number; skipped: number; failedOrUncertain: number };
   generatedAt: string;
 };
