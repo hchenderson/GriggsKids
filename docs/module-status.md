@@ -1,5 +1,13 @@
 # Module status
 
+## Unified design verification — owner-acceptance checkpoint — 2026-12-13
+
+Coverage review found no demonstrated legacy-style route, disconnected connected-control regression, or authorization-boundary change in the unified application. The contextual mapping remains Companion for parent/family/check-in/pickup, Desk for administration/operations/classroom/volunteer/reporting, and Gathering Place for community. Shared tokens and primitives continue to provide navigation, status semantics, loading/error/empty states, responsive tables, environment identity, and focus treatment.
+
+Verification is green for 52 unit, 41 rules, 47 callable emulator, and 56 connected browser/accessibility tests, plus typecheck, lint, Functions packaging, and production build. The callable test runner now follows alternate emulator Functions ports from the selected local Firebase config; this is a verification reliability fix, not a change to application authorization. One unrelated process remains on default port 8080, so the rules evidence used an isolated alternate port.
+
+Owner-review limitations remain explicit: protected connected routes require normal synthetic authentication; full role-by-role browser review is local evidence only; App Check, deployed role acceptance, physical devices, camera/QR, FCM, printer, MFA/recovery, backup restoration, and production activation remain external gates. No new product functionality was introduced in this verification slice.
+
 ## Unified design system — isolated local checkpoint — 2026-12-13
 
 The `unified-design-system` branch applies one shared token and component layer across the connected application. Parent/family/check-in/pickup routes use the Ministry Companion surface, administrative and operational routes use Ministry Desk, and community routes use Gathering Place. Shared buttons, cards, badges, page headers, logo/auth frames, navigation, tables, status semantics, environment indicators, focus treatment, and responsive shell behavior now consume the unified tokens. The design studio includes a fourth `Unified Griggs Kids` concept while preserving all three approved references.

@@ -20,6 +20,9 @@ import { refreshReportingAggregateForOrganization } from "../../functions/src/ca
 const projectId = "demo-griggs-kids-integration-test";
 const adminAppName = "griggs-kids-callable-integration-admin";
 const clientApps: FirebaseApp[] = [];
+const authEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
+const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+const functionsEmulatorHost = process.env.FUNCTIONS_EMULATOR_HOST ?? "127.0.0.1:5001";
 
 type VerifiedClient = {
   app: FirebaseApp;
@@ -71,10 +74,10 @@ function attendanceRecord(input: {
 async function clearEmulators(): Promise<void> {
   const responses = await Promise.all([
     fetch(
-      `http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`,
+      `http://${firestoreEmulatorHost}/emulator/v1/projects/${projectId}/databases/(default)/documents`,
       { method: "DELETE" }
     ),
-    fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`, {
+    fetch(`http://${authEmulatorHost}/emulator/v1/projects/${projectId}/accounts`, {
       method: "DELETE"
     })
   ]);
@@ -98,7 +101,7 @@ async function createVerifiedClient(label: string, requestedEmail?: string): Pro
   );
   clientApps.push(app);
   const auth = getAuth(app);
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectAuthEmulator(auth, `http://${authEmulatorHost}`, { disableWarnings: true });
   const created = await createUserWithEmailAndPassword(auth, email, password);
   await getAdminAuth(getAdminApps().find((candidate) => candidate.name === adminAppName)!).updateUser(
     created.user.uid,
@@ -109,7 +112,8 @@ async function createVerifiedClient(label: string, requestedEmail?: string): Pro
   await signedIn.user.getIdToken(true);
 
   const functions = getFunctions(app, "us-central1");
-  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+  const [functionsHost, functionsPort] = functionsEmulatorHost.split(":");
+  connectFunctionsEmulator(functions, functionsHost ?? "127.0.0.1", Number(functionsPort ?? 5001));
 
   return {
     app,

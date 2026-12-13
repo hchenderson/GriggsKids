@@ -40,6 +40,19 @@ Notes:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | — | — | — | — | — | — | — | — | — | No owner observations recorded yet. |
 
+## Verification checkpoint — 2026-12-13
+
+This is an engineering verification note, not an owner observation. The unified application was reviewed locally against the interface inventory and approved design-system documentation. No reproducible visual, usability, or functional defect was added to the register during this pass.
+
+- Environment: `Local Development · Emulator data only`
+- Branch: `unified-design-system`
+- Connected launcher: `http://localhost:3002/design-studio`
+- Authentication boundary: `http://localhost:3002/sign-in`
+- Representative protected routes: `/dashboard`, `/check-in`, `/pickup`, `/operations`, `/classrooms`, `/volunteers`, `/community`, `/forms`, `/reports`, `/settings`, `/migration`
+- Evidence: 52 unit, 41 rules, 47 callable, and 56 browser/accessibility tests; typecheck, lint, Functions packaging, and production build passed.
+- Screenshot references: `docs/screenshots/owner-review/` and `docs/screenshots/unified-design/`
+- Owner action: review the requested 375/402/768/1024/1440/1920 layouts and authenticated role workflows, then add observations using the template above. Do not treat local evidence as staging, App Check, physical-device, FCM, printer, or live-operations acceptance.
+
 ## Handling rules
 
 - Visual preferences and usability concerns are owner-review input; do not change the baseline or design experiments before the owner selects a direction.

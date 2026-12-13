@@ -40,10 +40,11 @@ function portOwner(port) {
   return pid ? `${command ?? 'process'} PID ${pid}` : 'another process';
 }
 
-async function selectPort(name) {
+async function selectPort(name, reservedPorts) {
   const preferred = requestedPort(name);
   for (let port = preferred; port <= preferred + 20; port += 1) {
-    if (await portIsFree(port)) {
+    if (!reservedPorts.has(port) && await portIsFree(port)) {
+      reservedPorts.add(port);
       if (port !== preferred) {
         console.warn(`[local] ${name} port ${preferred} is unavailable (${portOwner(preferred)}); using ${port}.`);
       }
@@ -56,11 +57,12 @@ async function selectPort(name) {
   );
 }
 
+const reservedPorts = new Set();
 const ports = {
-  auth: await selectPort('auth'),
-  firestore: await selectPort('firestore'),
-  functions: await selectPort('functions'),
-  storage: await selectPort('storage')
+  auth: await selectPort('auth', reservedPorts),
+  firestore: await selectPort('firestore', reservedPorts),
+  functions: await selectPort('functions', reservedPorts),
+  storage: await selectPort('storage', reservedPorts)
 };
 const emulatorConfigPath = join(process.cwd(), '.firebase.local.json');
 const portManifestPath = join(process.cwd(), '.local-emulator-ports.local');
