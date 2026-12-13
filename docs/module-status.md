@@ -1,5 +1,13 @@
 # Module status
 
+## Unified design system — isolated local checkpoint — 2026-12-13
+
+The `unified-design-system` branch applies one shared token and component layer across the connected application. Parent/family/check-in/pickup routes use the Ministry Companion surface, administrative and operational routes use Ministry Desk, and community routes use Gathering Place. Shared buttons, cards, badges, page headers, logo/auth frames, navigation, tables, status semantics, environment indicators, focus treatment, and responsive shell behavior now consume the unified tokens. The design studio includes a fourth `Unified Griggs Kids` concept while preserving all three approved references.
+
+Local verification: the isolated `demo-griggs-kids-local` emulators started on Auth 9509, Firestore 9510, Functions 9511, and Storage 9512; 179 synthetic documents and eight role accounts loaded; `/design-studio`, `/sign-in`, `/dashboard`, and `/community` returned HTTP 200 on port 3002. Typecheck, lint, and production build passed. This is a local design implementation checkpoint only: no merge, staging deployment, physical-device, App Check, or authenticated deployed-role acceptance is claimed.
+
+Remaining design work is owner review and focused usability correction after feedback. Backend functionality and safeguarding boundaries remain inherited from the functional-closure baseline and were not replaced by prototype state.
+
 ## Functional closure — verified release — 2026-12-12
 
 The historical reporting gap is now implemented in source: selected-period reports distinguish explicit `no_show` records from cancelled services, ineligibility, and missing records; organization policy controls the repeated-absence threshold; first-time and returning households use earliest bounded attendance; classroom assignment history and incident follow-up/notification aggregates are included without child-level exports. The existing maintenance schedule writes a bounded, idempotent six-hour `reportingAggregates/current` snapshot and the report UI exposes fresh/stale/not-scheduled status.

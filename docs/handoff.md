@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Unified design system — isolated local implementation checkpoint — 2026-12-13
+
+Branch `unified-design-system` is an isolated worktree at `.worktrees/unified-design-system`, based on the verified functional-closure baseline. Commit `f6e6e24` establishes the shared hybrid design system and adds the approved Unified concept to the local design studio; `main`, the owner-acceptance worktree, and staging were not modified. The original Companion, Desk, and Gathering Place explorations remain available in `.worktrees/design-interactive-concepts` for comparison.
+
+The connected application now uses shared Griggs Kids tokens, primitives, shell navigation, responsive table/status semantics, and contextual surfaces: Companion for parent workflows, Desk for administration and operations, and Gathering Place for community. Existing Firebase connections, authorization, persistence, safeguarding controls, and operation-recovery boundaries are unchanged. The unified local server is running with the isolated `demo-griggs-kids-local` project and explicit emulator ports 9509–9512; the fixture loaded 179 synthetic documents and eight synthetic roles. Routes `/design-studio`, `/sign-in`, `/dashboard`, and `/community` returned HTTP 200 from port 3002.
+
+Verification at this checkpoint: typecheck, lint, and production build passed; the local Functions/Auth/Firestore/Storage emulators started successfully; no staging deployment or merge was performed. The Next build reports the existing multiple-lockfile root warning only. Owner review of authenticated role-specific screens, physical devices, App Check, and all existing production gates remains outstanding.
+
+Exact next task: owner review the unified local design at `http://localhost:3002/design-studio` and connected application at `http://localhost:3002/sign-in`, comparing the original concepts before any merge or deployment. Record visual/usability defects in the owner issue register; do not begin unrelated feature work.
+
 ## Functional closure checkpoint — 2026-12-12
 
 ## Owner acceptance environment — prepared 2026-12-12

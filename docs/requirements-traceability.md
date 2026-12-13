@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Unified design system — isolated local checkpoint — 2026-12-13
+
+The isolated `unified-design-system` branch (`f6e6e24`) establishes shared design tokens and reusable presentation primitives across the connected application, applies Companion/Desk/Gathering Place context by authenticated route, and adds the Unified concept to the design studio. This updates presentation implementation only; it does not change authorization, persistence, safeguarding, App Check, or external-acceptance status. Local emulator and route verification passed; owner visual/usability acceptance remains open. Existing requirement rows below retain their functional status and evidence.
+
 ## Functional closure checkpoint — 2026-12-12
 
 The terminal staging rollout is `build-2026-12-12-004`, `READY`, with App Hosting build source commit `48a9910`. The functional-closure release extends reporting with bounded historical absence/first-time/returning/outreach definitions, a persisted absence threshold setting, and idempotent scheduled snapshots, and extends outcome recovery to parent-registration approval. Verification is 52 unit, 47 callable, 41 rules, and 56 browser/accessibility tests plus typecheck, lint, Functions build/package, production build, diff checks, and required CI/CodeQL. See [recovery-coverage-matrix.md](recovery-coverage-matrix.md).

@@ -57,3 +57,13 @@ The shared shell preserves safe-area padding and the mobile quick-action bar, wi
 ## Verification scope
 
 This checkpoint verifies source-level integration and local route rendering. Connected authenticated workflow verification, owner visual approval, and all existing production acceptance gates remain separate from this design implementation.
+
+## Owner-review captures
+
+Representative synthetic captures are checked in under `docs/screenshots/unified-design/`:
+
+- `design-studio-comparison-desktop.png` — all five comparison entries at desktop width.
+- `unified-admin-tablet.png` — Unified administrator surface at tablet width.
+- `unified-parent-mobile.png` — Unified parent surface at mobile width.
+
+The captures are design-review references from the explicitly unconfigured preview server. Connected review remains available at `http://localhost:3002/design-studio` and requires normal local authentication.
