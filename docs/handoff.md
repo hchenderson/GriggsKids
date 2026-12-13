@@ -16,6 +16,12 @@ The owner reports that all ten categories of the deployed iPhone parent experien
 
 The report establishes successful user-visible parent interaction only. It does not establish App Check token acquisition or enforcement evidence, FCM delivery, physical camera/QR scanning, receiving-adult identity verification, or staff-authorized child release. Classroom tablet acceptance, coordinated two-device pickup, supported-browser App Check evidence, and the remaining production gates remain open. The exact procedures and direct staging routes are in [acceptance-testing.md](acceptance-testing.md); the consolidated operator actions are in [production-readiness-register.md](production-readiness-register.md).
 
+## Physical operational acceptance preparation — 2026-12-13
+
+No new physical evidence was supplied in this checkpoint beyond the accepted iPhone parent result. The existing staging application remains the target for owner execution. The acceptance guide now contains the supported-browser App Check evidence procedure, direct role routes, classroom tablet scenario, two-device pickup sequence, negative credential/restriction cases, and synthetic Sunday rehearsal/reset instructions. The recovery matrix classifies remaining legacy administrative writes by consequence; no demonstrated child-release safety defect was found, but high-consequence incident, organization-setting, and staff-invitation writes remain production-gated until response-loss recovery is explicitly accepted.
+
+Exact next owner action: run the sanitized supported-browser App Check procedure, then complete the classroom tablet and two-device pickup rehearsal with synthetic children. Record only device, role label, timestamp, sanitized outcome, and audit identifiers; do not record credentials, tokens, QR contents, medical details, or real family information.
+
 ## Unified design verification checkpoint — 2026-12-13
 
 The isolated `unified-design-system` branch remains based on the functional-closure baseline. Verification compared the connected routes listed in [interface-inventory.md](interface-inventory.md) with [design-system-v0.11.md](design-system-v0.11.md), the shared shell, contextual surfaces, and the existing owner-review captures. No application control, Firebase boundary, or safeguarding regression was demonstrated. The only implementation correction was test-harness plumbing: callable integration now derives the Functions emulator endpoint from the selected local Firebase config, so alternate-port verification cannot silently connect to the default port.
