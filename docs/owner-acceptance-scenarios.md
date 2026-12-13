@@ -21,6 +21,6 @@ All scenarios use the local emulator environment from [Owner acceptance launcher
 
 ## Scenario evidence
 
-For each run, record only non-sensitive evidence in [owner-acceptance-issues.md](owner-acceptance-issues.md): route, role label, concept, viewport, expected/actual result, classification, severity, reproduction steps, and screenshot filename. Do not record credentials, raw pickup credentials, access tokens, medical/custody details, or private Storage paths.
+For each run, record only non-sensitive evidence in [owner-acceptance-issues.md](owner-acceptance-issues.md): route, role label, concept, viewport, expected/actual result, classification, severity, reproduction steps, and screenshot filename. Do not record passwords, pickup-pass contents, sensitive health or custody information, or private Storage paths.
 
 The local run verifies application behavior against emulators. It does not close normal App Check attestation, deployed role acceptance, physical camera/QR scanning, iPhone/iPad behavior, FCM delivery, printer compatibility, MFA/recovery, backup restoration, or live ministry approval.
