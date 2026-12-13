@@ -1,6 +1,6 @@
 # Consequential outcome-recovery coverage
 
-Checkpoint: `main` at `9e941d3` plus the local recovery slice pending review.
+Checkpoint: application `5b29a014` / `v0.11.0-unified-design-system`; documentation acceptance update pending merge.
 
 The client retains one stable idempotency key for a consequential request. `executeWithOutcomeRecovery` performs a bounded status lookup after transport loss and exposes `confirmed`, `rejected`, or `unknown`; an unknown child-release outcome is never rendered as success.
 
@@ -19,7 +19,7 @@ The client retains one stable idempotency key for a consequential request. `exec
 | Volunteer substitutions and scheduling | `save_volunteer_schedule_template`, `generate_volunteer_schedule`, `request_volunteer_substitute`, `accept_volunteer_substitute`, `respond_to_volunteer_assignment` | Local connected browser and callable emulator | Reminder/provider delivery remains simulated |
 | Migration rehearsal | `review_migration`, `execute_migration_rehearsal`, `rollback_migration_rehearsal` | Local connected browser and callable emulator | Real provider connection remains gated |
 
-Legacy administrative writes such as household/profile editing, community moderation, incident amendments, organization settings, and staff invitations retain server idempotency and revision checks but are not all connected to the common client recovery helper. They are not used as child-release authorization paths; broader adoption is a follow-up hardening task rather than evidence of safe release.
+Legacy administrative writes such as household/profile editing, community moderation, incident amendments, organization settings, and staff invitations retain server idempotency and revision checks but are not all connected to the common client recovery helper. They are not used as child-release authorization paths, and no demonstrated safety defect is recorded for this limitation. Broader adoption remains a production-readiness hardening task and should be prioritized before live activation if those writes are enabled operationally.
 
 ## Recovery test classes
 
