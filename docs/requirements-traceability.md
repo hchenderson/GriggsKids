@@ -1,5 +1,11 @@
 # Requirements traceability
 
+## v0.11.0 unified design — merged checkpoint — 2026-12-13
+
+The owner-approved unified design is implemented in the connected application and merged as `5b29a014` / `v0.11.0-unified-design-system`. This is a presentation and verification milestone: it does not close any requirement that still needs deployed App Check, role acceptance, physical testing, provider/operator action, policy approval, or production authorization. The live-browser harness now follows selected loopback emulator ports; all required CI checks passed.
+
+Staging rollout `build-2026-12-13-001` is terminal `SUCCEEDED` from the exact merged SHA and serves Cloud Run revision `griggskids-build-2026-12-13-001` at 100% traffic. Existing module rows remain authoritative for requirement-level completion and limitations.
+
 ## Unified design verification — isolated owner-acceptance checkpoint — 2026-12-13
 
 The unified branch was reviewed against the interface inventory and design-system documentation without changing the approved hybrid direction. Parent, operational, and community routes continue to use contextual surfaces over one shared component/token layer; connected backend commands, authorization, persistence, recovery, and audit behavior remain in place. No previously functional control was found to be replaced by prototype-only state during this pass.

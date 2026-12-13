@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## v0.11.0 unified design release — merged staging checkpoint — 2026-12-13
+
+PR #74 merged through protected `main` as application commit `5b29a01494cffa9584c7a6f1c654ee97869150f1` and was tagged `v0.11.0-unified-design-system`. The approved hybrid design is now in the connected application: Companion family workflows, Desk administration/operations, and Gathering Place community surfaces share one token/component system. The merge also retains fail-closed dynamic emulator-port handling and live-browser endpoint propagation.
+
+Fresh verification: 52 unit tests, 41 Firestore/Storage rules tests, 47 callable emulator workflows, 56 connected browser/accessibility tests, and 8 isolated live emulator browser tests passed; CodeQL, source/secret scan, quality, rules, callable, browser, and live-browser CI checks passed. A historical prose false positive was handled with a path- and phrase-specific Gitleaks allowlist; no credential value was exposed.
+
+Staging rollout `build-2026-12-13-001` reached terminal `SUCCEEDED` with `reconciling: false`. Build metadata maps it to the exact merged SHA `5b29a01494cffa9584c7a6f1c654ee97869150f1`; Cloud Run reports `griggskids-build-2026-12-13-001` at 100% traffic. No authenticated deployed-role/App Check or physical acceptance is implied. Production remains inactive and synthetic-only staging data is unchanged.
+
+Exact next task after terminal deployment evidence: owner-led authenticated staging and physical acceptance using [acceptance-testing.md](acceptance-testing.md) and [production-readiness-register.md](production-readiness-register.md). Do not add feature work until the owner records acceptance findings or approves the next milestone.
+
 ## Unified design verification checkpoint — 2026-12-13
 
 The isolated `unified-design-system` branch remains based on the functional-closure baseline. Verification compared the connected routes listed in [interface-inventory.md](interface-inventory.md) with [design-system-v0.11.md](design-system-v0.11.md), the shared shell, contextual surfaces, and the existing owner-review captures. No application control, Firebase boundary, or safeguarding regression was demonstrated. The only implementation correction was test-harness plumbing: callable integration now derives the Functions emulator endpoint from the selected local Firebase config, so alternate-port verification cannot silently connect to the default port.

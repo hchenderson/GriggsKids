@@ -1,5 +1,11 @@
 # Deployment runbook
 
+## Unified design release — 2026-12-13
+
+PR #74 merged through protected `main` as `5b29a01494cffa9584c7a6f1c654ee97869150f1` and was tagged `v0.11.0-unified-design-system`. The authorized App Hosting rollout `build-2026-12-13-001` reached terminal `SUCCEEDED` with `reconciling: false` for the existing synthetic-only `griggskids-abe36` staging backend. Build metadata matched the exact full SHA, and Cloud Run reports serving revision `griggskids-build-2026-12-13-001` at 100% traffic.
+
+This release is an application/design and local-test-harness update; no production project, real family data, privileged Auth/IAM/App Check configuration, or external notification provider was changed. CI evidence is green for CodeQL, source/secret scan, quality, rules, callable integration, browser, and live-browser checks. Route availability or HTTP 200 is not authenticated role/App Check acceptance.
+
 ## Functional closure — verified deployment — 2026-12-12
 
 PR #72 merged as `48a9910` and was tagged `v0.10.18-functional-closure`. Firebase rules/indexes, Storage rules, and Functions deployed successfully to the existing synthetic-only `griggskids-abe36` project; transient Cloud Functions mutation-quota responses were retried by the CLI and the deploy completed. App Hosting rollout `build-2026-12-12-004` is terminal `READY`, and build metadata maps it to the exact merge SHA `48a991075cf0fe4a7683605e08cd232120fd6bfb`. This is deployment/build evidence, not authenticated staging role, normal App Check, physical acceptance, external delivery, or production activation.

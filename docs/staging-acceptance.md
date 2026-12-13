@@ -2,7 +2,7 @@
 
 The role-by-role procedure and Sunday rehearsal are maintained in [acceptance-testing.md](acceptance-testing.md). This page remains the short staging gate checklist.
 
-URL: https://griggskids--griggskids-abe36.us-east4.hosted.app. Foundation reachable; connected role-account verification pending. No live ministry authorization.
+URL: https://griggskids--griggskids-abe36.us-east4.hosted.app. v0.11.0-unified-design-system is serving from rollout `build-2026-12-13-001` / revision `griggskids-build-2026-12-13-001` at 100% traffic. Connected role-account/App Check verification remains pending. No live ministry authorization.
 
 - [x] Deployed Chromium confirms the staging/synthetic warning, configured sign-in, invalid-account rejection and disabled unfinished check-in. Recheck these on your device.
 - [x] Eight synthetic role accounts are provisioned in the private local `staging-access.local` manifest; never put passwords in GitHub.
