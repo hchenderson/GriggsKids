@@ -10,6 +10,12 @@ Staging rollout `build-2026-12-13-001` reached terminal `SUCCEEDED` with `reconc
 
 Exact next task after terminal deployment evidence: owner-led authenticated staging and physical acceptance using [acceptance-testing.md](acceptance-testing.md) and [production-readiness-register.md](production-readiness-register.md). Do not add feature work until the owner records acceptance findings or approves the next milestone.
 
+## Owner-reported iPhone parent acceptance — 2026-12-13
+
+The owner reports that all ten categories of the deployed iPhone parent experience passed with no defects or additional observations: Safari sign-in, installed PWA launch, parent dashboard, family/child information, assigned forms and consent, mobile pre-check-in, digital pickup pass, community feed, notification permission request, and sign-out/account switching. This is recorded as owner-reported physical acceptance and does not require repetition without a demonstrated regression or material change.
+
+The report establishes successful user-visible parent interaction only. It does not establish App Check token acquisition or enforcement evidence, FCM delivery, physical camera/QR scanning, receiving-adult identity verification, or staff-authorized child release. Classroom tablet acceptance, coordinated two-device pickup, supported-browser App Check evidence, and the remaining production gates remain open. The exact procedures and direct staging routes are in [acceptance-testing.md](acceptance-testing.md); the consolidated operator actions are in [production-readiness-register.md](production-readiness-register.md).
+
 ## Unified design verification checkpoint — 2026-12-13
 
 The isolated `unified-design-system` branch remains based on the functional-closure baseline. Verification compared the connected routes listed in [interface-inventory.md](interface-inventory.md) with [design-system-v0.11.md](design-system-v0.11.md), the shared shell, contextual surfaces, and the existing owner-review captures. No application control, Firebase boundary, or safeguarding regression was demonstrated. The only implementation correction was test-harness plumbing: callable integration now derives the Functions emulator endpoint from the selected local Firebase config, so alternate-port verification cannot silently connect to the default port.

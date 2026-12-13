@@ -8,6 +8,97 @@ This is a synthetic-data acceptance guide for local development and Firebase sta
 
 For the owner-led design and usability review, use the dedicated [owner acceptance launcher](owner-acceptance-launcher.md), [scenario pack](owner-acceptance-scenarios.md), and [issue register](owner-acceptance-issues.md). They preserve the current baseline and do not introduce a design experiment.
 
+## Owner-reported iPhone parent acceptance — passed
+
+The owner reports that the deployed staging parent experience passed all ten categories below on an iPhone with no defects or additional observations. This result is retained as physical owner evidence and should not be repeated without a demonstrated regression or material change.
+
+| Category | Owner result |
+| --- | --- |
+| Safari sign-in | Passed |
+| Installed PWA launch | Passed |
+| Parent dashboard | Passed |
+| Family and child information | Passed |
+| Assigned forms and consent | Passed |
+| Mobile pre-check-in | Passed |
+| Digital pickup pass | Passed |
+| Community feed | Passed |
+| Notification permission request | Passed |
+| Sign-out and account switching | Passed |
+
+This report establishes successful user-visible interaction on the tested iPhone. It does not by itself prove App Check token acquisition, App Check enforcement on each protected callable, FCM delivery, physical QR scanning, physical identity verification, or staff-authorized child release. Those gates remain open in the production-readiness register.
+
+## Direct staging links and role preparation
+
+Use the staging base `https://griggskids--griggskids-abe36.us-east4.hosted.app` and the existing protected synthetic staging manifest. Never paste passwords, tokens, or raw credentials into notes or screenshots.
+
+| Test role | Direct links | Starting condition |
+| --- | --- | --- |
+| Owner / administrator | `/dashboard`, `/settings`, `/families`, `/volunteers`, `/forms`, `/reports`, `/operations`, `/migration` | Synthetic organization is configured; use an existing approved owner or administrator account. |
+| Classroom staff / teacher | `/operations`, `/classrooms`, `/pickup` | Synthetic open service has an assigned classroom, roster, and at least one eligible pre-check-in. |
+| Volunteer | `/volunteers`, `/classrooms` | Synthetic assignment is published and classroom-scoped. |
+| Parent | `/family`, `/check-in`, `/pickup`, `/community`, `/forms` | Synthetic parent is approved and has an explicitly authorized child. |
+| Restricted guardian / caregiver | `/family`, `/pickup` | Use only the existing restricted or time-limited synthetic relationship; expect narrow scope or denial. |
+| Pending or revoked member | `/onboarding`, `/sign-in` | Use the existing pending or revoked fixture; no private family or operational records should appear. |
+
+Sign out through the normal account menu before changing roles. Confirm the environment marker says `Staging`, then verify the next account cannot recover the previous account's protected page with Back, Refresh, or a stale listener.
+
+## Classroom tablet acceptance
+
+Perform this sequence with a synthetic teacher or assigned classroom staff account on the physical tablet. Use a synthetic open service and fictional children only. A short matching code or QR possession never replaces staff identity and authorization checks.
+
+| Test | Starting condition and action | Expected result |
+| --- | --- | --- |
+| Classroom roster | Open `/operations` or `/classrooms` for the assigned service/classroom. | Only the assigned service/classroom projection is visible; pre-check-in and physical presence are distinct. |
+| Physical arrival | Confirm arrival for an eligible pre-checked-in child. | Authoritative attendance changes to physically present and the roster updates. |
+| Capacity and eligibility | Attempt an eligible placement at capacity, then an ineligible classroom. | Transactional capacity/eligibility enforcement rejects the unsafe placement. |
+| Medical/allergy scope | Open the assigned operational child view. | Only the staff role's authorized operational indicators are shown; unrelated sensitive details remain hidden. |
+| Classroom transfer | Transfer an eligible present child to an available classroom. | Transfer is authorized, revision-safe, reflected in both rosters, and audited. |
+| Headcount | Submit expected/observed counts and confirm individual children where required. | Numerical headcount does not silently check children in or out; discrepancies remain visible. |
+| Discrepancy resolution | Submit a discrepancy and have an authorized administrator review it. | Required explanation/review is recorded; stale or unauthorized resolution fails closed. |
+| Emergency operation | Activate the synthetic emergency workflow and record headcounts. | Emergency attendance restrictions and unresolved subjects remain authoritative; ordinary closure is blocked when unsafe. |
+| Pickup request | Use the parent device to request pickup for a physically present child. | Staff view shows the pending request without exposing unauthorized household data. |
+| Camera and QR | Scan the full synthetic credential with the tablet camera. | Valid credential reaches staff verification; invalid, revoked, expired, replaced, or redeemed credentials fail safely. |
+| Staff release | Perform identity and authorization checks, then complete the simulated release. | Final authorization is rechecked transactionally, one immutable release is recorded, and the roster updates. |
+| Reconciliation | Review attendance, transfers, headcount, and release evidence. | Administrative reconciliation reflects the authoritative records and permits closure only when safe. |
+
+Required negative tests: unassigned classroom access; restricted guardian pickup; expired caregiver authorization; revoked, expired, or previously redeemed credentials; copied/forwarded pass; duplicate release; interrupted connectivity; and an outcome-unknown response. A copied pass must proceed through the approved receiving-adult identity procedure and may be refused. A timeout never displays release as confirmed.
+
+## Administrator acceptance
+
+Use an existing synthetic owner or administrator on a desktop browser. Do not create additional accounts or rotate credentials for this checklist.
+
+1. Open `/settings`; verify organization name, ministry details, time zone, defaults, policies, feature controls, branding, save/reload behavior, and audit history.
+2. Open `/families`; review a pending parent registration, approve only the intended synthetic household/child relationships, and verify the parent-visible result.
+3. Review guardian permissions, caregiver scope, restrictions, child fields, classroom eligibility, and archival status. Confirm sensitive changes use review workflows and do not grant authority by name or email match.
+4. Open `/classrooms` and the service administration route; verify service windows, classroom availability, capacity, and eligibility boundaries.
+5. Open `/volunteers`; publish a synthetic schedule, test assignment acceptance/rejection, request a substitute, and verify qualification, clearance, availability, and conflict enforcement.
+6. Moderate `/community`; review a pending post/media item, verify photography consent and audience scope, and test approved resource/poll controls.
+7. Open `/forms`; publish or review a synthetic form version, inspect responses, annual verification, expiration/revocation, and parent-visible status.
+8. Open `/reports`; run bounded attendance, volunteer, forms, consent, community, and export checks. Confirm permissions, date ranges, time zone, freshness, and reconciliation with source records.
+9. Open `/operations`; resolve headcounts/corrections with required review, verify unresolved discrepancies block closure, then close only after every synthetic child is safely released.
+10. Attempt restricted actions: self-promotion, final-owner removal, cross-organization access, direct client writes, parent self-approval, generic custody/caregiver approval, and closure with active supervision. Each must fail closed.
+
+## Two-device pickup acceptance
+
+Device A is the already authenticated synthetic parent iPhone. Device B is an authenticated assigned classroom-staff tablet. Start with a synthetic service, eligible child, active classroom assignment, and no restriction that would prevent the planned release.
+
+1. Device A opens `/check-in` and completes parent pre-check-in.
+2. Device B confirms physical arrival in `/operations` or `/classrooms`.
+3. Device A requests pickup and displays the digital credential in `/pickup`.
+4. Device B scans the credential, confirms the staff identity, checks the current guardian/caregiver authorization and restrictions, and completes the explicit release confirmation.
+5. Confirm both devices reflect the authoritative release and that the credential cannot be reused.
+6. Reconcile attendance and verify the release audit record without recording credential contents.
+
+Repeat separately with credential replacement, revoked guardian access, expired caregiver authorization, a copied pass, duplicate release submission, and simulated response loss. Expected outcomes are rejection or explicit outcome-unknown state until bounded status recovery confirms the result; never retry with a new operation identifier while the prior result is unknown.
+
+## Synthetic Sunday-service rehearsal
+
+Reset only the local emulator fixture with `npm run reset:local -- --confirm`; staging has no reset command. Use the existing synthetic owner, administrator, teacher/classroom staff, volunteer, parent, restricted guardian, pending member, and caregiver labels from the protected manifests.
+
+Prepare the service/classrooms and publish volunteer assignments. Approve the synthetic parent registration, confirm required forms/consent, pre-check in children from Device A, confirm arrival and classroom eligibility/capacity on Device B, perform a transfer, record and reconcile headcounts, request and verify pickup, complete authorized release, reconcile attendance, and close the service. Review the historical attendance/report output afterward.
+
+Run exception branches for restricted guardian, expired caregiver, expired/revoked/redeemed credential, copied pass identity refusal, duplicate release, full classroom, connectivity interruption/outcome unknown, and emergency headcount discrepancy. Each branch must preserve audit evidence, fail closed where authorization is not current, and leave no child silently checked out.
+
 ## Functional completion phase additions
 
 ### Functional closure evidence — 2026-12-12
