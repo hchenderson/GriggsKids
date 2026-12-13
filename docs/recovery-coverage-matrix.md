@@ -19,7 +19,17 @@ The client retains one stable idempotency key for a consequential request. `exec
 | Volunteer substitutions and scheduling | `save_volunteer_schedule_template`, `generate_volunteer_schedule`, `request_volunteer_substitute`, `accept_volunteer_substitute`, `respond_to_volunteer_assignment` | Local connected browser and callable emulator | Reminder/provider delivery remains simulated |
 | Migration rehearsal | `review_migration`, `execute_migration_rehearsal`, `rollback_migration_rehearsal` | Local connected browser and callable emulator | Real provider connection remains gated |
 
-Legacy administrative writes such as household/profile editing, community moderation, incident amendments, organization settings, and staff invitations retain server idempotency and revision checks but are not all connected to the common client recovery helper. They are not used as child-release authorization paths, and no demonstrated safety defect is recorded for this limitation. Broader adoption remains a production-readiness hardening task and should be prioritized before live activation if those writes are enabled operationally.
+Legacy administrative writes retain server idempotency and revision checks but are not all connected to the common client recovery helper. Their consequence classification is:
+
+| Legacy write family | Consequence | Current disposition | Production impact |
+| --- | --- | --- | --- |
+| Household/profile editing | Medium; can change operational family data but is not a release authorization path | Safe server retry/revision behavior exists; common client status recovery remains incomplete | Not a demonstrated child-release blocker; require clear unknown-outcome handling before live family administration |
+| Community moderation | Low to medium; can affect publication state and audience visibility | Server idempotency/revision checks remain; common client recovery is incomplete | Not a demonstrated release blocker; production use should retain audit and operator confirmation |
+| Incident amendments | High record-integrity consequence because safety history may be changed, though it cannot release a child | Server idempotency/revision checks remain; common client recovery is incomplete | Production gate until an operator can confirm the authoritative outcome after response loss |
+| Organization settings | High configuration consequence when changing check-in, pickup, or safeguarding-related settings | Server validation/idempotency/revision checks remain; common client recovery is incomplete | Production gate for consequential policy changes; do not silently retry an unknown save |
+| Staff invitations | High access-control consequence because acceptance can activate membership/roles | Recipient binding, expiry, idempotency, and revision checks remain; common client recovery is incomplete | Production gate for live staff onboarding until ambiguous outcomes have bounded operator recovery |
+
+These are hardening and acceptance gates, not demonstrated vulnerabilities. They are not used as child-release authorization paths; no new application change is justified without a concrete response-loss defect. The release remains blocked by the broader production gates already listed in the register.
 
 ## Recovery test classes
 
