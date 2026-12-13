@@ -8,6 +8,8 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const projectId = "demo-griggs-kids-integration-test";
 const organizationId = "synthetic-browser-org";
+const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+const authEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
 const admin = initializeApp({ projectId }, "synthetic-browser-tests");
 const db = getFirestore(admin);
 const auth = getAuth(admin);
@@ -20,8 +22,8 @@ let password: string;
 
 test.beforeEach(async () => {
   for (const endpoint of [
-    `http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`,
-    `http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`
+    `http://${firestoreEmulatorHost}/emulator/v1/projects/${projectId}/databases/(default)/documents`,
+    `http://${authEmulatorHost}/emulator/v1/projects/${projectId}/accounts`
   ]) {
     const response = await fetch(endpoint, { method: "DELETE" });
     if (!response.ok) throw new Error("Unable to clear the synthetic emulator project.");

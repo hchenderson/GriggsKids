@@ -1,6 +1,34 @@
 # Phase III handoff
 
+## Unified design verification checkpoint — 2026-12-13
+
+The isolated `unified-design-system` branch remains based on the functional-closure baseline. Verification compared the connected routes listed in [interface-inventory.md](interface-inventory.md) with [design-system-v0.11.md](design-system-v0.11.md), the shared shell, contextual surfaces, and the existing owner-review captures. No application control, Firebase boundary, or safeguarding regression was demonstrated. The only implementation correction was test-harness plumbing: callable integration now derives the Functions emulator endpoint from the selected local Firebase config, so alternate-port verification cannot silently connect to the default port.
+
+Evidence at this checkpoint: 52 unit tests, 41 Firestore/Storage rules tests, 47 callable emulator workflows, and 56 connected desktop/mobile browser and accessibility tests pass. Typecheck, lint, Functions build/package, and production build pass. The rules suite used an alternate local Firestore/Storage port because unrelated Java process 71941 occupies port 8080; that process was not terminated. The callable suite passed against isolated Auth/Firestore/Functions/Storage emulators on the temporary 9710–9713 mapping. Screenshots were refreshed by the browser suite; they remain synthetic local review evidence.
+
+Responsive evidence covers automated 390px mobile and 1280px desktop flows, plus owner-review captures at mobile, tablet, and desktop widths. Remaining owner review is visual/usability judgment across the requested viewport matrix, authenticated role navigation, and organization-specific branding. No merge or staging deployment was performed.
+
+Direct local review routes (connected synthetic environment): `http://localhost:3002/design-studio`, `/sign-in`, `/dashboard`, `/check-in`, `/pickup`, `/operations`, `/classrooms`, `/volunteers`, `/community`, `/forms`, `/reports`, `/settings`, and `/migration`. Authentication remains required for protected routes; no credentials are recorded here.
+
+Exact next task: owner review the unified application and refreshed screenshots, record any observation in [owner-acceptance-issues.md](owner-acceptance-issues.md), and explicitly approve or request focused corrections before merge. Keep the branch isolated and do not deploy.
+
+## Unified design system — isolated local implementation checkpoint — 2026-12-13
+
+Branch `unified-design-system` is an isolated worktree at `.worktrees/unified-design-system`, based on the verified functional-closure baseline. Commit `f6e6e24` establishes the shared hybrid design system and adds the approved Unified concept to the local design studio; checkpoint commit `4153216` adds the owner-review captures and documentation. `main`, the owner-acceptance worktree, and staging were not modified. The original Companion, Desk, and Gathering Place explorations remain available in `.worktrees/design-interactive-concepts` for comparison.
+
+The connected application now uses shared Griggs Kids tokens, primitives, shell navigation, responsive table/status semantics, and contextual surfaces: Companion for parent workflows, Desk for administration and operations, and Gathering Place for community. Existing Firebase connections, authorization, persistence, safeguarding controls, and operation-recovery boundaries are unchanged. The unified local server is running with the isolated `demo-griggs-kids-local` project and explicit emulator ports 9509–9512; the fixture loaded 179 synthetic documents and eight synthetic roles. Routes `/design-studio`, `/sign-in`, `/dashboard`, and `/community` returned HTTP 200 from port 3002.
+
+Verification at this checkpoint: typecheck, lint, and production build passed; the local Functions/Auth/Firestore/Storage emulators started successfully; no staging deployment or merge was performed. The Next build reports the existing multiple-lockfile root warning only. Owner review of authenticated role-specific screens, physical devices, App Check, and all existing production gates remains outstanding.
+
+Exact next task: owner review the unified local design at `http://localhost:3002/design-studio` and connected application at `http://localhost:3002/sign-in`, comparing the original concepts before any merge or deployment. Record visual/usability defects in the owner issue register; do not begin unrelated feature work.
+
 ## Functional closure checkpoint — 2026-12-12
+
+## Owner acceptance environment — prepared 2026-12-12
+
+The next activity is owner-led design/usability and connected synthetic acceptance review. Use [owner-acceptance-launcher.md](owner-acceptance-launcher.md) with `npm run dev:local`; it starts the same application components against the isolated `demo-griggs-kids-local` Auth, Firestore, Functions, and Storage emulators and keeps the eight synthetic-account credentials in the ignored owner-only `.local-emulator-access.local` file. The launcher links to major modules, defines the 12 repeatable scenarios, records the desktop/tablet/mobile viewport matrix, and points to the empty [owner issue register](owner-acceptance-issues.md). No proposed design concepts are present in the repository yet; the current functional UI is the only reviewable concept, so no redesign or experiment was started.
+
+Exact next task: open the printed `npm run dev:local` URL in Antigravity, verify the `Local Development · Emulator data only` indicator, and conduct owner review with synthetic accounts. Do not reset local data without warning, merge design experiments, deploy review changes, or begin another feature module before owner feedback identifies a concrete defect.
 
 Source main is `48a9910`; latest application release is `v0.10.18-functional-closure`. App Hosting rollout `build-2026-12-12-004` is terminal `READY` and its build metadata maps to commit `48a991075cf0fe4a7683605e08cd232120fd6bfb`, confirming the exact merged application is serving.
 

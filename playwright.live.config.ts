@@ -1,8 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Started only by the emulator harness. This config cannot reuse a cloud server.
-if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080" || process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099") {
-  throw new Error("Live browser tests require the isolated local Firebase emulator harness.");
+const loopbackEndpoint = (value: string | undefined) => Boolean(value && /^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(value));
+const authEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099";
+const firestoreEmulatorHost = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+const functionsEmulatorHost = process.env.FUNCTIONS_EMULATOR_HOST ?? "127.0.0.1:5001";
+const storageEmulatorHost = process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? "127.0.0.1:9199";
+if (!loopbackEndpoint(firestoreEmulatorHost) || !loopbackEndpoint(authEmulatorHost) || !loopbackEndpoint(functionsEmulatorHost) || !loopbackEndpoint(storageEmulatorHost)) {
+  throw new Error("Live browser tests require isolated loopback Firebase emulators; refusing external execution.");
 }
 
 export default defineConfig({
@@ -30,7 +35,11 @@ export default defineConfig({
       NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "",
       NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY: "",
       NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID: "synthetic-browser-org",
-      NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true"
+      NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true",
+      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: authEmulatorHost,
+      NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST: firestoreEmulatorHost,
+      NEXT_PUBLIC_FUNCTIONS_EMULATOR_HOST: functionsEmulatorHost,
+      NEXT_PUBLIC_STORAGE_EMULATOR_HOST: storageEmulatorHost
     }
   },
   projects: [

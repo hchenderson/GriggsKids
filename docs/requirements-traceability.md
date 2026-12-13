@@ -1,5 +1,17 @@
 # Requirements traceability
 
+## Unified design verification — isolated owner-acceptance checkpoint — 2026-12-13
+
+The unified branch was reviewed against the interface inventory and design-system documentation without changing the approved hybrid direction. Parent, operational, and community routes continue to use contextual surfaces over one shared component/token layer; connected backend commands, authorization, persistence, recovery, and audit behavior remain in place. No previously functional control was found to be replaced by prototype-only state during this pass.
+
+Verification evidence: 52 unit, 41 Firestore/Storage rules, 47 callable emulator workflows, and 56 connected browser/accessibility tests passed, along with typecheck, lint, Functions build/package, and production build. The callable test runner was corrected to honor the selected local Functions emulator port, and the rules suite was run on a loopback alternate port because default Firestore port 8080 is occupied by an unrelated Java process. This correction improves test isolation and does not weaken fail-closed emulator safeguards.
+
+Status remains unchanged for external acceptance requirements: normal App Check and deployed-role acceptance, physical iPhone/tablet/camera/QR and release rehearsal, FCM/email delivery, MFA/recovery, backup restoration, SR-22 provider disposition, policy approval, and production activation remain open. The branch is ready for owner design/usability acceptance, not merge or deployment.
+
+## Unified design system — isolated local checkpoint — 2026-12-13
+
+The isolated `unified-design-system` branch (`f6e6e24`) establishes shared design tokens and reusable presentation primitives across the connected application, applies Companion/Desk/Gathering Place context by authenticated route, and adds the Unified concept to the design studio. This updates presentation implementation only; it does not change authorization, persistence, safeguarding, App Check, or external-acceptance status. Local emulator and route verification passed; owner visual/usability acceptance remains open. Existing requirement rows below retain their functional status and evidence.
+
 ## Functional closure checkpoint — 2026-12-12
 
 The terminal staging rollout is `build-2026-12-12-004`, `READY`, with App Hosting build source commit `48a9910`. The functional-closure release extends reporting with bounded historical absence/first-time/returning/outreach definitions, a persisted absence threshold setting, and idempotent scheduled snapshots, and extends outcome recovery to parent-registration approval. Verification is 52 unit, 47 callable, 41 rules, and 56 browser/accessibility tests plus typecheck, lint, Functions build/package, production build, diff checks, and required CI/CodeQL. See [recovery-coverage-matrix.md](recovery-coverage-matrix.md).

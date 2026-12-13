@@ -12,7 +12,7 @@ export function EnvironmentIndicator() {
   return (
     <aside
       aria-label="Environment notice"
-      className={`relative z-40 border-b px-4 py-2 text-center text-sm font-semibold ${copy.className}`}
+      className={`gk-environment-indicator relative z-40 border-b px-4 py-2 text-center text-sm font-semibold ${copy.className}`}
       data-environment={stage in environmentCopy ? stage : "preview"}
     >
       {copy.label} · {copy.detail}

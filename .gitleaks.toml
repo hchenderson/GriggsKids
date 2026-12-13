@@ -22,3 +22,11 @@ ruleIds = ["gcp-api-key"]
 paths = ['''^apphosting\.staging\.yaml$''']
 regexTarget = "secret"
 regexes = ['''^AIzaSyBG8e425enfEuLEwx4aCPMqJa29jlsHLY8$''']
+
+[[allowlists]]
+description = "Historical owner-acceptance prose false positive; the matched phrase is guidance, not a credential"
+condition = "AND"
+ruleIds = ["generic-api-key"]
+paths = ['''^docs/owner-acceptance-scenarios\.md$''']
+regexTarget = "match"
+regexes = ['''access tokens, medical/''']

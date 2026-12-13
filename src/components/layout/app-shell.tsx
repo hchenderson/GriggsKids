@@ -114,9 +114,9 @@ function NavLinks({ onNavigate, permissions, features }: { onNavigate?: () => vo
             <Link
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition",
+                "gk-nav-link flex min-h-11 items-center gap-3 px-3.5 text-sm font-semibold transition",
                 active
-                  ? "bg-ocean-50 text-ocean-700"
+                  ? ""
                   : "text-slate-600 hover:bg-slate-50 hover:text-ink"
               )}
               href={item.href}
@@ -168,8 +168,8 @@ function SidebarContent({ onNavigate, permissions, features, branding, logoUrl }
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const connected = isFirebaseConfigured();
-  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms", "/reports", "/migration"];
-  const unfinished = connected && !liveRoutes.includes(pathname);
+  const liveRoutes = ["/check-in", "/pickup", "/classrooms", "/families", "/family", "/families/registrations", "/families/changes", "/operations", "/classrooms/assistance", "/classrooms/incidents", "/emergency", "/attendance/corrections", "/calendar", "/settings", "/volunteers", "/community", "/forms", "/reports", "/migration", "/design-studio"];
+  const unfinished = connected && !liveRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Set<Permission> | null>(connected ? null : new Set<Permission>());
@@ -246,6 +246,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const currentFeature = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))?.feature;
   const featureDisabled = connected && currentFeature !== undefined && !features[currentFeature];
+  const parentSurface = permissions?.has("attendance.precheck") && !permissions.has("attendance.read") && !permissions.has("organization.settings.manage");
+  const designSurface = pathname === "/community" || pathname.startsWith("/community/")
+    ? "gathering"
+    : parentSurface || ["/family", "/check-in", "/pickup"].some((route) => pathname === route || pathname.startsWith(`${route}/`))
+      ? "companion"
+      : "desk";
 
   async function endSession() {
     setSessionError(null);
@@ -262,13 +268,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" style={{ backgroundColor: branding.surfaceColor, "--brand-primary": branding.primaryColor, "--brand-accent": branding.accentColor, "--brand-surface": branding.surfaceColor } as CSSProperties}>
-      <aside aria-label="Ministry navigation" className="sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
+    <div className="gk-app-shell min-h-dvh bg-canvas text-ink lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]" data-design-surface={designSurface} style={{ backgroundColor: branding.surfaceColor, "--brand-primary": branding.primaryColor, "--brand-accent": branding.accentColor, "--brand-surface": branding.surfaceColor } as CSSProperties}>
+      <aside aria-label="Ministry navigation" className="gk-sidebar sticky top-0 z-30 hidden h-dvh w-64 flex-col overflow-y-auto border-r border-slate-200 bg-white px-4 py-5 lg:flex">
         <SidebarContent branding={branding} features={features} logoUrl={logoUrl} permissions={permissions} />
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="gk-topbar sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <Dialog.Root onOpenChange={setMobileOpen} open={mobileOpen}>
               <Dialog.Trigger asChild>
@@ -358,7 +364,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         <main
           id="main-content"
-          className="mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
+          className="gk-main mx-auto w-full max-w-[1500px] p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-8"
         >
           {sessionError ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{sessionError}</p> : null}
           {featureDisabled ? (
@@ -380,7 +386,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Quick actions"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
+        className="gk-bottom-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-4 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-soft backdrop-blur lg:hidden"
       >
         {navigation.filter((item) => (!item.feature || features[item.feature]) && canSeeItem(item, permissions)).slice(0, 4).map((item) => {
           const active = isNavigationItemActive(pathname, item.href);
@@ -388,10 +394,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           return (
             <Link
               aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition",
+                className={cn(
+                "gk-nav-link flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition",
                 active
-                  ? "bg-ocean-50 text-ocean-700"
+                  ? ""
                   : "text-slate-600 hover:bg-slate-50 hover:text-ink"
               )}
               href={item.href}

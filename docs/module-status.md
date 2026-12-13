@@ -1,5 +1,21 @@
 # Module status
 
+## Unified design verification — owner-acceptance checkpoint — 2026-12-13
+
+Coverage review found no demonstrated legacy-style route, disconnected connected-control regression, or authorization-boundary change in the unified application. The contextual mapping remains Companion for parent/family/check-in/pickup, Desk for administration/operations/classroom/volunteer/reporting, and Gathering Place for community. Shared tokens and primitives continue to provide navigation, status semantics, loading/error/empty states, responsive tables, environment identity, and focus treatment.
+
+Verification is green for 52 unit, 41 rules, 47 callable emulator, and 56 connected browser/accessibility tests, plus typecheck, lint, Functions packaging, and production build. The callable test runner now follows alternate emulator Functions ports from the selected local Firebase config; this is a verification reliability fix, not a change to application authorization. One unrelated process remains on default port 8080, so the rules evidence used an isolated alternate port.
+
+Owner-review limitations remain explicit: protected connected routes require normal synthetic authentication; full role-by-role browser review is local evidence only; App Check, deployed role acceptance, physical devices, camera/QR, FCM, printer, MFA/recovery, backup restoration, and production activation remain external gates. No new product functionality was introduced in this verification slice.
+
+## Unified design system — isolated local checkpoint — 2026-12-13
+
+The `unified-design-system` branch applies one shared token and component layer across the connected application. Parent/family/check-in/pickup routes use the Ministry Companion surface, administrative and operational routes use Ministry Desk, and community routes use Gathering Place. Shared buttons, cards, badges, page headers, logo/auth frames, navigation, tables, status semantics, environment indicators, focus treatment, and responsive shell behavior now consume the unified tokens. The design studio includes a fourth `Unified Griggs Kids` concept while preserving all three approved references.
+
+Local verification: the isolated `demo-griggs-kids-local` emulators started on Auth 9509, Firestore 9510, Functions 9511, and Storage 9512; 179 synthetic documents and eight role accounts loaded; `/design-studio`, `/sign-in`, `/dashboard`, and `/community` returned HTTP 200 on port 3002. Typecheck, lint, and production build passed. This is a local design implementation checkpoint only: no merge, staging deployment, physical-device, App Check, or authenticated deployed-role acceptance is claimed.
+
+Remaining design work is owner review and focused usability correction after feedback. Backend functionality and safeguarding boundaries remain inherited from the functional-closure baseline and were not replaced by prototype state.
+
 ## Functional closure — verified release — 2026-12-12
 
 The historical reporting gap is now implemented in source: selected-period reports distinguish explicit `no_show` records from cancelled services, ineligibility, and missing records; organization policy controls the repeated-absence threshold; first-time and returning households use earliest bounded attendance; classroom assignment history and incident follow-up/notification aggregates are included without child-level exports. The existing maintenance schedule writes a bounded, idempotent six-hour `reportingAggregates/current` snapshot and the report UI exposes fresh/stale/not-scheduled status.
