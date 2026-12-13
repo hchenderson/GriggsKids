@@ -1,5 +1,9 @@
 # Griggs Kids acceptance testing
 
+## v0.11.0 owner acceptance checkpoint — 2026-12-13
+
+The approved unified design is deployed to staging at the URL below from rollout `build-2026-12-13-001` / serving revision `griggskids-build-2026-12-13-001`. Use the existing role-by-role procedure, synthetic Sunday rehearsal, and physical-gate table; do not infer authenticated role/App Check acceptance from the deployment. Record only sanitized evidence in [owner-acceptance-issues.md](owner-acceptance-issues.md). The consolidated production gate register is [production-readiness-register.md](production-readiness-register.md).
+
 This is a synthetic-data acceptance guide for local development and Firebase staging. It is not approval for live ministry use. Never enter a real child, household, custody, medical, photo, or contact record.
 
 For the owner-led design and usability review, use the dedicated [owner acceptance launcher](owner-acceptance-launcher.md), [scenario pack](owner-acceptance-scenarios.md), and [issue register](owner-acceptance-issues.md). They preserve the current baseline and do not introduce a design experiment.

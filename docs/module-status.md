@@ -1,5 +1,11 @@
 # Module status
 
+## v0.11.0 unified design — merged release checkpoint — 2026-12-13
+
+The approved hybrid design system is merged to `main` as `5b29a014` and tagged `v0.11.0-unified-design-system`. Companion, Desk, and Gathering Place are contextual surfaces over shared tokens and primitives; functional controls, Firebase persistence, authorization, safeguarding, and recovery boundaries remain connected. Dynamic emulator endpoint propagation and dark-surface accessibility corrections were verified locally and in CI.
+
+Evidence: 52 unit, 41 rules, 47 callable, 56 connected browser/accessibility, and 8 live emulator browser tests passed; typecheck, lint, Functions packaging, production build, CodeQL, source/secret scan, and required CI passed. Staging rollout `build-2026-12-13-001` is terminal `SUCCEEDED` from the exact commit and serves as Cloud Run revision `griggskids-build-2026-12-13-001` at 100% traffic. Owner deployed-role/App Check, physical-device, MFA/recovery, backup, SR-22, policy, and production gates remain open.
+
 ## Unified design verification — owner-acceptance checkpoint — 2026-12-13
 
 Coverage review found no demonstrated legacy-style route, disconnected connected-control regression, or authorization-boundary change in the unified application. The contextual mapping remains Companion for parent/family/check-in/pickup, Desk for administration/operations/classroom/volunteer/reporting, and Gathering Place for community. Shared tokens and primitives continue to provide navigation, status semantics, loading/error/empty states, responsive tables, environment identity, and focus treatment.
