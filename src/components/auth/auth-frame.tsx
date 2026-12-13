@@ -15,8 +15,8 @@ export function AuthFrame({
   wide?: boolean;
 }) {
   return (
-    <main className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(30rem,0.9fr)]" id="main-content">
-      <section className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <main className="gk-auth-frame grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(30rem,0.9fr)]" id="main-content">
+      <section className="gk-auth-editorial relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -left-24 top-1/3 size-96 rounded-full bg-ocean-500/20" />
         <div className="absolute -right-24 -top-24 size-80 rounded-full bg-coral-500/20" />
         <Link className="relative flex items-center gap-3" href="/dashboard">
@@ -34,7 +34,7 @@ export function AuthFrame({
         </div>
         <p className="relative text-sm text-slate-400">Authorized ministry use only</p>
       </section>
-      <section className="flex items-center justify-center bg-canvas px-4 py-10 sm:px-8">
+      <section className="gk-auth-panel flex items-center justify-center bg-canvas px-4 py-10 sm:px-8">
         <div className={wide ? "w-full max-w-3xl" : "w-full max-w-md"}>
           <Link className="mb-10 flex items-center gap-3 lg:hidden" href="/dashboard">
             <LogoMark />

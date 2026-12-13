@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { DesignStudio, type ConceptId, type ScreenId } from "@/components/design-studio/design-studio";
 
-const designConceptIds = ["baseline", "companion", "desk", "gathering"] as const;
+const designConceptIds = ["baseline", "companion", "desk", "gathering", "unified"] as const;
 const designScreenIds = ["admin-dashboard", "parent-dashboard", "check-in", "pickup", "roster", "family", "volunteers", "community", "reports"] as const;
 
 export const dynamicParams = false;

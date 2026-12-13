@@ -1,6 +1,10 @@
 # Griggs Kids interface inventory
 
-Checkpoint: local functional-closure review, 2026-12-12. All records used for review are synthetic. Start the connected environment with `npm run dev:local` and inspect it in Antigravity at the printed local URL.
+Checkpoint: local functional-closure review, 2026-12-12; unified design implementation checkpoint follows on `unified-design-system`. All records used for review are synthetic. Start the connected environment with `npm run dev:local` and inspect it at the printed local URL.
+
+## Unified design context
+
+The authenticated application now uses one shared component and token system. `companion` is applied to parent-facing family, check-in, and pickup surfaces; `desk` to operational and administrative surfaces; and `gathering` to community surfaces. The original routes and backend boundaries below remain unchanged.
 
 ## Routes and role surfaces
 

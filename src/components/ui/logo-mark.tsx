@@ -6,7 +6,7 @@ export function LogoMark({ className, primaryColor = "#15263B", accentColor = "#
     <span
       aria-hidden="true"
       className={cn(
-        "relative grid size-11 place-items-center overflow-hidden rounded-2xl bg-ink text-sm font-black tracking-tight text-white",
+        "gk-logo relative grid size-11 place-items-center overflow-hidden rounded-2xl bg-ink text-sm font-black tracking-tight text-white",
         className
       )}
       style={{ backgroundColor: primaryColor }}
