@@ -116,12 +116,19 @@ textarea {
     border-color: color-mix(in srgb, var(--gk-border) 90%, transparent);
   }
 
-  .gk-app-shell h1,
+  :where(.gk-app-shell h1,
   .gk-app-shell h2,
   .gk-app-shell h3,
-  .gk-app-shell h4 {
+  .gk-app-shell h4) {
     color: var(--gk-context-ink, var(--gk-ink));
     letter-spacing: -0.025em;
+  }
+
+  .gk-app-shell .bg-ink h1,
+  .gk-app-shell .bg-ink h2,
+  .gk-app-shell .bg-ink h3,
+  .gk-app-shell .bg-ink h4 {
+    color: #fff;
   }
 
   .gk-app-shell[data-design-surface="gathering"] h1,
