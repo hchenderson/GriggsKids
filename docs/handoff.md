@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Synthetic staging App Check harness — local checkpoint
+
+A local-only headed-browser harness is available at `scripts/staging-app-check-acceptance.mjs` with the command `npm run verify:staging-app-check`. It is fixed to project `griggskids-abe36`, region `us-central1`, and the read-only `getReportingContext` callable. It requires explicit synthetic-staging confirmation, rejects emulator environments, uses manual browser authentication, and never captures or prints credentials, ID tokens, App Check tokens, request bodies, or raw logs.
+
+The harness runs a valid client-SDK report call, then two authenticated negative cases by removing or replacing only the App Check header at the browser network boundary. It checks authenticated-session continuity, generic callable rejection, zero allowlisted business-mutation requests, and sanitized Cloud Logging classifications from the official `callable-request-verification` filter. It reports `app_check_validated` or `app_check_rejection_verified` only when matching `VALID`, `MISSING`, or `INVALID` evidence is available; otherwise it leaves the result explicitly pending or inconclusive.
+
+Focused harness tests: 6 passed. The owner command and safe Storage procedure are documented in [staging-app-check-harness.md](staging-app-check-harness.md). No App Check bypass, IAM change, credential rotation, push, merge, or deployment was performed.
+
 ## v0.11.0 unified design release — merged staging checkpoint — 2026-12-13
 
 PR #74 merged through protected `main` as application commit `5b29a01494cffa9584c7a6f1c654ee97869150f1` and was tagged `v0.11.0-unified-design-system`. The approved hybrid design is now in the connected application: Companion family workflows, Desk administration/operations, and Gathering Place community surfaces share one token/component system. The merge also retains fail-closed dynamic emulator-port handling and live-browser endpoint propagation.

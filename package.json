@@ -18,6 +18,7 @@
     "reset:local": "node scripts/reset-local-emulator.mjs",
     "inspect:auth-safe": "node scripts/safe-auth-inspection.mjs",
     "inspect:account-metadata-safe": "node scripts/safe-account-metadata.mjs",
+    "verify:staging-app-check": "node scripts/staging-app-check-acceptance.mjs",
     "preflight:staging-rotation": "node scripts/preflight-staging-rotation.mjs",
     "rotate:staging-test-credentials": "node scripts/rotate-staging-test-credentials.mjs",
     "recover:staging-test-credentials": "node scripts/recover-staging-test-credentials.mjs",
