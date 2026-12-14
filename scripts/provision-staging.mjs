@@ -8,6 +8,8 @@ import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { createStagingOperator } from './staging-operator.mjs';
 import { accounts, buildStagingFixture, organizationId, planStagingAccounts, seedVersion, stagingProject, validateStagingTarget } from './staging-fixtures.mjs';
+import { assertCredentialHandlingEnvironment, serializeSafeOutput } from './safe-output.mjs';
+import { safeDiagnosticFailure } from './diagnostic-safety.mjs';
 
 async function main() {
 const args = process.argv.slice(2);
@@ -15,11 +17,12 @@ const apply = args.includes('--apply');
 const project = args.find(arg => arg.startsWith('--project='))?.slice('--project='.length);
 assert(args.every(arg => arg === '--apply' || arg === `--project=${stagingProject}`), 'Unknown or unauthorized argument');
 validateStagingTarget(project);
+if (apply) assertCredentialHandlingEnvironment();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const accessPath = resolve(root, 'staging-access.local');
 
 if (!apply) {
-  console.log(JSON.stringify({ mode: 'dry-run', project, organizationId, documents: buildStagingFixture().length,
+  console.log(serializeSafeOutput({ mode: 'dry-run', project, organizationId, documents: buildStagingFixture().length,
     accounts: accounts.map(({ label, email }) => ({ label, email })), passwordDestination: accessPath,
     warnings: ['Synthetic only. No external communications.', 'Existing records are never overwritten.',
       'Synthetic verified-email accounts do not test email delivery. Pending has no membership.'] }, null, 2));
@@ -88,7 +91,7 @@ if (!apply) {
       if (accountsToCreate.some(missing => missing.uid === account.uid)) await auth.createUser({ uid: account.uid, email: account.email,
         password: account.password, emailVerified: true, disabled: false, displayName: `SYNTHETIC ${account.label}` });
     }
-    console.log(JSON.stringify({ project, organizationId, status: 'synthetic fixture provisioned',
+    console.log(serializeSafeOutput({ project, organizationId, status: 'synthetic fixture provisioned',
       accounts: accounts.length, credentialFile: accessPath, mode: '0600', secretsPrinted: false,
       externalMessagesSent: 0, addedVolunteerFixtureDocuments: missingAdditiveDocs.filter(({ document }) => /\/volunteers\/|\/volunteerScheduleTemplates\/|\/volunteerAssignments\//.test(document.path)).length,
       addedCommunityFixtureDocuments: missingAdditiveDocs.filter(({ document }) => /\/communityPosts\//.test(document.path)).length,
@@ -99,7 +102,6 @@ if (!apply) {
 
 main().catch(error => {
   // SDK error causes can contain authenticated HTTP request headers. Never dump them.
-  console.error(JSON.stringify({ status: 'provisioning stopped', code: String(error.code ?? 'unknown'),
-    message: 'Inspect the scoped credentials, permissions and fixture preconditions. No credential values are logged.' }));
+  console.error(serializeSafeOutput(safeDiagnosticFailure('provisioning stopped', error)));
   process.exitCode = 1;
 });

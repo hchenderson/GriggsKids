@@ -8,6 +8,7 @@ const config = [
   {
     ignores: [
       ".next/**",
+      ".worktrees/**",
       "next-env.d.ts",
       "node_modules/**",
       "functions/lib/**",
