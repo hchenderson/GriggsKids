@@ -3,6 +3,7 @@ import {
   CONFIRMATION,
   STAGING_PROJECT,
   classifyCallableResult,
+  chromeLaunchArguments,
   parseArguments,
   readSanitizedVerificationLogs,
   sanitizeVerificationLogs,
@@ -20,6 +21,8 @@ describe("staging App Check harness guardrails", () => {
     expect(parseArguments(["--mode=missing", "--browser=chromium", `--confirm=${CONFIRMATION}`])).toMatchObject({ mode: "missing", browser: "chromium" });
     expect(() => parseArguments(["--mode=release"])).toThrow();
     expect(() => parseArguments(["--browser=webkit"])).toThrow();
+    expect(parseArguments(["--cdp-port=50678", `--confirm=${CONFIRMATION}`]).cdpPort).toBe(50678);
+    expect(() => parseArguments(["--cdp-port=80"])).toThrow();
   });
 
   it("classifies a valid authenticated callable without exposing attestation material", () => {
@@ -43,5 +46,17 @@ describe("staging App Check harness guardrails", () => {
 
   it("never consults global gcloud state for telemetry", () => {
     expect(readSanitizedVerificationLogs("2026-12-14T00:00:00Z", "2026-12-14T00:01:00Z", {}).reason).toBe("APP_CHECK_CONFIGURATION_REQUIRED");
+  });
+
+  it("launches an isolated visible Chrome profile for manual sign-in", () => {
+    const args = chromeLaunchArguments({ port: 43210, userDataDir: "/tmp/griggs-app-check" });
+    expect(args).toEqual(expect.arrayContaining([
+      "--remote-debugging-port=43210",
+      "--no-first-run",
+      "--new-window",
+      "--start-maximized",
+      "https://griggskids--griggskids-abe36.us-east4.hosted.app/sign-in"
+    ]));
+    expect(args.some(argument => argument === "--no-startup-window")).toBe(false);
   });
 });

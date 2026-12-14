@@ -1,6 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
 export const STAGING_PROJECT = "griggskids-abe36";
@@ -25,18 +29,22 @@ function errorWithCode(message, code) {
 }
 
 export function parseArguments(argv) {
-  const options = { mode: "all", browser: "chrome", confirm: process.env.STAGING_APP_CHECK_CONFIRM ?? "" };
+  const options = { mode: "all", browser: "chrome", cdpPort: null, confirm: process.env.STAGING_APP_CHECK_CONFIRM ?? "" };
   for (const argument of argv) {
     if (argument.startsWith("--mode=")) options.mode = argument.slice("--mode=".length);
     else if (argument.startsWith("--browser=")) options.browser = argument.slice("--browser=".length);
+    else if (argument.startsWith("--cdp-port=")) options.cdpPort = Number(argument.slice("--cdp-port=".length));
     else if (argument.startsWith("--confirm=")) options.confirm = argument.slice("--confirm=".length);
-    else throw errorWithCode("Only --mode, --browser, and --confirm are supported.", "APP_CHECK_ARGUMENT_INVALID");
+    else throw errorWithCode("Only --mode, --browser, --cdp-port, and --confirm are supported.", "APP_CHECK_ARGUMENT_INVALID");
   }
   if (!["all", "valid", "missing", "invalid"].includes(options.mode)) {
     throw errorWithCode("The App Check test mode is not allowlisted.", "APP_CHECK_MODE_INVALID");
   }
   if (!["chrome", "chromium"].includes(options.browser)) {
     throw errorWithCode("The browser is not allowlisted.", "APP_CHECK_BROWSER_INVALID");
+  }
+  if (options.cdpPort !== null && (!Number.isInteger(options.cdpPort) || options.cdpPort < 1024 || options.cdpPort > 65535)) {
+    throw errorWithCode("The CDP port is invalid.", "APP_CHECK_CDP_PORT_INVALID");
   }
   return options;
 }
@@ -163,13 +171,67 @@ async function waitForOwnerSignIn(page) {
   await page.waitForURL(url => url.hostname === new URL(STAGING_URL).hostname && url.pathname !== "/sign-in", { timeout: 120_000 });
 }
 
+async function reserveLocalPort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : null;
+  await new Promise(resolve => server.close(resolve));
+  if (!port) throw errorWithCode("Unable to allocate a local browser control port.", "APP_CHECK_BROWSER_PORT_UNAVAILABLE");
+  return port;
+}
+
+export function chromeLaunchArguments({ port, userDataDir }) {
+  return [
+    `--user-data-dir=${userDataDir}`,
+    `--remote-debugging-port=${port}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-sync",
+    "--disable-extensions",
+    "--disable-component-update",
+    "--disable-popup-blocking",
+    "--start-maximized",
+    "--new-window",
+    `${STAGING_URL}/sign-in`
+  ];
+}
+
+async function launchVisibleChrome() {
+  const port = await reserveLocalPort();
+  const userDataDir = await mkdtemp(join(tmpdir(), "griggs-app-check-chrome-"));
+  const executable = "/Applications/Google Chrome.app";
+  const chromeProcess = spawn("/usr/bin/open", ["-na", executable, "--args", ...chromeLaunchArguments({ port, userDataDir })], {
+    stdio: ["ignore", "ignore", "ignore"]
+  });
+  const deadline = Date.now() + 20_000;
+  let browser;
+  while (Date.now() < deadline) {
+    try {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+      break;
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+  if (!browser) {
+    chromeProcess.kill("SIGTERM");
+    await rm(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 250 });
+    throw errorWithCode("Visible Chrome did not expose its local control endpoint.", "APP_CHECK_BROWSER_START_FAILED");
+  }
+  return { browser, chromeProcess, userDataDir };
+}
+
 async function assertAuthenticatedReports(page) {
   await page.goto(`${STAGING_URL}/reports`, { waitUntil: "domcontentloaded" });
   await page.getByText("SYNTHETIC Griggs Kids reporting", { exact: false }).waitFor({ state: "visible", timeout: 45_000 });
   return await page.getByRole("button", { name: /Your account menu/i }).isVisible().catch(() => false);
 }
 
-async function runMode(page, mode, gcloudEnv) {
+export async function runMode(page, mode, gcloudEnv) {
   const requestRecords = [];
   const mutationRequests = [];
   const requestListener = request => {
@@ -212,12 +274,24 @@ async function runMode(page, mode, gcloudEnv) {
 
 export async function runStagingAcceptance(options, env = process.env) {
   validateStagingExecution(env, options);
-  const browser = await chromium.launch({ headless: false, ...(options.browser === "chrome" ? { channel: "chrome" } : {}) });
-  const context = await browser.newContext();
-  const page = await context.newPage();
+  const attached = options.cdpPort !== null;
+  const launched = attached ? { browser: await chromium.connectOverCDP(`http://127.0.0.1:${options.cdpPort}`), chromeProcess: null, userDataDir: null } : await launchVisibleChrome();
+  const { browser } = launched;
+  const context = browser.contexts()[0];
+  const page = context.pages()[0] ?? await context.newPage();
   try {
-    await page.goto(`${STAGING_URL}/sign-in`, { waitUntil: "domcontentloaded" });
-    await waitForOwnerSignIn(page);
+    if (!attached) {
+      await page.goto(`${STAGING_URL}/sign-in`, { waitUntil: "domcontentloaded" });
+      await page.bringToFront();
+      try {
+        const cdp = await context.newCDPSession(page);
+        const { windowId } = await cdp.send("Browser.getWindowForTarget");
+        await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+      } catch {
+        // Window management is best-effort; the harness remains safe if the host disallows it.
+      }
+      await waitForOwnerSignIn(page);
+    }
     if (!await assertAuthenticatedReports(page)) {
       throw errorWithCode("The synthetic authenticated session was not visible on the report page.", "APP_CHECK_AUTH_SESSION_UNAVAILABLE");
     }
@@ -234,8 +308,15 @@ export async function runStagingAcceptance(options, env = process.env) {
       results
     };
   } finally {
-    await context.close();
-    await browser.close();
+    if (!attached) {
+      await browser.close().catch(() => undefined);
+      launched.chromeProcess.kill("SIGTERM");
+      await new Promise(resolve => setTimeout(resolve, 500));
+      await rm(launched.userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 250 });
+    } else {
+      // Detach from an owner-controlled browser without closing that browser.
+      browser._connection?.close?.();
+    }
   }
 }
 

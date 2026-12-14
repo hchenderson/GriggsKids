@@ -16,6 +16,16 @@ GRIGGS_GCLOUD_CONFIGURATION=griggskids-rotation \
 npm run verify:staging-app-check -- --mode=all --browser=chrome
 ```
 
+If the Terminal session is interrupted after the owner has signed in, reconnect only to the still-running harness Chrome instance using its owner-observed localhost CDP port:
+
+```sh
+STAGING_APP_CHECK_CONFIRM=I_UNDERSTAND_SYNTHETIC_STAGING_ONLY \
+GRIGGS_GCLOUD_CONFIGURATION=griggskids-rotation \
+npm run verify:staging-app-check -- --mode=all --browser=chrome --cdp-port=<LOCAL_HARNESS_PORT>
+```
+
+The attach form accepts only a numeric localhost port, leaves the owner-controlled browser open, and never reads browser credentials or token material. Use it only for the isolated browser launched by the harness, not for a normal personal Chrome session.
+
 If the owner intentionally omits `GRIGGS_GCLOUD_CONFIGURATION`, browser verification still runs but the harness reports telemetry as unavailable; it never consults global gcloud state or falls back to an unbounded credential or token diagnostic. The harness always rejects emulator environment variables, alternate projects, and non-allowlisted modes.
 
 1. A normal Chrome window opens at the fixed staging sign-in page.
