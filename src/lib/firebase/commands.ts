@@ -301,9 +301,9 @@ export async function updateStaffMembershipCommand(input: UpdateStaffMembershipI
   return (await httpsCallable<UpdateStaffMembershipInput, { targetUserId: string; permissionVersion: number; status: string; alreadySaved: boolean }>(functions, "updateStaffMembership")(input)).data;
 }
 
-export async function createStaffInvitationCommand(input: CreateStaffInvitationInput): Promise<{ invitationId: string; invitationToken: string; expiresAt: string; alreadyCreated: boolean }> {
+export async function createStaffInvitationCommand(input: CreateStaffInvitationInput): Promise<{ invitationId: string; invitationToken?: string; expiresAt: string; alreadyCreated: boolean; tokenAvailable?: boolean }> {
   const { functions } = getFirebaseServices();
-  return (await httpsCallable<CreateStaffInvitationInput, { invitationId: string; invitationToken: string; expiresAt: string; alreadyCreated: boolean }>(functions, "createStaffInvitation")(input)).data;
+  return (await httpsCallable<CreateStaffInvitationInput, { invitationId: string; invitationToken?: string; expiresAt: string; alreadyCreated: boolean; tokenAvailable?: boolean }>(functions, "createStaffInvitation")(input)).data;
 }
 
 export async function cancelStaffInvitationCommand(input: { organizationId: string; invitationId: string; idempotencyKey: string }): Promise<{ invitationId: string; status: string; alreadyCancelled: boolean }> {

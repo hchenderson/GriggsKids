@@ -229,11 +229,14 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
   const secret = randomBytes(32).toString("base64url");
   const encodedOrganizationId = Buffer.from(input.organizationId, "utf8").toString("base64url");
   const invitationToken = `${encodedOrganizationId}.${invitationRef.id}.${secret}`;
-  const result = { invitationId: invitationRef.id, invitationToken, expiresAt: expiresAt.toISOString(), alreadyCreated: false };
+  const result = { invitationId: invitationRef.id, expiresAt: expiresAt.toISOString(), alreadyCreated: false, tokenAvailable: false };
   return db.runTransaction(async (transaction) => {
     const issuer = await requireActiveMembership(transaction, organizationRef.collection("members").doc(request.auth!.uid), "organization.members.manage");
     const existingOperation = await transaction.get(operationRef);
-    if (existingOperation.exists) { assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash }); return existingOperation.get("result") as Record<string, unknown>; }
+    if (existingOperation.exists) {
+      assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash });
+      return { ...(existingOperation.get("result") as Record<string, unknown>), alreadyCreated: true };
+    }
     const classroomSnapshots = await Promise.all(input.assignedClassroomIds.map((classroomId) => transaction.get(organizationRef.collection("classrooms").doc(classroomId))));
     if (classroomSnapshots.some((snapshot) => !snapshot.exists || snapshot.get("status") !== "active")) throw new HttpsError("failed-precondition", "Every assigned classroom must be active.");
     transaction.create(invitationRef, {
@@ -260,7 +263,7 @@ export const createStaffInvitation = onCall(callableOptions, async (request) => 
       targetId: invitationRef.id,
       createdAt: FieldValue.serverTimestamp()
     });
-    return result;
+    return { ...result, invitationToken };
   });
 });
 
@@ -281,6 +284,7 @@ export const cancelStaffInvitation = onCall(callableOptions, async (request) => 
     if (!invitation.exists || invitation.get("status") !== "pending") throw new HttpsError("failed-precondition", "This invitation is no longer pending.");
     const result = { invitationId: input.invitationId, status: "cancelled", alreadyCancelled: false };
     transaction.update(invitationRef, { status: "cancelled", cancelledAt: FieldValue.serverTimestamp(), cancelledBy: request.auth!.uid });
+    transaction.delete(invitationRef.collection("private").doc("secret"));
     transaction.create(operationRef, { organizationId: input.organizationId, command, requestHash: hash, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
     transaction.create(organizationRef.collection("auditLogs").doc(`invitation-cancel-${input.idempotencyKey}`), { organizationId: input.organizationId, category: "organization_membership", action: "staff_invitation_cancelled", actorId: request.auth!.uid, targetType: "staff_invitation", targetId: input.invitationId, createdAt: FieldValue.serverTimestamp() });
     return result;
@@ -331,7 +335,8 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
     const expiresAt = invitationSnapshot.get("expiresAt") as Timestamp | undefined;
     if (!expiresAt || expiresAt.toMillis() <= Date.now()) {
       transaction.update(invitationRef, { status: "expired", expiredAt: FieldValue.serverTimestamp() });
-      throw new HttpsError("failed-precondition", "This invitation has expired.");
+      transaction.delete(invitationSecretRef);
+      return { expired: true as const };
     }
     if (!invitationSecretSnapshot.exists || invitationSecretSnapshot.get("tokenHash") !== hashToken(secret) || invitationSnapshot.get("intendedEmail") !== email) {
       throw new HttpsError("permission-denied", "This invitation cannot be accepted by the signed-in account.");
@@ -360,6 +365,7 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
     };
     transaction.set(memberRef, membership, { merge: true });
     transaction.update(invitationRef, { status: "accepted", acceptedAt: FieldValue.serverTimestamp(), acceptedBy: request.auth!.uid });
+    transaction.delete(invitationSecretRef);
     transaction.create(organizationRef.collection("auditLogs").doc(`invitation-accept-${idempotencyKey ?? invitationId}`), {
       organizationId,
       category: "organization_membership",
@@ -371,6 +377,9 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
     });
     const result = { organizationId, status: "active" as const, alreadyAccepted: false };
     if (operationRef && hash) transaction.create(operationRef, { organizationId, command, requestHash: hash, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    return result;
+  }).then((result) => {
+    if ("expired" in result && result.expired) throw new HttpsError("failed-precondition", "This invitation has expired.");
     return result;
   });
 });

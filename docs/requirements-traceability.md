@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Phase VI software closure — 2026-12-15
+
+SR-20’s independently actionable software portion is addressed on `fix/sr20-invitation-retention`: invitation operation records no longer retain raw one-time tokens, accepted/cancelled/expired invitations remove token hashes, replays expose only sanitized state, and GitHub Actions dependencies are pinned to reviewed immutable SHAs. Local verification is complete; protected CI and independent review remain required. No production or external-delivery status is changed by this slice.
+
 ## v0.11.0 unified design — merged checkpoint — 2026-12-13
 
 The owner-approved unified design is implemented in the connected application and merged as `5b29a014` / `v0.11.0-unified-design-system`. This is a presentation and verification milestone: it does not close any requirement that still needs deployed App Check, role acceptance, physical testing, provider/operator action, policy approval, or production authorization. The live-browser harness now follows selected loopback emulator ports; all required CI checks passed.

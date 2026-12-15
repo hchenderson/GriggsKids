@@ -240,6 +240,10 @@ export function OrganizationAdministration() {
       });
       if (outcome.status === "unknown") { setMessage("The invitation outcome is unknown. Verify the invitation list before retrying; no new token was displayed."); return; }
       if (outcome.status === "rejected") throw outcome.error;
+      if (!outcome.value.invitationToken) {
+        setMessage("The invitation already exists, but its one-time token is no longer available. Cancel it and create a new invitation through the approved private channel.");
+        return;
+      }
       setInvitationToken(outcome.value.invitationToken); setMessage("Invitation created. Share the token only through an approved private channel.");
     }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Invitation could not be created."); }

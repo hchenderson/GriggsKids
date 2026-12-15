@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Phase VI software closure checkpoint — 2026-12-15
+
+Branch `fix/sr20-invitation-retention` is based on the public-safe merged baseline after Phase V. It contains a narrow SR-20 correction: the original staff-invitation response is the only path that receives the one-time token; the idempotency record and replay/status path contain only sanitized invitation metadata. Accepted, cancelled, and expired invitations delete their private token-hash document. The connected interface does not auto-retry or display a missing token and directs an administrator to cancel and reissue through the approved private channel.
+
+The same branch pins the existing checkout, setup-node, setup-java, upload-artifact, and CodeQL actions to reviewed immutable commit SHAs without changing workflow triggers or permissions. Local evidence is 81 unit tests, 47 callable emulator workflows on isolated loopback ports, typecheck, lint, and Functions packaging. A default-port integration attempt was stopped before execution because an existing Firestore emulator occupied 8080; the existing process was not terminated. The isolated-port rerun passed 47/47.
+
+No application merge or deployment was performed for this slice. Exact next task: review the focused PR and its required CI/security checks; after owner approval, merge if checks remain green. App Check telemetry correlation, deployed role acceptance, physical pickup, FCM, MFA/recovery, backup restoration, policy approval, and the original SR-22 provider disposition remain open.
+
 ## Phase V staging release — 2026-12-15
 
 PR #81 was squash-merged as `e883405c08373f80c9fd33196b44f1be31d0b0e2` after CI, CodeQL, source/secret scan, rules, callable integration, browser, and live-browser checks passed. The reviewed public-safe changes are deployed to synthetic staging: App Hosting rollout `build-2026-12-15-001` is `SUCCEEDED`/`READY`, source correspondence is the exact merged SHA, and Cloud Run serves `griggskids-build-2026-12-15-001` at 100% traffic. Firebase Functions deployment completed, including `acceptStaffInvitation` and `getOperationStatus`; transient Cloud Functions mutation-quota retries resolved successfully.
