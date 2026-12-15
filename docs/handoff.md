@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Phase IV final integration and acceptance — 2026-12-15
+
+The Phase IV review remains on `staging-acceptance-readiness` at `8d13fa2` plus the local recovery-adoption changes. The App Check behavioral harness remains passed; Cloud Logging correlation is still open because both the named rotation configuration and the default gcloud configuration return the sanitized `APP_CHECK_LOG_QUERY_PERMISSION_DENIED` classification for the staging project. Neither configuration uses the disabled rotation service account. No IAM, deployment, credential, or restricted incident-document action was performed.
+
+The common client outcome-recovery helper was adopted in the connected organization settings, staff membership, staff invitation create/cancel, and restricted incident create/update paths. Unknown outcomes preserve the operation identifier, do not submit a replacement request, and do not display an invitation token. Staff invitation acceptance remains a separate token-only contract without a status-recovery identifier. Existing recovery evidence remains valid for attendance, pickup, emergency, forms, volunteer, migration, reporting, and service lifecycle workflows.
+
+Focused verification after this change: 80 unit tests, typecheck, lint, and production build passed. Existing Phase III evidence remains 47 callable workflows, 41 security-rules tests, and 179/179 synthetic-document restoration. No merge or deployment was performed. Exact next task: owner/operator decision on temporary project-scoped Logging read access, followed by the consolidated deployed-role and two-device physical acceptance session.
+
 ## Consolidated production-readiness Phase II — 2026-12-15
 
 The clean public-safe integration branch is `staging-acceptance-readiness`, currently six commits ahead of `origin/main` (`99ae29a`) and based on the reconciled public-safe rotation/App Check history. The branch adds a sanitized App Check diagnostic failure classifier and expands [owner-action-register.md](owner-action-register.md) into the single owner/operator checklist. Restricted incident records, credentials, protected manifests, and cloud deployment changes remain outside this branch.

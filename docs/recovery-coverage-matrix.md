@@ -1,6 +1,6 @@
 # Consequential outcome-recovery coverage
 
-Checkpoint: application `5b29a014` / `v0.11.0-unified-design-system`; documentation acceptance update pending merge.
+Checkpoint: application `8d13fa2` / Phase IV acceptance-readiness branch; local recovery adoption update pending merge.
 
 The client retains one stable idempotency key for a consequential request. `executeWithOutcomeRecovery` performs a bounded status lookup after transport loss and exposes `confirmed`, `rejected`, or `unknown`; an unknown child-release outcome is never rendered as success.
 
@@ -25,9 +25,9 @@ Legacy administrative writes retain server idempotency and revision checks but a
 | --- | --- | --- | --- |
 | Household/profile editing | Medium; can change operational family data but is not a release authorization path | Safe server retry/revision behavior exists; common client status recovery remains incomplete | Not a demonstrated child-release blocker; require clear unknown-outcome handling before live family administration |
 | Community moderation | Low to medium; can affect publication state and audience visibility | Server idempotency/revision checks remain; common client recovery is incomplete | Not a demonstrated release blocker; production use should retain audit and operator confirmation |
-| Incident amendments | High record-integrity consequence because safety history may be changed, though it cannot release a child | Server idempotency/revision checks remain; common client recovery is incomplete | Production gate until an operator can confirm the authoritative outcome after response loss |
-| Organization settings | High configuration consequence when changing check-in, pickup, or safeguarding-related settings | Server validation/idempotency/revision checks remain; common client recovery is incomplete | Production gate for consequential policy changes; do not silently retry an unknown save |
-| Staff invitations | High access-control consequence because acceptance can activate membership/roles | Recipient binding, expiry, idempotency, and revision checks remain; common client recovery is incomplete | Production gate for live staff onboarding until ambiguous outcomes have bounded operator recovery |
+| Incident amendments | High record-integrity consequence because safety history may be changed, though it cannot release a child | Connected UI now uses the common helper for submission and review/amendment actions; server idempotency/revision checks remain | Production acceptance still requires operator confirmation and policy review |
+| Organization settings | High configuration consequence when changing check-in, pickup, or safeguarding-related settings | Connected UI now uses the common helper with explicit unknown-outcome handling; server validation/idempotency/revision checks remain | Production gate for consequential policy changes and owner acceptance |
+| Staff invitations | High access-control consequence because acceptance can activate membership/roles | Create/cancel UI actions now use the common helper; acceptance remains token-only and is not yet status-recoverable | Production gate for live staff onboarding until invitation acceptance has bounded recovery |
 
 These are hardening and acceptance gates, not demonstrated vulnerabilities. They are not used as child-release authorization paths; no new application change is justified without a concrete response-loss defect. The release remains blocked by the broader production gates already listed in the register.
 
