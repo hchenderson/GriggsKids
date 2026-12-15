@@ -1,6 +1,6 @@
 # Backup and restoration runbook
 
-Status: documented readiness only; no staging database has been overwritten and no production restore has been performed.
+Status: synthetic emulator rehearsal passed on 2026-12-14; no staging database has been overwritten and no production restore has been performed. See [synthetic-restore-exercise.md](synthetic-restore-exercise.md).
 
 ## Recovery dependencies
 
@@ -22,5 +22,4 @@ Verify organization isolation, owner/admin delegation, revoked and expired grant
 
 ## Current limitation and safe exercise
 
-The current review identified no completed usable restore rehearsal. The next exercise should restore synthetic records into `demo-griggs-kids-local` or a disposable emulator namespace and compare bounded counts, revisions, state transitions, and authorization outcomes. Do not overwrite `griggskids-abe36`, create another billable project, or export sensitive authentication configuration for the exercise.
-
+The disposable `demo-griggs-kids-restore` Firestore exercise restored 179 synthetic documents after an interrupted batch, replayed the restore idempotently, matched checksums, and preserved synthetic audit evidence. It did not exercise Firebase Authentication recovery, Storage object restoration, provider backup APIs, or a real staging restore. Those remain production-readiness gates. Do not overwrite `griggskids-abe36`, create another billable project, or export sensitive authentication configuration for future exercises.

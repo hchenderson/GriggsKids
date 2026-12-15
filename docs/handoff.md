@@ -1,5 +1,15 @@
 # Phase III handoff
 
+## Consolidated production-readiness worktree — 2026-12-14
+
+Local branch `staging-acceptance-readiness` is based on the public-safe rotation branch and the verified App Check harness. It contains no restricted incident records, credentials, protected manifests, or cloud deployment changes. The branch adds a sanitized multi-resource App Check log diagnostic, a disposable Firestore backup/restore exercise, and a public-safe owner action register.
+
+Verification: 77 unit tests, rotation runtime smoke, restore unit tests, typecheck, lint, Functions packaging, production build, 47 callable emulator workflows, and the synthetic 179-document restore rehearsal passed. The restore rehearsal resumed an interrupted batch, replayed idempotently, matched checksums, preserved synthetic audit evidence, and removed its temporary namespaces. The repository’s pinned Gitleaks/semgrep scan remains CI-owned; the local npm audit endpoint was unavailable because the registry could not be reached. A direct ad hoc rules invocation had 36/41 passes but five Storage reads were denied because the temporary runner did not bind the Storage rules emulator; no rules or application code were changed, and the established CI/standard rules command remains the authoritative regression path.
+
+App Check telemetry diagnostics tried Cloud Functions and Cloud Run resource types, callable-verification labels, App Check fields, verification-object fields, and the available seven-day window. All six queries returned sanitized `APP_CHECK_LOG_QUERY_UNAVAILABLE`; no raw logs were printed. This leaves the telemetry correlation finding open without blocking unrelated synthetic development. Browser App Check results remain as previously recorded.
+
+Exact next task: run the pinned source/secret scan and standard rules workflow in CI when authorized, then have the Firebase operator review the sanitized App Check logging query failure with the explicit named configuration. Do not push, merge, deploy, modify IAM, access protected credentials, or activate production.
+
 ## Synthetic staging App Check harness — local checkpoint
 
 A local-only headed-browser harness is available at `scripts/staging-app-check-acceptance.mjs` with the command `npm run verify:staging-app-check`. It is fixed to project `griggskids-abe36`, region `us-central1`, and the read-only `getReportingContext` callable. It requires explicit synthetic-staging confirmation, rejects emulator environments, uses manual browser authentication, and never captures or prints credentials, ID tokens, App Check tokens, request bodies, or raw logs.
