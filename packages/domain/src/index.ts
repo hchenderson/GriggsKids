@@ -341,7 +341,7 @@ const operationStatusCommands = [
   "generate_volunteer_schedule",
   "save_form_version", "submit_form_response", "revoke_form_consent", "save_family_verification_policy", "complete_family_verification", "export_report", "review_migration", "review_community_post", "add_community_comment",
   "react_to_community_post", "respond_to_community_poll", "create_community_post", "upload_community_media", "save_community_resource", "review_community_resource", "register_notification_device", "unregister_notification_device", "save_organization_settings", "update_staff_membership", "create_staff_invitation",
-  "cancel_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences", "create_notification_delivery_job", "process_notification_delivery_job", "cancel_notification_delivery_job", "upload_branding_asset",
+  "cancel_staff_invitation", "accept_staff_invitation", "create_parent_assistance_request", "update_parent_assistance_request", "create_incident", "update_incident", "save_notification_preferences", "create_notification_delivery_job", "process_notification_delivery_job", "cancel_notification_delivery_job", "upload_branding_asset",
   "activate_emergency", "reconcile_subject", "record_headcount", "update_emergency", "emergency_headcount", "execute_migration_rehearsal", "rollback_migration_rehearsal"
 ] as const;
 export const OperationStatusCommandSchema = z.enum(operationStatusCommands);
@@ -382,7 +382,9 @@ export const CreateStaffInvitationInputSchema = z.object({
 export type CreateStaffInvitationInput = z.infer<typeof CreateStaffInvitationInputSchema>;
 
 export const AcceptStaffInvitationInputSchema = z.object({
-  invitationToken: z.string().min(40).max(300)
+  invitationToken: z.string().min(40).max(300),
+  organizationId: z.string().min(1).max(128).optional(),
+  idempotencyKey: z.string().uuid().optional()
 });
 
 export type AcceptStaffInvitationInput = z.infer<typeof AcceptStaffInvitationInputSchema>;
