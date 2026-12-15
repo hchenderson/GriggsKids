@@ -1,5 +1,11 @@
 # Pending release register
 
+## Phase V staging release — 2026-12-15
+
+PR #81 was merged as protected squash commit `e883405c08373f80c9fd33196b44f1be31d0b0e2` after all required CI, CodeQL, source/secret scan, rules, callable, browser, and live-browser checks passed. The synthetic staging release is App Hosting rollout `build-2026-12-15-001`, terminal `SUCCEEDED`/`READY`, with 100% Cloud Run traffic on revision `griggskids-build-2026-12-15-001`; the App Hosting build source is the exact merged SHA. Firebase Functions deployment completed, including the recoverable staff-invitation acceptance and operation-status paths. The release is available at `https://griggskids--griggskids-abe36.us-east4.hosted.app`.
+
+Remaining acceptance gates are not closed by this deployment: authenticated role acceptance, App Check telemetry correlation, physical classroom/pickup rehearsal, FCM delivery, MFA/recovery, provider-backed restoration, policy approval, and the original SR-22 provider disposition. No production activation or real-data operation is authorized.
+
 Updated 2026-12-12. All entries are synthetic/local unless explicitly noted.
 
 Publication transition checkpoint: focused audit evidence is recorded in [public-release-audit.md](public-release-audit.md). The owner-authorized transition is complete; the repository is public with protected `main`, secret scanning/push protection, Dependabot security updates, vulnerability alerts, and CodeQL. No unverified branch may be merged or deployed.

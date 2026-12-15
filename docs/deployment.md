@@ -240,6 +240,16 @@ App Hosting rollback uses a prior known-good rollout. Functions and rules are ve
 
 ## Current deployment status
 
+## Phase V verified staging deployment — 2026-12-15
+
+- Merged application source: `e883405c08373f80c9fd33196b44f1be31d0b0e2` (PR #81, protected squash merge).
+- App Hosting rollout: `build-2026-12-15-001`, terminal `SUCCEEDED`/`READY`, `reconciling: false`.
+- App Hosting source correspondence: exact merged SHA `e883405c08373f80c9fd33196b44f1be31d0b0e2`.
+- Serving revision: `griggskids-build-2026-12-15-001`, 100% traffic.
+- Firebase Functions: deployment completed; the CLI encountered transient mutation-rate 429 responses and resolved them through bounded retries. No function remained failed at completion.
+- Staging URL: https://griggskids--griggskids-abe36.us-east4.hosted.app
+- Health evidence: unauthenticated request redirected to `/dashboard`; this does not establish authenticated acceptance or App Check telemetry correlation.
+
 - Local production build: verified for the current milestone; strict types, unit tests and Functions build also pass.
 - Emulator Firestore and Storage rules: 31 tests pass on the pickup-release-hardening milestone; 22 callable workflows and 4 production-build live-emulator browser tests also pass.
 - Firebase rules/functions/index deployment: application rules/indexes and Storage rules are deployed to the existing `(default)` database/bucket; the current Functions set, including family administration callables, is active with restricted runtime identities.
