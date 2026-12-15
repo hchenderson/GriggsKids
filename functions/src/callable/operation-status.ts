@@ -67,6 +67,7 @@ const locations: Record<OperationStatusCommand, OperationLocation> = {
   update_staff_membership: { kind: "organization", collection: "memberOperations" },
   create_staff_invitation: { kind: "organization", collection: "invitationOperations" },
   cancel_staff_invitation: { kind: "organization", collection: "invitationOperations" },
+  accept_staff_invitation: { kind: "organization", collection: "invitationOperations" },
   save_notification_preferences: { kind: "organization", collection: "communityOperations" },
   create_notification_delivery_job: { kind: "organization", collection: "notificationOperations" },
   process_notification_delivery_job: { kind: "organization", collection: "notificationOperations" },

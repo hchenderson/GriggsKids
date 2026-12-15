@@ -299,6 +299,8 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
   } catch {
     throw new HttpsError("invalid-argument", "The invitation token is invalid.");
   }
+  if (parsed.data.organizationId && parsed.data.organizationId !== organizationId) throw new HttpsError("invalid-argument", "The invitation token is bound to a different organization.");
+  const idempotencyKey = parsed.data.idempotencyKey;
   const db = getFirestore();
   const authUser = await getAuth().getUser(request.auth!.uid);
   if (!authUser.emailVerified || authUser.disabled) throw new HttpsError("permission-denied", "A currently verified account is required.");
@@ -307,12 +309,20 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
   const invitationRef = organizationRef.collection("staffInvitations").doc(invitationId);
   const invitationSecretRef = invitationRef.collection("private").doc("secret");
   const memberRef = organizationRef.collection("members").doc(request.auth!.uid);
+  const operationRef = idempotencyKey ? organizationRef.collection("invitationOperations").doc(idempotencyKey) : null;
+  const command = "accept_staff_invitation";
+  const hash = idempotencyKey ? requestHash(request.auth!.uid, command, parsed.data) : null;
   return db.runTransaction(async (transaction) => {
-    const [invitationSnapshot, invitationSecretSnapshot, memberSnapshot] = await Promise.all([
+    const [invitationSnapshot, invitationSecretSnapshot, memberSnapshot, existingOperation] = await Promise.all([
       transaction.get(invitationRef),
       transaction.get(invitationSecretRef),
-      transaction.get(memberRef)
+      transaction.get(memberRef),
+      operationRef ? transaction.get(operationRef) : Promise.resolve(null)
     ]);
+    if (existingOperation?.exists && operationRef && hash) {
+      assertIdempotentReplay(existingOperation, { actorId: request.auth!.uid, command, requestHash: hash });
+      return existingOperation.get("result") as { organizationId: string; status: "active"; alreadyAccepted: boolean };
+    }
     if (!invitationSnapshot.exists || invitationSnapshot.get("status") !== "pending") throw new HttpsError("failed-precondition", "This invitation is no longer available.");
     const organization = await transaction.get(organizationRef);
     if (organization.get("status") !== "active") throw new HttpsError("permission-denied", "This organization is not active.");
@@ -350,7 +360,7 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
     };
     transaction.set(memberRef, membership, { merge: true });
     transaction.update(invitationRef, { status: "accepted", acceptedAt: FieldValue.serverTimestamp(), acceptedBy: request.auth!.uid });
-    transaction.create(organizationRef.collection("auditLogs").doc(`invitation-accept-${invitationId}`), {
+    transaction.create(organizationRef.collection("auditLogs").doc(`invitation-accept-${idempotencyKey ?? invitationId}`), {
       organizationId,
       category: "organization_membership",
       action: "staff_invitation_accepted",
@@ -359,6 +369,8 @@ export const acceptStaffInvitation = onCall(callableOptions, async (request) => 
       targetId: invitationId,
       createdAt: FieldValue.serverTimestamp()
     });
-    return { organizationId, status: "active", alreadyAccepted: false };
+    const result = { organizationId, status: "active" as const, alreadyAccepted: false };
+    if (operationRef && hash) transaction.create(operationRef, { organizationId, command, requestHash: hash, actorId: request.auth!.uid, result, createdAt: FieldValue.serverTimestamp() });
+    return result;
   });
 });

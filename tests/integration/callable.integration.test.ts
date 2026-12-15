@@ -1275,7 +1275,9 @@ describe("callable safeguarding workflows", () => {
     const wrongRecipient = await createVerifiedClient("wrong-invite-recipient", "wrong-recipient@example.invalid");
     await expect(wrongRecipient.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/permission-denied" });
     const invited = await createVerifiedClient("invited-staff", "invited-staff@example.invalid");
-    await expect(invited.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).resolves.toMatchObject({ organizationId, status: "active" });
+    const acceptanceKey = randomUUID();
+    await expect(invited.call("acceptStaffInvitation", { organizationId, invitationToken: invitation.invitationToken, idempotencyKey: acceptanceKey })).resolves.toMatchObject({ organizationId, status: "active", alreadyAccepted: false });
+    await expect(invited.call("acceptStaffInvitation", { organizationId, invitationToken: invitation.invitationToken, idempotencyKey: acceptanceKey })).resolves.toMatchObject({ organizationId, status: "active", alreadyAccepted: false });
     await expect(invited.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/failed-precondition" });
     expect((await organizationRef.collection("members").doc(invited.uid).get()).data()).toMatchObject({ status: "active", roles: ["volunteer"], assignedClassroomIds: [classroomId] });
 

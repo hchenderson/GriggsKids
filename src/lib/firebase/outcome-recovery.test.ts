@@ -29,6 +29,21 @@ describe("executeWithOutcomeRecovery", () => {
     await expect(executeWithOutcomeRecovery({ ...base, execute, lookup })).resolves.toMatchObject({ status: "unknown", idempotencyKey: base.idempotencyKey });
   });
 
+  it("preserves the invitation operation key without retrying after an unknown outcome", async () => {
+    const idempotencyKey = randomUUID();
+    const lookup = vi.fn().mockResolvedValue({ status: "not_found", command: "create_staff_invitation", idempotencyKey });
+    const execute = vi.fn().mockRejectedValue(Object.assign(new Error("connection lost"), { code: "functions/unavailable" }));
+    await expect(executeWithOutcomeRecovery({
+      organizationId: base.organizationId,
+      command: "create_staff_invitation",
+      idempotencyKey,
+      execute,
+      lookup
+    })).resolves.toMatchObject({ status: "unknown", idempotencyKey });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ command: "create_staff_invitation", idempotencyKey }));
+  });
+
   it("does not hide a rejected authorization or validation error", async () => {
     const lookup = vi.fn();
     const error = new Error("permission denied");

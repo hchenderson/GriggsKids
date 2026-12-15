@@ -30,6 +30,7 @@ import {
   isFirebaseConfigured
 } from "@/lib/firebase/client";
 import { createIncidentCommand, getAuthorizedClassroomsCommand, getClassroomRosterCommand, updateIncidentCommand } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 type MembershipView = {
   roles: string[];
@@ -366,20 +367,27 @@ export function IncidentCenter() {
     }
     setCreating(true);
     try {
-      await createIncidentCommand({
+      const outcome = await executeWithOutcomeRecovery({
         organizationId,
+        command: "create_incident",
         serviceInstanceId: serviceId,
-        classroomId,
-        childId: childId || null,
-        occurredAt: new Date(occurredAt).toISOString(),
-        category,
-        severity,
-        description: description.trim(),
-        actionsTaken: actionsTaken.trim(),
-        followUpRequired: followUpRequired.trim() || null,
-        parentNotificationRecommended,
-        idempotencyKey: crypto.randomUUID()
+        execute: (idempotencyKey) => createIncidentCommand({
+          organizationId,
+          serviceInstanceId: serviceId,
+          classroomId,
+          childId: childId || null,
+          occurredAt: new Date(occurredAt).toISOString(),
+          category,
+          severity,
+          description: description.trim(),
+          actionsTaken: actionsTaken.trim(),
+          followUpRequired: followUpRequired.trim() || null,
+          parentNotificationRecommended,
+          idempotencyKey
+        })
       });
+      if (outcome.status === "unknown") { setMessage("The incident submission outcome is unknown. Do not submit a second incident; ask an administrator to verify the restricted queue."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
       setDescription("");
       setActionsTaken("");
       setFollowUpRequired("");
@@ -416,25 +424,29 @@ export function IncidentCenter() {
         expectedRevision: incident.revision,
         idempotencyKey: crypto.randomUUID()
       };
-      if (action === "start_review") {
-        await updateIncidentCommand({ ...base, action, note });
-      } else if (action === "amend") {
-        await updateIncidentCommand({
-          ...base,
-          action,
-          reason: note,
-          changes: { actionsTaken: amendedActions }
-        });
-      } else if (action === "resolve") {
-        await updateIncidentCommand({ ...base, action, resolution: note });
-      } else {
-        await updateIncidentCommand({
-          ...base,
-          action: "record_parent_notification",
-          method: action,
-          note
-        });
-      }
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "update_incident",
+        execute: (idempotencyKey) => {
+          const operationBase = { ...base, idempotencyKey };
+          if (action === "start_review") return updateIncidentCommand({ ...operationBase, action, note });
+          if (action === "amend") return updateIncidentCommand({
+            ...operationBase,
+            action,
+            reason: note,
+            changes: { actionsTaken: amendedActions }
+          });
+          if (action === "resolve") return updateIncidentCommand({ ...operationBase, action, resolution: note });
+          return updateIncidentCommand({
+            ...operationBase,
+            action: "record_parent_notification",
+            method: action,
+            note
+          });
+        }
+      });
+      if (outcome.status === "unknown") { setMessage("The incident update outcome is unknown. Do not repeat the action; verify the restricted record before retrying."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
       setReviewNotes((current) => ({ ...current, [incident.id]: "" }));
       setAmendmentActions((current) => ({ ...current, [incident.id]: "" }));
       setMessage("Incident record updated with an immutable operation and audit entry.");

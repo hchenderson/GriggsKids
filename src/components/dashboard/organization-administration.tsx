@@ -17,6 +17,7 @@ import {
   uploadBrandingAssetCommand,
   updateStaffMembershipCommand
 } from "@/lib/firebase/commands";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 
 const allFeatures: FeatureFlags = {
   families: true, check_in: true, classrooms: true, volunteers: true, scheduling: true,
@@ -184,7 +185,16 @@ export function OrganizationAdministration() {
   async function saveSettings() {
     if (!organizationId || !canManage) return;
     setBusy("settings"); setError(null); setMessage(null);
-    try { await saveOrganizationSettingsCommand({ organizationId, idempotencyKey: crypto.randomUUID(), settings, features, branding }); setMessage("Organization settings and branding saved and audited."); }
+    try {
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "save_organization_settings",
+        execute: (idempotencyKey) => saveOrganizationSettingsCommand({ organizationId, idempotencyKey, settings, features, branding })
+      });
+      if (outcome.status === "unknown") { setMessage("The settings save outcome is unknown. Refresh or ask an administrator to verify the authoritative settings before retrying."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setMessage("Organization settings and branding saved and audited.");
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Organization settings could not be saved."); }
     finally { setBusy(null); }
   }
@@ -205,7 +215,16 @@ export function OrganizationAdministration() {
   async function saveMember() {
     if (!organizationId || !canManageMembers || !selectedMember) return;
     setBusy("member"); setError(null); setMessage(null);
-    try { await updateStaffMembershipCommand({ organizationId, targetUserId: selectedMember.id, expectedPermissionVersion: selectedMember.permissionVersion, idempotencyKey: crypto.randomUUID(), roles: selectedMember.roles as UpdateStaffMembershipInput["roles"], additionalPermissions: selectedMember.additionalPermissions, assignedClassroomIds: selectedMember.assignedClassroomIds, status: selectedMember.status }); setMessage("Staff membership updated. Existing sessions will be rechecked against the new version."); setMemberDraft(null); }
+    try {
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "update_staff_membership",
+        execute: (idempotencyKey) => updateStaffMembershipCommand({ organizationId, targetUserId: selectedMember.id, expectedPermissionVersion: selectedMember.permissionVersion, idempotencyKey, roles: selectedMember.roles as UpdateStaffMembershipInput["roles"], additionalPermissions: selectedMember.additionalPermissions, assignedClassroomIds: selectedMember.assignedClassroomIds, status: selectedMember.status })
+      });
+      if (outcome.status === "unknown") { setMessage("The membership change outcome is unknown. Verify the member's authoritative status before retrying."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setMessage("Staff membership updated. Existing sessions will be rechecked against the new version."); setMemberDraft(null);
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Staff membership could not be updated."); }
     finally { setBusy(null); }
   }
@@ -213,7 +232,16 @@ export function OrganizationAdministration() {
   async function createInvitation() {
     if (!organizationId || !canManageMembers) return;
     setBusy("invitation"); setError(null); setMessage(null); setInvitationToken(null);
-    try { const result = await createStaffInvitationCommand({ organizationId, idempotencyKey: crypto.randomUUID(), intendedEmail: invitation.intendedEmail, displayName: invitation.displayName, roles: invitation.roles as CreateStaffInvitationInput["roles"], additionalPermissions: [], assignedClassroomIds: invitation.assignedClassroomIds.split(",").map((value) => value.trim()).filter(Boolean), expiresAt: new Date(Date.now() + invitation.expiresInDays * 86400000).toISOString() }); setInvitationToken(result.invitationToken); setMessage("Invitation created. Share the token only through an approved private channel."); }
+    try {
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "create_staff_invitation",
+        execute: (idempotencyKey) => createStaffInvitationCommand({ organizationId, idempotencyKey, intendedEmail: invitation.intendedEmail, displayName: invitation.displayName, roles: invitation.roles as CreateStaffInvitationInput["roles"], additionalPermissions: [], assignedClassroomIds: invitation.assignedClassroomIds.split(",").map((value) => value.trim()).filter(Boolean), expiresAt: new Date(Date.now() + invitation.expiresInDays * 86400000).toISOString() })
+      });
+      if (outcome.status === "unknown") { setMessage("The invitation outcome is unknown. Verify the invitation list before retrying; no new token was displayed."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setInvitationToken(outcome.value.invitationToken); setMessage("Invitation created. Share the token only through an approved private channel.");
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Invitation could not be created."); }
     finally { setBusy(null); }
   }
@@ -221,7 +249,16 @@ export function OrganizationAdministration() {
   async function cancelInvitation(invitationId: string) {
     if (!organizationId || !canManageMembers) return;
     setBusy(`cancel-${invitationId}`); setError(null);
-    try { await cancelStaffInvitationCommand({ organizationId, invitationId, idempotencyKey: crypto.randomUUID() }); setMessage("Invitation cancelled."); }
+    try {
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "cancel_staff_invitation",
+        execute: (idempotencyKey) => cancelStaffInvitationCommand({ organizationId, invitationId, idempotencyKey })
+      });
+      if (outcome.status === "unknown") { setMessage("The invitation cancellation outcome is unknown. Refresh the invitation list before retrying."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setMessage("Invitation cancelled.");
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "Invitation could not be cancelled."); }
     finally { setBusy(null); }
   }

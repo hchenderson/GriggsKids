@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { stagingProject, validateStagingTarget } from "./staging-fixtures.mjs";
 import { safeDiagnosticFailure } from "./diagnostic-safety.mjs";
+import { assertCredentialHandlingEnvironment, serializeSafeOutput } from "./safe-output.mjs";
 
 async function main() {
   const project = process.argv.find((argument) => argument.startsWith("--project="))?.slice("--project=".length);
   if (project !== stagingProject) throw new Error("The authorized synthetic staging project is required.");
+  assertCredentialHandlingEnvironment();
   validateStagingTarget(project);
 
   const accessToken = execFileSync("gcloud", ["auth", "print-access-token", `--project=${project}`], {
@@ -28,7 +30,7 @@ async function main() {
   );
   if (!response.ok) throw new Error("Safe Auth metadata request failed.");
   const config = await response.json();
-  console.log(JSON.stringify({
+  console.log(serializeSafeOutput({
     project,
     configResource: typeof config.name === "string" ? config.name : "present",
     emailProvider: {
@@ -43,6 +45,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(JSON.stringify(safeDiagnosticFailure("inspection stopped", error)));
+  console.error(serializeSafeOutput(safeDiagnosticFailure("inspection stopped", error)));
   process.exitCode = 1;
 });

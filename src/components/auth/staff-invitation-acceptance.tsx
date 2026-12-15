@@ -4,7 +4,8 @@ import { Check, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { acceptStaffInvitationCommand } from "@/lib/firebase/commands";
-import { isFirebaseConfigured } from "@/lib/firebase/client";
+import { getConfiguredOrganizationId, isFirebaseConfigured } from "@/lib/firebase/client";
+import { executeWithOutcomeRecovery } from "@/lib/firebase/outcome-recovery";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -17,7 +18,18 @@ export function StaffInvitationAcceptance() {
   if (!isFirebaseConfigured()) return null;
   async function accept() {
     setBusy(true); setMessage(null); setError(null);
-    try { await acceptStaffInvitationCommand({ invitationToken: token.trim() }); setMessage("Staff membership activated. Sign out and back in to refresh the organization workspace."); }
+    try {
+      const organizationId = getConfiguredOrganizationId();
+      if (!organizationId) throw new Error("The organization context is unavailable. Request a fresh invitation link.");
+      const outcome = await executeWithOutcomeRecovery({
+        organizationId,
+        command: "accept_staff_invitation",
+        execute: (idempotencyKey) => acceptStaffInvitationCommand({ invitationToken: token.trim(), organizationId, idempotencyKey })
+      });
+      if (outcome.status === "unknown") { setMessage("The invitation acceptance outcome is unknown. Do not submit again; sign in again or ask an administrator to verify membership."); return; }
+      if (outcome.status === "rejected") throw outcome.error;
+      setMessage("Staff membership activated. Sign out and back in to refresh the organization workspace.");
+    }
     catch (caught) { setError(caught instanceof Error ? caught.message : "This invitation could not be accepted."); }
     finally { setBusy(false); }
   }

@@ -1,5 +1,43 @@
 # Phase III handoff
 
+## Phase IV final integration and acceptance — 2026-12-15
+
+The Phase IV review remains on `staging-acceptance-readiness` at `8d13fa2` plus the local recovery-adoption changes. The App Check behavioral harness remains passed; Cloud Logging correlation is still open because both the named rotation configuration and the default gcloud configuration return the sanitized `APP_CHECK_LOG_QUERY_PERMISSION_DENIED` classification for the staging project. Neither configuration uses the disabled rotation service account. No IAM, deployment, credential, or restricted incident-document action was performed.
+
+The common client outcome-recovery helper was adopted in the connected organization settings, staff membership, staff invitation create/accept/cancel, and restricted incident create/update paths. New invitation acceptance requests bind organization, actor, command, canonical payload, and a stable operation key; unknown outcomes preserve that key, do not submit a replacement request, and do not display an invitation token. Legacy invitation callers remain accepted without recovery metadata. Existing recovery evidence remains valid for attendance, pickup, emergency, forms, volunteer, migration, reporting, and service lifecycle workflows.
+
+Focused verification after this change: 80 unit tests, typecheck, lint, and production build passed. Existing Phase III evidence remains 47 callable workflows, 41 security-rules tests, and 179/179 synthetic-document restoration. No merge or deployment was performed. Exact next task: owner/operator decision on temporary project-scoped Logging read access, followed by the consolidated deployed-role and two-device physical acceptance session.
+
+## Consolidated production-readiness Phase II — 2026-12-15
+
+The clean public-safe integration branch is `staging-acceptance-readiness`, currently six commits ahead of `origin/main` (`99ae29a`) and based on the reconciled public-safe rotation/App Check history. The branch adds a sanitized App Check diagnostic failure classifier and expands [owner-action-register.md](owner-action-register.md) into the single owner/operator checklist. Restricted incident records, credentials, protected manifests, and cloud deployment changes remain outside this branch.
+
+Bounded App Check investigation: the named `griggskids-rotation` configuration resolves the intended staging project, while sanitized Logging API metadata and a bounded `logging read` both exit with `APP_CHECK_LOG_QUERY_PERMISSION_DENIED`. This is a permissions limitation, not an empty successful query, CLI syntax failure, or evidence that App Check enforcement is absent. No raw stderr, logs, tokens, or credentials were printed. Firebase operator read-only logging review remains required.
+
+Phase II autonomous evidence remains: 80 unit tests, rotation runtime smoke, restore unit tests, typecheck, lint, Functions packaging, production build, 47 callable emulator workflows, 41 Firestore/Storage rules tests, and the synthetic 179-document restore rehearsal. The post-classifier rerun passed 80 unit tests, 47 callable workflows on isolated ports 9720–9723, 41 rules tests on the exact synthetic rules project, typecheck, lint, packaging, and production build. Existing callable evidence covers notification lifecycle/simulated delivery and synthetic Planning Center preview, resumable execution, status recovery, reconciliation, and compensating rollback. Physical FCM, provider-backed restore, MFA/recovery, deployed role acceptance, physical release, and production policy gates remain open.
+
+Exact next task: complete the public-safe local checks, publish only this reviewed branch, open a PR for the pinned CI/Gitleaks/Semgrep/CodeQL/regression checks, and do not merge or deploy. If GitHub authentication or runner provisioning remains unavailable, preserve the local checkpoint and report that external blocker.
+
+## Consolidated production-readiness worktree — 2026-12-14
+
+Local branch `staging-acceptance-readiness` is based on the public-safe rotation branch and the verified App Check harness. It contains no restricted incident records, credentials, protected manifests, or cloud deployment changes. The branch adds a sanitized multi-resource App Check log diagnostic, a disposable Firestore backup/restore exercise, and a public-safe owner action register.
+
+Verification: 79 unit tests, rotation runtime smoke, restore unit tests, typecheck, lint, Functions packaging, production build, 47 callable emulator workflows, 41 Firestore/Storage rules tests, and the synthetic 179-document restore rehearsal passed. The restore rehearsal resumed an interrupted batch, replayed idempotently, matched checksums, preserved synthetic audit evidence, and removed its temporary namespaces. The repository’s pinned Gitleaks/semgrep scan remains CI-owned; the local npm audit endpoint was unavailable because the registry could not be reached. The rules suite passed after the runner was aligned to its exact synthetic `griggs-kids-rules-test` project ID; no rules or application code were changed.
+
+App Check telemetry diagnostics tried Cloud Functions and Cloud Run resource types, callable-verification labels, App Check fields, verification-object fields, and the available seven-day window. The later bounded classification returned `APP_CHECK_LOG_QUERY_PERMISSION_DENIED` for all six variants after both a Logging API metadata check and a safe one-entry read failed with the same permission class. No raw logs were printed. This leaves the telemetry correlation finding open without blocking unrelated synthetic development. Browser App Check results remain as previously recorded.
+
+Exact next task: run the pinned source/secret scan and standard rules workflow in CI when authorized, then have the Firebase operator review the sanitized App Check logging query failure with the explicit named configuration. Do not push, merge, deploy, modify IAM, access protected credentials, or activate production.
+
+## Synthetic staging App Check harness — local checkpoint
+
+A local-only headed-browser harness is available at `scripts/staging-app-check-acceptance.mjs` with the command `npm run verify:staging-app-check`. It is fixed to project `griggskids-abe36`, region `us-central1`, and the read-only `getReportingContext` callable. It requires explicit synthetic-staging confirmation, rejects emulator environments, uses manual browser authentication, and never captures or prints credentials, ID tokens, App Check tokens, request bodies, or raw logs.
+
+Read-only deployed metadata confirms `projects/griggskids-abe36/locations/us-central1/functions/getReportingContext`, revision `getreportingcontext-00012-wav`, callable deployment labels, and update time `2026-12-12T13:51:21Z`. The harness uses Firebase’s documented `resource.type="cloud_function"`, function/region, and `labels.firebase-log-type="callable-request-verification"` filter. A sanitized query from `2026-12-13T00:00:00Z` through the checkpoint returned zero entries; the positive browser call therefore still requires a fresh operator run and log propagation before App Check acceptance can close. The earlier Cloud Run/text-field query was not the documented callable-verification filter.
+
+The harness runs a valid client-SDK report call, then two authenticated negative cases by removing or replacing only the App Check header at the browser network boundary. It checks authenticated-session continuity, generic callable rejection, zero allowlisted business-mutation requests, and sanitized Cloud Logging classifications from the official `callable-request-verification` filter. It reports `app_check_validated` or `app_check_rejection_verified` only when matching `VALID`, `MISSING`, or `INVALID` evidence is available; otherwise it leaves the result explicitly pending or inconclusive.
+
+Focused harness tests: 6 passed. The owner command and safe Storage procedure are documented in [staging-app-check-harness.md](staging-app-check-harness.md). No App Check bypass, IAM change, credential rotation, push, merge, or deployment was performed.
+
 ## v0.11.0 unified design release — merged staging checkpoint — 2026-12-13
 
 PR #74 merged through protected `main` as application commit `5b29a01494cffa9584c7a6f1c654ee97869150f1` and was tagged `v0.11.0-unified-design-system`. The approved hybrid design is now in the connected application: Companion family workflows, Desk administration/operations, and Gathering Place community surfaces share one token/component system. The merge also retains fail-closed dynamic emulator-port handling and live-browser endpoint propagation.

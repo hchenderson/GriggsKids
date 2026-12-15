@@ -20,4 +20,10 @@ ui-debug.log*
 !.env.test.example
 .DS_Store
 *.local
+# Explicit credential-bearing local manifests and rotation staging files.
+staging-access.local
+staging-access.local.next-*.local
+staging-access.local.rotation-recovery.local
+staging-access.local.rotation-recovery.local.next-*.local
+.local-emulator-access.local
 *.tsbuildinfo
