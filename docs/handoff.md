@@ -1,12 +1,22 @@
 # Phase III handoff
 
+## Consolidated production-readiness Phase II — 2026-12-15
+
+The clean public-safe integration branch is `staging-acceptance-readiness`, currently six commits ahead of `origin/main` (`99ae29a`) and based on the reconciled public-safe rotation/App Check history. The branch adds a sanitized App Check diagnostic failure classifier and expands [owner-action-register.md](owner-action-register.md) into the single owner/operator checklist. Restricted incident records, credentials, protected manifests, and cloud deployment changes remain outside this branch.
+
+Bounded App Check investigation: the named `griggskids-rotation` configuration resolves the intended staging project, while sanitized Logging API metadata and a bounded `logging read` both exit with `APP_CHECK_LOG_QUERY_PERMISSION_DENIED`. This is a permissions limitation, not an empty successful query, CLI syntax failure, or evidence that App Check enforcement is absent. No raw stderr, logs, tokens, or credentials were printed. Firebase operator read-only logging review remains required.
+
+Phase II autonomous evidence remains: 79 unit tests, rotation runtime smoke, restore unit tests, typecheck, lint, Functions packaging, production build, 47 callable emulator workflows, 41 Firestore/Storage rules tests, and the synthetic 179-document restore rehearsal. Existing callable evidence covers notification lifecycle/simulated delivery and synthetic Planning Center preview, resumable execution, status recovery, reconciliation, and compensating rollback. Physical FCM, provider-backed restore, MFA/recovery, deployed role acceptance, physical release, and production policy gates remain open.
+
+Exact next task: complete the public-safe local checks, publish only this reviewed branch, open a PR for the pinned CI/Gitleaks/Semgrep/CodeQL/regression checks, and do not merge or deploy. If GitHub authentication or runner provisioning remains unavailable, preserve the local checkpoint and report that external blocker.
+
 ## Consolidated production-readiness worktree — 2026-12-14
 
 Local branch `staging-acceptance-readiness` is based on the public-safe rotation branch and the verified App Check harness. It contains no restricted incident records, credentials, protected manifests, or cloud deployment changes. The branch adds a sanitized multi-resource App Check log diagnostic, a disposable Firestore backup/restore exercise, and a public-safe owner action register.
 
 Verification: 79 unit tests, rotation runtime smoke, restore unit tests, typecheck, lint, Functions packaging, production build, 47 callable emulator workflows, 41 Firestore/Storage rules tests, and the synthetic 179-document restore rehearsal passed. The restore rehearsal resumed an interrupted batch, replayed idempotently, matched checksums, preserved synthetic audit evidence, and removed its temporary namespaces. The repository’s pinned Gitleaks/semgrep scan remains CI-owned; the local npm audit endpoint was unavailable because the registry could not be reached. The rules suite passed after the runner was aligned to its exact synthetic `griggs-kids-rules-test` project ID; no rules or application code were changed.
 
-App Check telemetry diagnostics tried Cloud Functions and Cloud Run resource types, callable-verification labels, App Check fields, verification-object fields, and the available seven-day window. All six queries returned sanitized `APP_CHECK_LOG_QUERY_UNAVAILABLE`; no raw logs were printed. This leaves the telemetry correlation finding open without blocking unrelated synthetic development. Browser App Check results remain as previously recorded.
+App Check telemetry diagnostics tried Cloud Functions and Cloud Run resource types, callable-verification labels, App Check fields, verification-object fields, and the available seven-day window. The later bounded classification returned `APP_CHECK_LOG_QUERY_PERMISSION_DENIED` for all six variants after both a Logging API metadata check and a safe one-entry read failed with the same permission class. No raw logs were printed. This leaves the telemetry correlation finding open without blocking unrelated synthetic development. Browser App Check results remain as previously recorded.
 
 Exact next task: run the pinned source/secret scan and standard rules workflow in CI when authorized, then have the Firebase operator review the sanitized App Check logging query failure with the explicit named configuration. Do not push, merge, deploy, modify IAM, access protected credentials, or activate production.
 

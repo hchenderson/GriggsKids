@@ -43,6 +43,17 @@ export function summarizeLogs(records) {
   };
 }
 
+export function classifyLogQueryFailure({ error, status, stderr } = {}) {
+  if (error) return "APP_CHECK_LOG_CLI_UNAVAILABLE";
+  if (status === 0) return null;
+  const text = String(stderr ?? "").toLowerCase();
+  if (/permission|permission_denied|forbidden|403/.test(text)) return "APP_CHECK_LOG_QUERY_PERMISSION_DENIED";
+  if (/service.*disabled|api.*disabled|not enabled|quota|unavailable/.test(text)) return "APP_CHECK_LOG_QUERY_SERVICE_UNAVAILABLE";
+  if (/invalid_grant|unauthenticated|credential|disabled|reauth/.test(text)) return "APP_CHECK_LOG_QUERY_AUTHENTICATION_UNAVAILABLE";
+  if (/unrecognized arguments|unknown command|invalid choice|command not found/.test(text)) return "APP_CHECK_LOG_CLI_INVOCATION_FAILED";
+  return "APP_CHECK_LOG_QUERY_UNCLASSIFIED_FAILURE";
+}
+
 export function runLogDiagnostics({ configuration, freshness = "7d" } = {}, spawn = spawnSync) {
   if (!configuration || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(configuration)) {
     return { status: "unavailable", reason: "APP_CHECK_CONFIGURATION_REQUIRED", project, variants: [] };
@@ -56,8 +67,15 @@ export function runLogDiagnostics({ configuration, freshness = "7d" } = {}, spaw
       "--limit", "50",
       "--format=json",
       "--quiet"
-    ], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    if (result.error || result.status !== 0) return { id: variant.id, status: "unavailable", reason: "APP_CHECK_LOG_QUERY_UNAVAILABLE", summary: null };
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    if (result.error || result.status !== 0) {
+      return {
+        id: variant.id,
+        status: "unavailable",
+        reason: classifyLogQueryFailure(result),
+        summary: null
+      };
+    }
     try {
       return { id: variant.id, status: "available", summary: summarizeLogs(JSON.parse(result.stdout)) };
     } catch {
