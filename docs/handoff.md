@@ -1,5 +1,11 @@
 # Phase III handoff
 
+## Phase V staging release — 2026-12-15
+
+PR #81 was squash-merged as `e883405c08373f80c9fd33196b44f1be31d0b0e2` after CI, CodeQL, source/secret scan, rules, callable integration, browser, and live-browser checks passed. The reviewed public-safe changes are deployed to synthetic staging: App Hosting rollout `build-2026-12-15-001` is `SUCCEEDED`/`READY`, source correspondence is the exact merged SHA, and Cloud Run serves `griggskids-build-2026-12-15-001` at 100% traffic. Firebase Functions deployment completed, including `acceptStaffInvitation` and `getOperationStatus`; transient Cloud Functions mutation-quota retries resolved successfully.
+
+The public staging URL remains `https://griggskids--griggskids-abe36.us-east4.hosted.app`. A non-authenticated health probe redirected to `/dashboard`; this is availability evidence only and does not establish authenticated role acceptance, App Check telemetry correlation, or physical acceptance. The original SR-22 provider incident remains open. Exact next task: owner-run deployed synthetic role acceptance and the two-device classroom/pickup rehearsal, with App Check log correlation performed read-only in Cloud Console.
+
 ## Phase IV final integration and acceptance — 2026-12-15
 
 The Phase IV review remains on `staging-acceptance-readiness` at `8d13fa2` plus the local recovery-adoption changes. The App Check behavioral harness remains passed; Cloud Logging correlation is still open because both the named rotation configuration and the default gcloud configuration return the sanitized `APP_CHECK_LOG_QUERY_PERMISSION_DENIED` classification for the staging project. Neither configuration uses the disabled rotation service account. No IAM, deployment, credential, or restricted incident-document action was performed.
