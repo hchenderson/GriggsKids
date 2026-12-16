@@ -1,6 +1,6 @@
 # Hosting and operating costs
 
-Pricing reviewed **2026-12-04**, USD before tax. Projections, not measured billing, guaranteed costs, hard caps or attendance statistics. Blaze is verified active on staging griggskids-abe36. Existing budget: **$20/month**, current-spend alerts at $5/$10/$15/$20 plus forecasted $20. Recipients preserved; no shutdown action. Production remains unauthorized.
+Pricing reviewed **2026-12-04**, USD before tax. Projections, not measured billing, guaranteed costs, hard caps or attendance statistics. Blaze is verified active on staging griggskids-abe36. Staging’s existing budget is **$20/month** with current-spend alerts at $5/$10/$15/$20 plus forecasted $20. The approved production target is a separate **$1/month alert budget** at 25%, 50%, 75%, and 100%; it is not a spending cap. Production billing is not yet attached and no production usage has been incurred.
 
 ## Actual resources and planning population
 
