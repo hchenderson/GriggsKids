@@ -6,6 +6,7 @@ export const STAGING_PROJECT = "griggskids-abe36";
 export const PRODUCTION_CONFIRMATION = "I_UNDERSTAND_PRODUCTION_PROVISIONING_IS_APPROVED";
 export const APPROVAL_ENV = "GRIGGS_PRODUCTION_PROVISION_APPROVED";
 export const STATE_FILE = ".griggs-production-provision-state.local.json";
+export const PRODUCTION_PROJECT_PATTERN = /^griggskids-production(?:-[a-z0-9-]{2,25})?$/;
 
 export const provisioningSteps = Object.freeze([
   { id: "project", purpose: "Create the separately owned production project", command: (p) => ["gcloud", ["projects", "create", p, "--name=Griggs Kids Production"]] },
@@ -18,7 +19,7 @@ export const provisioningSteps = Object.freeze([
 
 export function validateProvisioningRequest({ projectId, billingAccount, confirmation = "", execute = false, approval = "" } = {}) {
   if (projectId === STAGING_PROJECT) throw new Error("Production provisioning cannot target synthetic staging.");
-  if (!/^griggskids-production-[a-z0-9-]{2,25}$/.test(projectId ?? "")) throw new Error("Production project must use the allowlisted griggskids-production-* naming convention.");
+  if (!PRODUCTION_PROJECT_PATTERN.test(projectId ?? "")) throw new Error("Production project must use the allowlisted griggskids-production naming convention.");
   if (!billingAccount) throw new Error("An explicitly approved billing account is required; no billing account was inferred.");
   if (execute && confirmation !== PRODUCTION_CONFIRMATION) throw new Error("Explicit production provisioning confirmation is required.");
   if (execute && approval !== "YES") throw new Error(`Set ${APPROVAL_ENV}=YES only after owner approval of project, billing, IAM, and launch scope.`);

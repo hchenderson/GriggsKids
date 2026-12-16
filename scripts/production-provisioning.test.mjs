@@ -6,6 +6,7 @@ describe("production provisioning guardrails", () => {
   it("requires an allowlisted separate project and explicit billing", () => {
     expect(() => validateProvisioningRequest({ projectId: "griggskids-abe36", billingAccount: "test" })).toThrow("cannot target synthetic staging");
     expect(() => validateProvisioningRequest({ projectId: "other-project", billingAccount: "test" })).toThrow("allowlisted");
+    expect(() => validateProvisioningRequest({ projectId: "griggskids-production", billingAccount: "test" })).not.toThrow();
     expect(() => validateProvisioningRequest({ projectId: "griggskids-production-demo", billingAccount: "" })).toThrow("billing account");
   });
 
@@ -16,11 +17,11 @@ describe("production provisioning guardrails", () => {
 
   it("has unique, project-explicit, resumable steps", () => {
     expect(new Set(provisioningSteps.map((step) => step.id)).size).toBe(provisioningSteps.length);
-    expect(provisioningSteps.every((step) => step.command("griggskids-production-demo", "ABC").flat().some((part) => part.includes("griggskids-production-demo") || part.includes("<REVIEWED_COMMIT>")))).toBe(true);
+    expect(provisioningSteps.every((step) => step.command("griggskids-production", "ABC").flat().some((part) => part.includes("griggskids-production") || part.includes("<REVIEWED_COMMIT>")))).toBe(true);
   });
 
   it("keeps postflight synthetic-only and separate from staging", () => {
-    expect(() => validatePostflightTarget("griggskids-production-demo", true)).not.toThrow();
+    expect(() => validatePostflightTarget("griggskids-production", true)).not.toThrow();
     expect(() => validatePostflightTarget("griggskids-abe36", true)).toThrow("staging project");
     expect(() => validatePostflightTarget("griggskids-production-demo", false)).toThrow("synthetic-only");
   });
