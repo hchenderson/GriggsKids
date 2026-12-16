@@ -21,6 +21,7 @@ GRIGGS_PRODUCTION_PROVISION_APPROVED=YES \
 npm run provision:production -- \
   --project=griggskids-production \
   --billing-account=<OWNER_APPROVED_BILLING_ACCOUNT> \
+  --commit=<REVIEWED_COMMIT> \
   --confirm=I_UNDERSTAND_PRODUCTION_PROVISIONING_IS_APPROVED \
   --execute
 ```
