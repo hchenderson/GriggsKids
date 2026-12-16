@@ -13,6 +13,7 @@ This document records the safe automation prepared after the final security rele
 - `npm run verify:staging-app-check` covers the approved valid, missing, and invalid-attestation classifications without printing tokens.
 - `npm run verify:staging-roles -- --role=<role> --viewport=<desktop|tablet|mobile> --confirm=I_UNDERSTAND_SYNTHETIC_STAGING_ONLY` opens a headed, isolated Chrome profile at the deployed staging URL and pauses for the owner to sign in normally. It probes only the role's allowlisted and prohibited routes, then signs out and checks that private session UI is not restored by browser history.
 - `npm run verify:restore-local` exercises the isolated synthetic restore path; it never overwrites staging.
+- `npm run verify:synthetic-acceptance` is the autonomous aggregate runner. It supplies safe loopback defaults for the integration-test Firebase project, then runs unit/authority, rules, callable, and connected-local-browser suites. Any existing deployed/staging project or non-loopback endpoint causes immediate refusal. It does not use staging credentials.
 
 The role runner never reads or types credentials, captures tokens, uses an emulator, or writes persistent browser state. Run one role at a time and use role labels only in evidence. A successful route probe is not proof of physical camera operation, adult identity verification, device push delivery, MFA recovery, or provider-backed restoration.
 
