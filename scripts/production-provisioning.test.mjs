@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRODUCTION_CONFIRMATION, provisioningSteps, validateProvisioningRequest } from "./production-provisioning.mjs";
+import { validatePostflightTarget } from "./production-postflight.mjs";
 
 describe("production provisioning guardrails", () => {
   it("requires an allowlisted separate project and explicit billing", () => {
@@ -16,5 +17,11 @@ describe("production provisioning guardrails", () => {
   it("has unique, project-explicit, resumable steps", () => {
     expect(new Set(provisioningSteps.map((step) => step.id)).size).toBe(provisioningSteps.length);
     expect(provisioningSteps.every((step) => step.command("griggskids-production-demo", "ABC").flat().some((part) => part.includes("griggskids-production-demo") || part.includes("<REVIEWED_COMMIT>")))).toBe(true);
+  });
+
+  it("keeps postflight synthetic-only and separate from staging", () => {
+    expect(() => validatePostflightTarget("griggskids-production-demo", true)).not.toThrow();
+    expect(() => validatePostflightTarget("griggskids-abe36", true)).toThrow("staging project");
+    expect(() => validatePostflightTarget("griggskids-production-demo", false)).toThrow("synthetic-only");
   });
 });
