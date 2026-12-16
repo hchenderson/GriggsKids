@@ -1,0 +1,21 @@
+# Template only. Replace placeholders through the approved production operator procedure.
+# Do not commit real production identifiers, keys, secrets, or family data here.
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  concurrency: 40
+  minInstances: 0
+  maxInstances: 3
+env:
+  - variable: NEXT_PUBLIC_APP_ENV
+    value: production
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_USE_FIREBASE_EMULATORS
+    value: "false"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: "<OWNER_APPROVED_PRODUCTION_PROJECT_ID>"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_DEFAULT_ORGANIZATION_ID
+    value: "<INITIAL_PRODUCTION_ORGANIZATION_ID>"
+    availability: [BUILD, RUNTIME]

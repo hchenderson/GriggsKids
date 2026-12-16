@@ -10,6 +10,7 @@ coverage/
 .firebase/
 .firebase-local-*/
 .firebase.local.json
+.firebase.local.synthetic.json
 .firebaserc
 firebase-debug.log*
 firestore-debug.log*
