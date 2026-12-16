@@ -1,6 +1,6 @@
 # Production architecture plan
 
-Status: design and provisioning plan only. No production Firebase project, billing account, service identity, database, storage bucket, or App Hosting backend has been created by this plan.
+Status: production project shell created; service provisioning is blocked pending billing attachment. `griggskids-production` is ACTIVE, but the approved billing account link returned an account-level billing quota failure. No production service identity, database, storage bucket, Functions deployment, or App Hosting backend has been created.
 
 ## Isolation
 
@@ -20,13 +20,13 @@ The dry-run command rejects the staging project and requires a production naming
 GRIGGS_PRODUCTION_PROVISION_APPROVED=YES \
 npm run provision:production -- \
   --project=griggskids-production \
-  --billing-account=<OWNER_APPROVED_BILLING_ACCOUNT> \
-  --commit=<REVIEWED_COMMIT> \
+  --billing-account=013D65-7E5CB9-FD3496 \
+  --commit=87f1298d139d53cd9848757cae3e686fc8bd63c9 \
   --confirm=I_UNDERSTAND_PRODUCTION_PROVISIONING_IS_APPROVED \
   --execute
 ```
 
-Do not run the execution command during staging preparation. Creation remains an owner-approved action requiring billing, IAM, ownership, and launch authorization. The command does not copy staging Auth users or secrets and uses `apphosting.production.example.yaml` only as a placeholder template until production identifiers are approved.
+The project shell is already created. After the billing quota is cleared, rerun the execution command from the protected provisioning worktree; completed step IDs are retained locally and the helper resumes without recreating the project. The command does not copy staging Auth users or secrets and uses `apphosting.production.example.yaml` only as a placeholder template until production identifiers are approved.
 
 ## Provisioning order after explicit approval
 
@@ -52,4 +52,4 @@ No step may enable live child-release operations or real-family access by defaul
 
 ## Cost posture
 
-No production cost has been incurred or measured. Existing planning assumptions and current rates are recorded in [`cost-estimates.md`](cost-estimates.md): a normal low-volume workload is projected in the low single-digit USD/month range before exceptional traffic, backups, paid email/SMS, or App Check assessment thresholds; an active staging-like workload is projected below $15/month under stated assumptions. These are not guarantees or billing caps. Before creation, the owner must set a budget alert, confirm regional SKUs and shared allowances, and approve backup, MFA, notification, and provider costs.
+No production cost has been incurred or measured because billing is not yet attached. After attachment, the executor creates a project-scoped $1 monthly alert budget at 25%, 50%, 75%, and 100%; this is an alerting control, not a spending cap. Existing planning assumptions and current rates are recorded in [`cost-estimates.md`](cost-estimates.md): a normal low-volume workload is projected in the low single-digit USD/month range before exceptional traffic, backups, paid email/SMS, or App Check assessment thresholds. These are not guarantees or billing caps; owner approval remains required for costs that exceed the approved operating target.

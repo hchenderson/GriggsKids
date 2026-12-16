@@ -2,7 +2,7 @@
 
 ## Autonomous preparation checkpoint — 2026-12-16
 
-The deployed v0.11.2 release now has a credential-safe headed role-acceptance runner (`npm run verify:staging-roles`) and a fail-closed, dry-run-by-default production provisioning helper (`npm run provision:production`). Execution requires an explicit production confirmation, `GRIGGS_PRODUCTION_PROVISION_APPROVED=YES`, and an owner-approved project and billing account. No production infrastructure has been created and staging is unchanged. These tools reduce routine owner effort but do not close physical, provider, MFA, policy, or production-authorization gates.
+The deployed v0.11.2 release now has a credential-safe headed role-acceptance runner (`npm run verify:staging-roles`) and a fail-closed, resumable production provisioning helper (`npm run provision:production`). The approved project `griggskids-production` was created and is ACTIVE, but billing remains disabled because the approved billing account rejected the project link with an account-level quota failure. No production service resources have been deployed and staging is unchanged. The merged executor now uses an explicit quota project and creates the approved project-scoped $1 monthly budget with 25/50/75/100% alerts after billing succeeds. These tools reduce routine owner effort but do not close physical, provider, MFA, policy, or production-authorization gates.
 
 This register separates independently completed engineering from operator, provider, physical, policy, and production-authorization gates. Synthetic data only; no row closes from HTTP status or local emulator evidence alone.
 
