@@ -1,5 +1,9 @@
 # Pending release register
 
+## Phase VI focused software correction — pending
+
+Branch `fix/sr20-invitation-retention` is based on the merged Phase V baseline and contains the invitation-token retention correction plus immutable CI action references. Local verification passed; no application merge or deployment has occurred. Required next steps are protected CI/security checks, public-safe review, and owner authorization before merge. Do not trigger a staging deployment from this branch automatically.
+
 ## Phase V staging release — 2026-12-15
 
 PR #81 was merged as protected squash commit `e883405c08373f80c9fd33196b44f1be31d0b0e2` after all required CI, CodeQL, source/secret scan, rules, callable, browser, and live-browser checks passed. The synthetic staging release is App Hosting rollout `build-2026-12-15-001`, terminal `SUCCEEDED`/`READY`, with 100% Cloud Run traffic on revision `griggskids-build-2026-12-15-001`; the App Hosting build source is the exact merged SHA. Firebase Functions deployment completed, including the recoverable staff-invitation acceptance and operation-status paths. The release is available at `https://griggskids--griggskids-abe36.us-east4.hosted.app`.

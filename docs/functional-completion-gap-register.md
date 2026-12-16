@@ -1,5 +1,9 @@
 # Functional completion gap register
 
+## Phase VI closure update — 2026-12-15
+
+The independently actionable invitation-token retention and CI-action pinning work is implemented on `fix/sr20-invitation-retention` and awaiting protected CI/PR review. No external notification, provider migration, production activation, or protected credential access occurred. The remaining Phase VI owner gates remain physical/deployed acceptance, provider/operator disposition, and production authorization.
+
 Checkpoint `48a9910` / `v0.10.18-functional-closure`, served by App Hosting rollout `build-2026-12-12-004` (`READY`) from the exact merge SHA. Historical reporting now has explicit bounded no-show, configurable threshold, first-time/returning, incident follow-up, and scheduled-aggregation definitions. Parent-registration approval now has actor/command/payload-bound idempotency and common outcome recovery. Verification is 52 unit, 47 callable, 41 rules, and 56 browser/accessibility tests plus typecheck, lint, Functions build/package, production build, diff checks, and required CI/CodeQL. New evidence is synthetic/local unless explicitly stated; no external FCM/email dispatch, provider connection, deployed-role/App Check acceptance, or physical acceptance is claimed.
 
 | Area | Requirement-level gap | Status at this checkpoint | Action/evidence |

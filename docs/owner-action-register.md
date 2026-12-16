@@ -1,5 +1,9 @@
 # Owner action register
 
+## Phase VI software-closure update — 2026-12-15
+
+The focused SR-20 software correction is pending protected CI and review. Invitation replays/status recovery no longer expose a one-time token, and accepted/cancelled/expired invitations remove their private token-hash record. The existing owner/operator acceptance gates remain unchanged.
+
 This is the single public-safe register for remaining production-readiness work. It contains no credentials, tokens, raw logs, private family data, or restricted incident evidence. Local synthetic development and controlled synthetic staging rehearsal may continue; this register does not authorize live ministry operations.
 
 ## Priority 0 — required before any production activation
@@ -44,7 +48,7 @@ Use an existing approved synthetic branding or community asset in an authenticat
 - Notification registration lifecycle, preference checks, recipient authorization, simulated delivery jobs, idempotency, bounded retry state, duplicate prevention, cancellation, and aggregate reporting passed in the 47-workflow callable emulator suite. External FCM/email delivery remains open.
 - Synthetic Planning Center preview, review, resumable batch execution, operation-status recovery, reconciliation, and compensating rollback passed in the callable emulator suite. No provider connection or real import is authorized; imported relationships create no Auth, guardian, or pickup authority.
 - Offline attendance/emergency records require a second active administrator for reconciliation. Local callable coverage exists; physical outage/emergency rehearsal remains open.
-- High-consequence attendance, release, emergency, correction, family approval, service closure, forms, migration, volunteer, notification, and reporting operations use stable idempotency and status recovery. Legacy household/profile, community moderation, incident amendment, organization settings, and staff invitation writes retain server idempotency/revision checks but are not blanket-claimed as common client-helper coverage; they remain a production acceptance limitation, not a demonstrated child-release vulnerability.
+- High-consequence attendance, release, emergency, correction, family approval, service closure, forms, migration, volunteer, notification, and reporting operations use stable idempotency and status recovery. Legacy household/profile, community moderation, incident amendment, and organization settings retain server idempotency/revision checks but are not blanket-claimed as common client-helper coverage; staff invitation create/accept/cancel actions use the common helper and now have token-free replay/status results. These remain production acceptance limitations, not demonstrated child-release vulnerabilities.
 
 ## Deployment and release requirements
 

@@ -1271,7 +1271,12 @@ describe("callable safeguarding workflows", () => {
     expect(roleChange).toMatchObject({ targetUserId: teacher.uid, permissionVersion: 2 });
     await expect(owner.call("updateStaffMembership", { organizationId, targetUserId: teacher.uid, expectedPermissionVersion: 1, idempotencyKey: randomUUID(), roles: ["teacher"], additionalPermissions: [], assignedClassroomIds: [], status: "active" })).rejects.toMatchObject({ code: "functions/aborted" });
 
-    const invitation = await owner.call<{ invitationId: string; invitationToken: string }>("createStaffInvitation", { organizationId, idempotencyKey: randomUUID(), intendedEmail: "invited-staff@example.invalid", displayName: "Synthetic Invited Staff", roles: ["volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() });
+    const invitationKey = randomUUID();
+    const invitationInput = { organizationId, idempotencyKey: invitationKey, intendedEmail: "invited-staff@example.invalid", displayName: "Synthetic Invited Staff", roles: ["volunteer"], additionalPermissions: [], assignedClassroomIds: [classroomId], expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() };
+    const invitation = await owner.call<{ invitationId: string; invitationToken: string }>("createStaffInvitation", invitationInput);
+    const invitationOperation = await organizationRef.collection("invitationOperations").doc(invitationKey).get();
+    expect(invitationOperation.get("result.invitationToken")).toBeUndefined();
+    await expect(owner.call("createStaffInvitation", invitationInput)).resolves.toMatchObject({ invitationId: invitation.invitationId, alreadyCreated: true, tokenAvailable: false });
     const wrongRecipient = await createVerifiedClient("wrong-invite-recipient", "wrong-recipient@example.invalid");
     await expect(wrongRecipient.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/permission-denied" });
     const invited = await createVerifiedClient("invited-staff", "invited-staff@example.invalid");
@@ -1280,6 +1285,12 @@ describe("callable safeguarding workflows", () => {
     await expect(invited.call("acceptStaffInvitation", { organizationId, invitationToken: invitation.invitationToken, idempotencyKey: acceptanceKey })).resolves.toMatchObject({ organizationId, status: "active", alreadyAccepted: false });
     await expect(invited.call("acceptStaffInvitation", { invitationToken: invitation.invitationToken })).rejects.toMatchObject({ code: "functions/failed-precondition" });
     expect((await organizationRef.collection("members").doc(invited.uid).get()).data()).toMatchObject({ status: "active", roles: ["volunteer"], assignedClassroomIds: [classroomId] });
+    expect((await organizationRef.collection("staffInvitations").doc(invitation.invitationId).collection("private").doc("secret").get()).exists).toBe(false);
+
+    const cancellationKey = randomUUID();
+    const cancellation = await owner.call<{ invitationId: string }>("createStaffInvitation", { ...invitationInput, idempotencyKey: randomUUID(), intendedEmail: "cancelled-staff@example.invalid" });
+    await expect(owner.call("cancelStaffInvitation", { organizationId, invitationId: cancellation.invitationId, idempotencyKey: cancellationKey })).resolves.toMatchObject({ status: "cancelled" });
+    expect((await organizationRef.collection("staffInvitations").doc(cancellation.invitationId).collection("private").doc("secret").get()).exists).toBe(false);
 
     const disabledFeatures = { ...features, classrooms: false };
     await expect(owner.call("saveOrganizationSettings", { organizationId, idempotencyKey: randomUUID(), settings, features: disabledFeatures })).resolves.toMatchObject({ revision: 2 });
