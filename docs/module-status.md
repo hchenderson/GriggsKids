@@ -1,5 +1,9 @@
 # Module status
 
+## Autonomous final-acceptance preparation — 2026-12-16
+
+The deployed synthetic staging environment now has a bounded headed role runner and a plan-only production provisioning helper. These are verification aids, not production activation. Physical release, device delivery, MFA/recovery, provider restoration, App Check telemetry, policy, and live-data gates remain open.
+
 ## v0.11.2 final security release — 2026-12-16
 
 SR-20 invitation-token retention is merged and deployed. The original create response is the only token-bearing response; replay/status records are sanitized, terminal invitation states remove private token-hash records, and the connected UI does not auto-retry or display a missing token. Existing safeguards for intended-recipient checks, expiration, cancellation, acceptance, idempotency, and audit history remain in place. CI actions and CodeQL references are pinned to reviewed immutable SHAs.

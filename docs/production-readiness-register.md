@@ -1,5 +1,9 @@
 # Production-readiness register
 
+## Autonomous preparation checkpoint — 2026-12-16
+
+The deployed v0.11.2 release now has a credential-safe headed role-acceptance runner (`npm run verify:staging-roles`) and a fail-closed, plan-only production provisioning helper (`npm run plan:production`). Neither handles credentials, creates production infrastructure, or changes staging. These tools reduce routine owner effort but do not close physical, provider, MFA, policy, or production-authorization gates.
+
 This register separates independently completed engineering from operator, provider, physical, policy, and production-authorization gates. Synthetic data only; no row closes from HTTP status or local emulator evidence alone.
 
 Owner-reported physical evidence: the deployed iPhone parent experience passed all ten listed categories on the approved synthetic staging account. This is recorded as owner evidence, not independent App Check telemetry or complete child-release acceptance.
@@ -18,7 +22,8 @@ Owner-reported physical evidence: the deployed iPhone parent experience passed a
 | FCM physical delivery | Open | Firebase operator + device tester | Register a synthetic device, send a controlled neutral test, revoke permission, and verify preference/revocation behavior. | Yes |
 | Email provider configuration | Open / simulated only | Owner/operator | Keep the email adapter simulated until an approved provider and delivery policy exist; no purchase or real send is authorized. | Yes |
 | Remaining outcome recovery | Partially implemented | Codex, then owner verification | Listed child-release, attendance, emergency, family-approval, service-closure, volunteer, consent, and migration commands have stable status recovery in local evidence. Legacy administrative writes retain server idempotency/revision checks but are not all on the common client helper; no child-release safety defect is demonstrated, but broader adoption remains production-gated. | Yes |
-| SR-12, SR-13, SR-18, SR-19, SR-20 | External/open | Assigned operator/provider/policy owners | Follow the existing remediation register acceptance criteria; do not mark resolved without provider/operator evidence. | Yes |
+| SR-12, SR-13, SR-18, SR-19 | External/open | Assigned operator/provider/policy owners | Follow the existing remediation register acceptance criteria; do not mark resolved without provider/operator evidence. | Yes |
+| SR-20 | Software remediated; deployed acceptance evidence open | Owner/operator | Invitation retention/replay correction is merged and deployed. If launch policy requires it, run the synthetic invitation accept/expire/revoke/replay scenario in the headed role session and record sanitized evidence. | Yes until the applicable acceptance evidence is attached |
 | SR-22 | Open incident / provider follow-up | Owner + Firebase Support | Submit the already drafted sanitized support request only by owner decision; do not retrieve Auth hashing data, raw transcripts, tokens, or privileged configuration. | Yes |
 | Ministry policy approval | Open | Church leadership | Approve copied-pass identity, custody exceptions, outage, emergency, retention, consent, and release procedures. | Yes |
 | Planning Center transition authorization | Open | Owner + ministry leadership | Approve source export, mapping reviewer, dry run, backup, cutover authority, and rollback plan; no real connection/import yet. | Yes |

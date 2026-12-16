@@ -19,6 +19,8 @@
     "inspect:auth-safe": "node scripts/safe-auth-inspection.mjs",
     "inspect:account-metadata-safe": "node scripts/safe-account-metadata.mjs",
     "verify:staging-app-check": "node scripts/staging-app-check-acceptance.mjs",
+    "verify:staging-roles": "node scripts/staging-role-acceptance.mjs",
+    "plan:production": "node scripts/production-provisioning-plan.mjs",
     "diagnose:staging-app-check-logs": "node scripts/staging-app-check-log-diagnostics.mjs",
     "preflight:staging-rotation": "node scripts/preflight-staging-rotation.mjs",
     "rotate:staging-test-credentials": "node scripts/rotate-staging-test-credentials.mjs",

@@ -1,5 +1,9 @@
 # Requirements traceability
 
+## Autonomous final-acceptance preparation — 2026-12-16
+
+Automated staging-role review and production-isolation planning are implemented as public-safe, synthetic-only tooling. They do not close deployed role, App Check telemetry, physical-device, provider, policy, or production-authorization requirements. The exact evidence boundary is recorded in [automated acceptance](automated-acceptance-v0.11.2.md).
+
 ## Phase VI software closure — 2026-12-15
 
 SR-20’s independently actionable software portion is addressed on `fix/sr20-invitation-retention`: invitation operation records no longer retain raw one-time tokens, accepted/cancelled/expired invitations remove token hashes, replays expose only sanitized state, and GitHub Actions dependencies are pinned to reviewed immutable SHAs. Local verification is complete; protected CI and independent review remain required. No production or external-delivery status is changed by this slice.

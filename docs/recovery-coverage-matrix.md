@@ -2,7 +2,7 @@
 
 Phase VI checkpoint: the staff-invitation create/accept/cancel workflow retains stable operation keys and status recovery. This slice additionally ensures a recovered invitation result never contains the one-time token; terminal invitation transitions remove the token-hash document. The current limitation is acceptance/CI and deployed-role evidence, not secret rediscovery through the operation-status path.
 
-Baseline: public-safe Phase V application commit `e883405c08373f80c9fd33196b44f1be31d0b0e2`; the current SR-20 correction is pending on `fix/sr20-invitation-retention`.
+Baseline: public-safe final security release commit `121d511d8aa4e95faa5415db277f9ba58b79adf3`, tag `v0.11.2-final-security-release`. The SR-20 correction is merged, deployed, and covered by the invitation retention/replay tests; physical and provider acceptance remain separate gates.
 
 The client retains one stable idempotency key for a consequential request. `executeWithOutcomeRecovery` performs a bounded status lookup after transport loss and exposes `confirmed`, `rejected`, or `unknown`; an unknown child-release outcome is never rendered as success.
 
