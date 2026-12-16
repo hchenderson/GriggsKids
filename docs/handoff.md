@@ -1,5 +1,13 @@
 # Phase III handoff
 
+## Final security release — 2026-12-16
+
+PR #84 was squash-merged through protected `main` as `121d511d8aa4e95faa5415db277f9ba58b79adf3` and tagged `v0.11.2-final-security-release`. All required CI and CodeQL checks passed. The SR-20 correction now returns the one-time staff invitation token only from the original successful response; idempotency replays and operation/status records are token-free, and terminal accepted, cancelled, and expired invitations delete the private token-hash record. The workflow action references are pinned to reviewed immutable SHAs without changing triggers or permissions.
+
+Synthetic staging deployment completed: Firestore indexes/rules, Storage rules, and Functions deployed successfully; App Hosting rollout `build-2026-12-16-001` is terminal `SUCCEEDED` with `reconciling: false`, and Cloud Run serves `griggskids-build-2026-12-16-001` at 100% traffic. The rollout was created from the exact merged application commit. A non-sensitive `/sign-in` probe returned HTTP 200. These results do not close authenticated role, normal App Check telemetry, physical pickup, FCM, MFA/recovery, backup restoration, policy, or SR-22 provider gates.
+
+Exact next task: begin guided owner acceptance group 1 with the synthetic Owner role at `https://griggskids--griggskids-abe36.us-east4.hosted.app/sign-in`. The owner must enter credentials manually through the normal authentication flow. Record only role label, device/browser, route, UTC timestamp, pass/fail, and sanitized evidence identifiers; never record credentials, tokens, QR contents, medical details, or family data.
+
 ## Phase VI software closure checkpoint — 2026-12-15
 
 Branch `fix/sr20-invitation-retention` is based on the public-safe merged baseline after Phase V. It contains a narrow SR-20 correction: the original staff-invitation response is the only path that receives the one-time token; the idempotency record and replay/status path contain only sanitized invitation metadata. Accepted, cancelled, and expired invitations delete their private token-hash document. The connected interface does not auto-retry or display a missing token and directs an administrator to cancel and reissue through the approved private channel.
