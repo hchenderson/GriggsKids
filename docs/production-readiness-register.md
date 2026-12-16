@@ -2,7 +2,7 @@
 
 ## Autonomous preparation checkpoint — 2026-12-16
 
-The deployed v0.11.2 release now has a credential-safe headed role-acceptance runner (`npm run verify:staging-roles`) and a fail-closed, plan-only production provisioning helper (`npm run plan:production`). Neither handles credentials, creates production infrastructure, or changes staging. These tools reduce routine owner effort but do not close physical, provider, MFA, policy, or production-authorization gates.
+The deployed v0.11.2 release now has a credential-safe headed role-acceptance runner (`npm run verify:staging-roles`) and a fail-closed, dry-run-by-default production provisioning helper (`npm run provision:production`). Execution requires an explicit production confirmation, `GRIGGS_PRODUCTION_PROVISION_APPROVED=YES`, and an owner-approved project and billing account. No production infrastructure has been created and staging is unchanged. These tools reduce routine owner effort but do not close physical, provider, MFA, policy, or production-authorization gates.
 
 This register separates independently completed engineering from operator, provider, physical, policy, and production-authorization gates. Synthetic data only; no row closes from HTTP status or local emulator evidence alone.
 

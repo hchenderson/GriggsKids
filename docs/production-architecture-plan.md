@@ -11,7 +11,7 @@ The fail-closed provisioning helper now has two distinct modes. Dry-run emits th
 ```sh
 npm run plan:production -- --project=griggskids-production
 npm run plan:production -- --project=griggskids-production --confirm=I_UNDERSTAND_PRODUCTION_REQUIRES_EXPLICIT_APPROVAL
-npm run provision:production -- --project=griggskids-production-demo --billing-account=<OWNER_APPROVED_BILLING_ACCOUNT>
+npm run provision:production -- --project=griggskids-production --billing-account=<OWNER_APPROVED_BILLING_ACCOUNT>
 ```
 
 The dry-run command rejects the staging project and requires a production naming convention plus an explicit billing account. An owner-approved execution, when eventually authorized, is:
@@ -19,7 +19,7 @@ The dry-run command rejects the staging project and requires a production naming
 ```sh
 GRIGGS_PRODUCTION_PROVISION_APPROVED=YES \
 npm run provision:production -- \
-  --project=griggskids-production-demo \
+  --project=griggskids-production \
   --billing-account=<OWNER_APPROVED_BILLING_ACCOUNT> \
   --confirm=I_UNDERSTAND_PRODUCTION_PROVISIONING_IS_APPROVED \
   --execute
