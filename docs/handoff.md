@@ -1,5 +1,9 @@
 # Phase III handoff
 
+## Autonomous final-acceptance preparation — 2026-12-16
+
+Public-safe tooling added on top of `v0.11.2-final-security-release` provides a credential-safe headed staging role runner (`npm run verify:staging-roles`) and a fail-closed plan-only production architecture helper (`npm run plan:production`). The runner pauses for normal owner sign-in in an isolated browser context and never handles credentials or tokens. No production resources were created, no live notifications were sent, and no restricted incident material was published. See [automated acceptance](automated-acceptance-v0.11.2.md) and [production architecture plan](production-architecture-plan.md).
+
 ## Final security release — 2026-12-16
 
 PR #84 was squash-merged through protected `main` as `121d511d8aa4e95faa5415db277f9ba58b79adf3` and tagged `v0.11.2-final-security-release`. All required CI and CodeQL checks passed. The SR-20 correction now returns the one-time staff invitation token only from the original successful response; idempotency replays and operation/status records are token-free, and terminal accepted, cancelled, and expired invitations delete the private token-hash record. The workflow action references are pinned to reviewed immutable SHAs without changing triggers or permissions.

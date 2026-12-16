@@ -1,5 +1,9 @@
 # Security remediation register
 
+## Final security release checkpoint — 2026-12-16
+
+The SR-20 invitation-token retention correction is merged in `121d511d8aa4e95faa5415db277f9ba58b79adf3`, deployed in `v0.11.2-final-security-release`, and regression-tested. CI action references are pinned to immutable SHAs. This does not close any operator, provider, physical, or policy acceptance gate. SR-22 remains the separate original provider incident and must not be conflated with the contained synthetic-password event.
+
 ## Phase VI software-closure slice — 2026-12-15
 
 The focused SR-20 remediation is prepared on branch `fix/sr20-invitation-retention` from the public-safe merged baseline. Staff invitation creation now returns the one-time token only in the original response; the idempotency record stores no token, replay/status recovery cannot rediscover it, and the interface instructs an administrator to cancel and reissue when the token is unavailable. Acceptance, cancellation, and expiry delete the invitation secret document. The callable integration regression asserts token-free operation records and terminal secret deletion. Existing CI actions are pinned to reviewed immutable SHAs with version comments; no workflow trigger, permission scope, deployment secret, or deployment behavior was broadened.
@@ -82,7 +86,7 @@ These items do not prevent kiosk software design or emulator development, but th
 | SR-17 | Medium | Source route correction verified; connected acceptance remains open | `9ba1003` | Route allowlist, server projections, 42 browser/axe checks | Supported-browser role and structured family-change workflow remain | No | Yes until acceptance |
 | SR-18 | Medium | Open; operator follow-up | `9ba1003` | Recovery runbook added; no destructive restore performed | Usable backup/restore rehearsal, IAM review, logging/retention and monitoring remain | No | Yes |
 | SR-19 | Informational | Awaiting independent verification | — | App Check boundary suite rejects missing/invalid/replayed attestations | Normal supported-browser App Check acceptance remains open | No | Yes until acceptance |
-| SR-20 | Low | Partially remediated; awaiting CI and independent verification | Focused branch `fix/sr20-invitation-retention` | 81 unit tests, 47 callable emulator workflows, typecheck, lint, Functions packaging; invitation replay and terminal-secret assertions; immutable action pins | Protected CI, independent review, and sanitized publication review remain | No | Yes |
+| SR-20 | Low | Remediated and regression-tested; physical/operator acceptance remains | `121d511d8aa4e95faa5415db277f9ba58b79adf3` / PR #84 / `v0.11.2-final-security-release` | Required CI, CodeQL, source/secret scan, 86 current unit tests, and deployed backend verification; invitation replay/status records are token-free, terminal secret records are removed, and workflow actions are pinned to immutable SHAs | Invitation acceptance/expiry/revocation must still be exercised in the owner’s deployed role session if required by launch policy | No | Yes until acceptance |
 | SR-21 | Informational | Remediated and regression-tested | `9ba1003`, `013a11a` | Handoff, module, traceability, deployment and register checkpoints corrected | Future review may identify stale claims | No | No |
 | SR-22 | Informational | Partially contained; awaiting operator/provider | `9ba1003` | Safe inspector/rotation tooling and redacted local inspection; provider rejection and separate failed-command output exposure recorded | Operator must rotate synthetic accounts, assess the short-lived operator token under incident policy, or obtain provider-supported disposition; incident evidence remains sensitive | No | Yes |
 
