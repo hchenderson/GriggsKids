@@ -1,8 +1,8 @@
 # Pending release register
 
-## Phase VI focused software correction — pending
+## Phase VI focused software correction — released 2026-12-16
 
-Branch `fix/sr20-invitation-retention` is based on the merged Phase V baseline and contains the invitation-token retention correction plus immutable CI action references. Local verification passed; no application merge or deployment has occurred. Required next steps are protected CI/security checks, public-safe review, and owner authorization before merge. Do not trigger a staging deployment from this branch automatically.
+PR #84 was squash-merged as `121d511d8aa4e95faa5415db277f9ba58b79adf3` and tagged `v0.11.2-final-security-release`. Required CI and CodeQL checks passed. Firestore/Storage rules and indexes plus all existing Node 24 Functions deployed successfully. App Hosting rollout `build-2026-12-16-001` reached terminal `SUCCEEDED` and Cloud Run serves the exact release revision at 100% traffic. The branch is closed; the next active checkpoint is guided synthetic owner acceptance.
 
 ## Phase V staging release — 2026-12-15
 

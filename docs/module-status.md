@@ -1,5 +1,11 @@
 # Module status
 
+## v0.11.2 final security release — 2026-12-16
+
+SR-20 invitation-token retention is merged and deployed. The original create response is the only token-bearing response; replay/status records are sanitized, terminal invitation states remove private token-hash records, and the connected UI does not auto-retry or display a missing token. Existing safeguards for intended-recipient checks, expiration, cancellation, acceptance, idempotency, and audit history remain in place. CI actions and CodeQL references are pinned to reviewed immutable SHAs.
+
+Verification: all required CI and CodeQL checks passed; prior local evidence remains 81 unit tests, 47 callable emulator workflows on isolated ports, 41 rules tests, typecheck, lint, production build, Functions packaging, and native artifact verification. Synthetic staging rollout `build-2026-12-16-001` is terminal `SUCCEEDED` and Cloud Run serves revision `griggskids-build-2026-12-16-001` at 100% traffic. Owner acceptance, normal App Check telemetry correlation, physical devices, FCM, MFA/recovery, backup restoration, policy, SR-22 provider disposition, and live operations remain open.
+
 ## v0.11.0 unified design — merged release checkpoint — 2026-12-13
 
 The approved hybrid design system is merged to `main` as `5b29a014` and tagged `v0.11.0-unified-design-system`. Companion, Desk, and Gathering Place are contextual surfaces over shared tokens and primitives; functional controls, Firebase persistence, authorization, safeguarding, and recovery boundaries remain connected. Dynamic emulator endpoint propagation and dark-surface accessibility corrections were verified locally and in CI.

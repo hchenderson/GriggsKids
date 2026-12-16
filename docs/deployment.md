@@ -1,5 +1,13 @@
 # Deployment runbook
 
+## Final security release — 2026-12-16
+
+PR #84 was squash-merged through protected `main` as `121d511d8aa4e95faa5415db277f9ba58b79adf3` and tagged `v0.11.2-final-security-release`. The release contains the SR-20 invitation-token retention correction and immutable CI action references. Required quality, analysis, source/secret scan, rules, callable integration, browser, live-browser, and CodeQL checks passed before merge.
+
+Firestore indexes/rules, Storage rules, and the existing Node 24 Functions were deployed to synthetic staging successfully. App Hosting rollout `build-2026-12-16-001` reached terminal `SUCCEEDED` with `reconciling: false`; Cloud Run reports `griggskids-build-2026-12-16-001` as latest ready revision at 100% traffic. The rollout was created from the exact merged SHA. A non-sensitive `/sign-in` health probe returned HTTP 200. This is deployment evidence only, not authenticated role, App Check, physical, external-delivery, MFA/recovery, restoration, or production-activation acceptance.
+
+The staging URL remains `https://griggskids--griggskids-abe36.us-east4.hosted.app`. No real data, protected credential material, privileged IAM/Auth/App Check configuration, or external notification provider was changed. The next task is guided owner acceptance beginning with the synthetic Owner role.
+
 ## Unified design release — 2026-12-13
 
 PR #74 merged through protected `main` as `5b29a01494cffa9584c7a6f1c654ee97869150f1` and was tagged `v0.11.0-unified-design-system`. The authorized App Hosting rollout `build-2026-12-13-001` reached terminal `SUCCEEDED` with `reconciling: false` for the existing synthetic-only `griggskids-abe36` staging backend. Build metadata matched the exact full SHA, and Cloud Run reports serving revision `griggskids-build-2026-12-13-001` at 100% traffic.
