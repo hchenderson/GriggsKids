@@ -13,7 +13,7 @@ export const postflightChecks = Object.freeze([
 
 export function validatePostflightTarget(projectId, syntheticOnly = false) {
   if (projectId === STAGING_PROJECT) throw new Error("Postflight refuses the synthetic staging project.");
-  if (!/^griggskids-production-[a-z0-9-]{2,25}$/.test(projectId ?? "")) throw new Error("Postflight requires an allowlisted production project ID.");
+  if (!/^griggskids-production(?:-[a-z0-9-]{2,25})?$/.test(projectId ?? "")) throw new Error("Postflight requires an allowlisted production project ID.");
   if (!syntheticOnly) throw new Error("Postflight requires --synthetic-only until production activation is separately authorized.");
   return true;
 }
